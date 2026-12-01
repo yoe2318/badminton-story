@@ -17,8 +17,8 @@ export const ITEMS = [
 
   { id: 's0', kind: 'string', t: '中磅', price: 0, fx: {}, d: '沒有偏向' },
   { id: 's1', kind: 'string', t: '低磅', price: 200, fx: { pow: 0.5, tec: -0.4 }, d: '線比較軟，彈得出去、落點散' },
-  { id: 's2', kind: 'string', t: '高磅', price: 200, fx: { pow: -0.4, tec: 0.5 }, d: '線比較緊，落點準、要自己出力' },
-  { id: 's3', kind: 'string', t: '超高磅', price: 300, fx: { pow: -0.8, tec: 0.9 }, d: '非常緊，控制最好、力量最少', need: '1-6' },
+  { id: 's2', kind: 'string', t: '高磅', price: 200, fx: { pow: -0.4, tec: 0.5 }, d: '線比較緊，落點準、要自己出力（力量練高扣得少）' },
+  { id: 's3', kind: 'string', t: '超高磅', price: 300, fx: { pow: -0.8, tec: 0.9 }, d: '非常緊，控制最好、力量最少（力量練高扣得少）', need: '1-6' },
 
   { id: 'h0', kind: 'shoes', t: '標準鞋', price: 0, fx: {}, d: '沒有偏向' },
   { id: 'h1', kind: 'shoes', t: '抓地型', price: 600, fx: { spd: 0.6, sta: -0.5 }, d: '起步快，比較耗體力' },
@@ -37,7 +37,9 @@ export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0' };
 export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
 export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
 export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
-export const gear = (S, career, k) => ['racket', 'string', 'shoes'].reduce((s, kind) => s + ((equipped(S, career, kind).fx || {})[k] || 0), 0);
+// 高磅扣的力量：自己力量越高扣越少（10 點以下照扣、20 點只扣一半；2026-12-01 使用者要求，跟現實一樣揮拍快的人用高磅球速不太掉）
+export const stringFx = (it, pow) => ((it.fx || {}).pow < 0 ? { ...it.fx, pow: it.fx.pow * (1 - 0.5 * Math.max(0, Math.min(1, ((pow || 0) - 10) / 10))) } : it.fx || {});
+export const gear = (S, career, k, pow = 0) => ['racket', 'string', 'shoes'].reduce((s, kind) => { const it = equipped(S, career, kind); return s + ((kind === 'string' ? stringFx(it, pow) : it.fx || {})[k] || 0); }, 0);
 export const spent = own => Object.keys(own || {}).reduce((s, id) => s + (BY[id] ? BY[id].price : 0), 0);
 export const XP_PER_COIN = 4, STAR_COIN = 30;
 export const tourCoin = (base, k) => Math.round(base * k / 2); // 名次獎勵的基本值 × 決賽對手強度 ÷ 2

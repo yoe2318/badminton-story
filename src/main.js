@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1212';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1212';
-import { attachGesture, chargeOf } from './gesture.js?v=1212';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1212';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1212';
-import { buildArena } from './arena.js?v=1212';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1212';
-import * as TN from './tourney.js?v=1212';
-import { drawBracket, matchAt } from './bracket.js?v=1212';
-import * as GR from './growth.js?v=1212';
-import * as CR from './career.js?v=1212';
-import * as AC from './achieve.js?v=1212';
-import * as SH from './shop.js?v=1212';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1212';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1213';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1213';
+import { attachGesture, chargeOf } from './gesture.js?v=1213';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1213';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1213';
+import { buildArena } from './arena.js?v=1213';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1213';
+import * as TN from './tourney.js?v=1213';
+import { drawBracket, matchAt } from './bracket.js?v=1213';
+import * as GR from './growth.js?v=1213';
+import * as CR from './career.js?v=1213';
+import * as AC from './achieve.js?v=1213';
+import * as SH from './shop.js?v=1213';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1213';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -70,7 +70,7 @@ const HUMAN = { speed: 4.2, react: 0.18 }; // 你的球員：對手擊球後先�
 const grow = { xp: {}, pts: {} }; // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => !!growTest || (!settings.demo && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
-const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
+const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k, grow.pts.pow)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
 const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea');
 const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
@@ -2299,11 +2299,11 @@ function buildShop() {
   const row = it => {
     const own = SH.owns(shop.own, career, it), on = it === eq, open = SH.beat(career, it), sel = shopSel === it.id;
     const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
-    const fx = SH.fxList(it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
+    const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
     const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
     return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${btn}` : ''}</div>`;
   };
-  const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k) * 100) / 100;
+  const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
   const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
   $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${c.toLocaleString()}</b></div><div class="mseg shk">${SH.KINDS.map(([k, t]) => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${t}</button>`).join('')}</div><div class="list shl">${SH.ITEMS.filter(i => i.kind === shopKind).map(row).join('')}</div>
     <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。球路顏色到處都有。</p></div>
