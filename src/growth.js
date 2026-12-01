@@ -26,10 +26,10 @@ export function cleanPts(p, lv) { // 壞掉的或用超過的：全部退回來�
 }
 // 對手強度的倍數：1 級 0.3、5 級 1、10 級 2.5（2026-12-01 使用者要求拉大，免得一直打弱的比較划算）
 export const lvK = lv => (lv < 5 ? 0.3 + 0.175 * (lv - 1) : 1 + 0.3 * (lv - 5));
-// 一場的經驗：贏 100、輸 40 × 對手強度 × 長度；快速比賽一半
-export function matchXp({ won, oppLv, target, bo3, quick, stars = 0 }) {
+// 一場的經驗：贏 100、輸 40 × 對手強度 × 長度；快速比賽一半。三局兩勝：每一局照那一局的輸贏算，整場贏再多 20%（gw、gl＝贏、輸幾局）
+export function matchXp({ won, oppLv, target, bo3, gw = 0, gl = 0, quick, stars = 0 }) {
   const len = { 11: 1, 15: 1.3, 21: 1.8 }[target] || 1;
-  return Math.round((won ? 100 : 40) * lvK(oppLv) * len * (bo3 ? 2 : 1) * (quick ? 0.5 : 1)) + 20 * stars;
+  return Math.round((bo3 ? (100 * gw + 40 * gl) * (won ? 1.2 : 1) : won ? 100 : 40) * lvK(oppLv) * len * (quick ? 0.5 : 1)) + 20 * stars;
 }
 export function mergeXp(a, b) { // 每台裝置各記自己的累計：逐台取大的
   const o = { ...a };

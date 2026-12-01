@@ -2220,7 +2220,7 @@ function xpWatch() { if (lesson) return; mRec ||= { lv: 10, demo: false }; mRec.
 function xpFinish(won) { // 回傳賽後畫面要多寫的字
   const M = mRec; mRec = null;
   if (!M || M.demo || lesson) return '';
-  const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, quick: !tourKeep });
+  const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, gw: games[0], gl: games[1], quick: !tourKeep });
   const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n; const b = growLv(); saveGrow(false);
   const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
   return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
