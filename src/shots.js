@@ -1,4 +1,4 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1210';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1211';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
@@ -32,13 +32,13 @@ export function planShot(p0, tx, tz, spec, power) {
   const dx = tx - p0.x, dz = tz - p0.z, D = Math.hypot(dx, dz);
   const dir = { x: dx / D, z: dz / D };
   let ang = (spec.angle ?? 0) * Math.PI / 180, Dd = D, v;
-  const tight = !!spec.tight, fine = !!spec.fine, maxTries = tight || fine ? 60 : 12; // 小球（放網、輕吊、擋網、發短球）：從低角度往上試，取剛好過網的最低弧線
+  const tight = !!spec.tight, fine = !!spec.fine, maxTries = tight || fine || spec.step ? 60 : 12; // 小球（放網、輕吊、擋網、發短球）：從低角度往上試，取剛好過網的最低弧線
   for (let tries = 0; tries < maxTries; tries++) {
     if (spec.mode === 'angle') v = vel(dir, ang, solveSpeed(p0, dir, ang, Dd));
     else v = vel(dir, solveAngle(p0, dir, lerp(spec.speed[0], spec.speed[1], power), Dd), lerp(spec.speed[0], spec.speed[1], power));
     const r = simulate(p0, v);
     if (r.netY !== null && r.netY > NET_H + (tight ? (spec.margin ?? 0.05) : 0.06)) return { v, sim: r }; // margin：小球貼網程度（越大越冒高）
-    if (spec.mode === 'angle') ang = Math.min(ang + (tight ? 0.035 : fine ? 0.018 : 0.07), 1.48); else Dd += 0.6;
+    if (spec.mode === 'angle') ang = Math.min(ang + (tight ? 0.035 : fine ? 0.018 : 0.07), 1.48); else Dd += spec.step || 0.6;
   }
   return { v, sim: simulate(p0, v) };
 }

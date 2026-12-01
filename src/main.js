@@ -1,19 +1,19 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1210';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1210';
-import { attachGesture, chargeOf } from './gesture.js?v=1210';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1210';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1210';
-import { buildArena } from './arena.js?v=1210';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1210';
-import * as TN from './tourney.js?v=1210';
-import { drawBracket, matchAt } from './bracket.js?v=1210';
-import * as GR from './growth.js?v=1210';
-import * as CR from './career.js?v=1210';
-import * as AC from './achieve.js?v=1210';
-import * as SH from './shop.js?v=1210';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1210';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1211';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1211';
+import { attachGesture, chargeOf } from './gesture.js?v=1211';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1211';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1211';
+import { buildArena } from './arena.js?v=1211';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1211';
+import * as TN from './tourney.js?v=1211';
+import { drawBracket, matchAt } from './bracket.js?v=1211';
+import * as GR from './growth.js?v=1211';
+import * as CR from './career.js?v=1211';
+import * as AC from './achieve.js?v=1211';
+import * as SH from './shop.js?v=1211';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1211';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -507,23 +507,26 @@ function lineCall(x, z, serve, serveX, isIn) {
 const RECOVER_PACE = { clear: 1.4, lift: 1.4, lserve: 1.4, aclear: 1.1, net: 0.85, spin: 0.85, cross: 0.85, slowdrop: 0.85, fastdrop: 0.85, slicedrop: 0.85, block: 0.85, push: 0.85, drive: 0.8, stick: 0.85, kill: 0.85 };
 // 後場頭頂球（高遠、吊、殺）：小跳＋剪刀腳（影片：後場兩點高遠球每一拍都有起跳）
 const rearScissor = p => (p.y >= 2.3 && Math.abs(p.z) > 4.6 ? 0.2 : 0);
+const DROP_KEYS = new Set(['fastdrop', 'slowdrop', 'slicedrop']);
 function hit(a, key, o) {
   const spec = SHOTS[key];
   const inTumble = !!shuttle.tumble; // 來球在翻滾（對手放網）：撲的話用刷的
   let opp = other(a);
+  const gTec = clamp(gv(a, 'tec'), -2, 2), edge = 0.3 - 0.08 * gTec; // 技巧：角度刁不刁（最貼邊線幾公尺、斜線多斜、殺球和小球多淺、劈球弧度）
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
   let tx = o.tx ?? clamp(o.aimX ?? 0, -1, 1) * 2.2;
   if (key === 'kill' && a === me && !settings.demo && o.tx === undefined) { // 玩家撲球：直直滑＝從擊球點直直往前壓（不是往球場中間斜飛）；稍微歪一點不算斜滑
     const ax = Math.abs(o.aimX || 0) < 0.3 ? 0 : (o.aimX - Math.sign(o.aimX) * 0.3) / 0.7;
-    tx = clamp(shuttle.p.x + ax * 1.6, -halfW() + 0.3, halfW() - 0.3);
+    tx = clamp(shuttle.p.x + ax * 1.6 * (1 + 0.12 * gTec), -halfW() + edge, halfW() - edge);
   }
   else if (a === me && !settings.demo && o.tx === undefined && !o.tap && !spec.serve) { // 玩家：滑的方向＝球飛的方向（以擊球點為準，直直滑＝直直打，不是打向對面中間）
     const ax = Math.abs(o.aimX || 0) < 0.15 ? 0 : (o.aimX - Math.sign(o.aimX) * 0.15) / 0.85; // 稍微歪一點不算斜滑
     const travel = Math.abs(-a.side * depth - shuttle.p.z);                                  // 球要飛的前後距離：越遠，同樣的角度橫移越多
-    tx = clamp(shuttle.p.x + ax * travel * 0.32, -halfW() + 0.3, halfW() - 0.3);
+    tx = clamp(shuttle.p.x + ax * travel * 0.32 * (1 + 0.12 * gTec), -halfW() + edge, halfW() - edge);
   }
-  if (spec.cross) tx = (Math.sign(o.aimX || 1)) * 2.0;
-  if (spec.slice) tx += clamp(o.curve ?? 0, -0.5, 0.5) * 2;
+  if (spec.cross) tx = (Math.sign(o.aimX || 1)) * (2.0 + 0.08 * gTec);
+  if (spec.slice) tx += clamp(o.curve ?? 0, -0.5, 0.5) * 2 * (1 + 0.15 * gTec);
+  if (gTec && !spec.serve) { if (spec.big && key !== 'kill') depth -= 0.25 * Math.max(0, gTec); else if (DROP_KEYS.has(key)) depth = Math.max(Math.min(depth, 0.2), depth - 0.1 * gTec); }
   if (o.noPull) depth -= 1.8; // 沒拉拍：打不深
   const gPow = gv(a, 'pow'); // 力量：高遠深一點（最深到底線前 45 公分），殺球類快一點
   if (gPow && key === 'clear') depth = gPow < 0 ? depth + 0.5 * gPow : Math.max(depth, Math.min(depth + 0.5 * gPow, COURT.halfL - 0.45));
@@ -537,7 +540,7 @@ function hit(a, key, o) {
   if (spec.big && key !== 'kill' && !spec.jump && o.y !== undefined) power *= clamp((o.y - 2.0) / 1.0, 0.6, 1); // 擊球點越高殺越快
   if (key === 'kill' && inTumble) power *= 0.88; // 刷撲：從側面刷過羽毛，力量小一點（但比較不會掛網）
   let sp2 = spec;
-  if (spec.tight && !spec.serve) sp2 = { ...spec, margin: { perfect: 0.05, good: 0.2, poor: 0.4 }[o.quality || 'good'] }; // 小球貼不貼網看擊球品質：不夠好就冒高，對手可以搶網
+  if (spec.tight && !spec.serve) sp2 = { ...spec, margin: { perfect: 0.05, good: 0.2, poor: 0.4 }[o.quality || 'good'] * (1 - 0.2 * gTec) }; // 小球貼不貼網看擊球品質：不夠好就冒高，對手可以搶網
   if (key === 'lift') { // 挑球：越遠角度越低，最高點大約固定 4.3 m（不會越挑越高）
     const dist = Math.hypot(tx - shuttle.p.x, -a.side * depth - shuttle.p.z);
     let ang = clamp(51 - (dist - 6.8) * 4.8, 38, 51);
@@ -545,8 +548,10 @@ function hit(a, key, o) {
     sp2 = { ...spec, angle: ang };
   }
   if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
+  if (gTec > 0 && spec.big && key !== 'kill') sp2 = { ...sp2, step: 0.12 }; // 技巧高：過不了網時一點一點拉深，留在最陡的角度
   if (window.__ptLog) a.lastAim = [+tx.toFixed(2), +depth.toFixed(2), o.quality, +shuttle.p.y.toFixed(1)]; // 測試用
   let res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1));
+  if (gTec < 0 && spec.big && key !== 'kill') res = planShot({ ...shuttle.p }, tx, -a.side * Math.min(6.2, Math.abs(res.sim.land.z) - 0.25 * gTec), sp2, clamp(power, 0, 1)); // 技巧低：比標準深一點（不夠陡）
   if (spec.mode === 'speed' && auto(a) && !lesson) { // 電腦的攻擊球：算出來會出界就收力、收角度再打（越強越懂得控制；弱的常常照樣打出去）
     const bad = r => !inBounds(r.sim.land.x, r.sim.land.z, -a.side) || Math.abs(r.sim.land.x) > halfW() - 0.12 || Math.abs(r.sim.land.z) > COURT.halfL - 0.15;
     if (bad(res) && Math.random() < 0.25 + 0.75 * dOf(a).tactic) {

@@ -3,7 +3,7 @@
 export const ABIL = [
   { k: 'spd', t: '速度', eff: g => pct(g * 7.5), what: '步子快慢' },
   { k: 'pow', t: '力量', eff: g => pct(g * 7.5), what: '殺球、平抽球速和高遠深度' },
-  { k: 'tec', t: '技巧', eff: g => pct(g * 8 / 0.55), what: '打出完美品質的範圍' },
+  { k: 'tec', t: '技巧', eff: g => pct(g * 8 / 0.55), what: '完美的範圍、角度刁不刁' },
   { k: 'sta', t: '體力', eff: g => `${100 + g * 20}`.replace(/\.\d+/, ''), what: '體力上限，恢復也跟著變' },
   { k: 'rea', t: '反應', eff: g => `${Math.round(180 - 40 * g)} 毫秒`, what: '對手擊球後多久起動' },
   { k: 'jmp', t: '彈跳', eff: g => `${g > 0 ? '+' : g < 0 ? '−' : '±'}${Math.abs(g * 7.5).toFixed(1)} 公分`, what: '起跳高度' },
