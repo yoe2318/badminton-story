@@ -150,6 +150,18 @@
   .step { display:flex; align-items:center; gap:4px; flex:none; } .step button { width:40px; height:40px; font:inherit; font-size:20px; border-radius:10px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); } .step button:disabled { opacity:.3; }
   .growbox .btnrow2 { margin-top:12px; } .growbox .btnrow2 .btn { flex:1; margin:0; font-size:14px; padding:10px 4px; white-space:nowrap; }
   #nav button { position:relative; } #nav button.dot::after { content:""; position:absolute; top:6px; left:calc(50% + 9px); width:8px; height:8px; border-radius:50%; background:var(--hl); }
+  .seg button:disabled { opacity:.35; }
+  .star { width:18px; height:18px; flex:none; fill:none; stroke:#b9c3d0; stroke-width:1.8; stroke-linejoin:round; } .star.on { fill:#f2b632; stroke:#d99a12; }
+  .cstars { display:flex; flex-direction:column; gap:4px; margin:10px 0 2px; } .cs { display:flex; align-items:center; gap:8px; font-size:14px; } .cs.off { color:var(--dim); }
+  .tnext .btn:disabled { opacity:.4; }
+  .sr { display:flex; flex-direction:column; gap:4px; width:max-content; margin:12px auto 0; text-align:left; } .sr span { display:flex; align-items:center; gap:8px; font-size:14px; } .sr .off { color:var(--dim); }
+  .cmap circle { fill:var(--panel); stroke:#8b98a8; stroke-width:2; } .cmap .won circle { fill:#e6f1fc; stroke:var(--accent); } .cmap .nx circle { stroke:var(--hl); } .cmap .sel circle { stroke-width:4; } .cmap .lock circle { fill:var(--bg); stroke:#d3dbe5; } .cmap .lock text { fill:var(--faint); }
+  .cmap .w { stroke-width:3; } .cmap .w.me { stroke-width:4; }
+  .cmap .no { font-size:15px; font-weight:700; } .cmap .nm { font-size:12px; } .cmap .mst { fill:none; stroke:#b9c3d0; stroke-width:2; } .cmap .mst.on { fill:#f2b632; stroke:#d99a12; }
+  #ctask { left:0; right:0; top:78px; margin:0 auto; width:max-content; max-width:80%; font-size:12px; font-weight:700; background:var(--hud); border-radius:999px; padding:2px 12px; } #ctask.ok { color:var(--hud-good); } #ctask.no { opacity:.55; }
+  #dlg { position:absolute; inset:0; z-index:12; background:#0f172a66; display:flex; align-items:flex-end; } #dlg.hidden { display:none; }
+  #dlg .box { margin:0 14px calc(90px + env(safe-area-inset-bottom)); flex:1; background:var(--panel); color:var(--ink); border-radius:14px; padding:14px 16px; box-shadow:0 6px 24px #0003; } #dlg .box b { color:var(--accent); font-size:15px; } #dlg .box p { margin:6px 0 8px; font-size:17px; line-height:1.6; min-height:54px; } #dlg .box .dim { display:block; text-align:right; font-size:12px; }
+  #dlg button { position:absolute; right:14px; top:calc(14px + env(safe-area-inset-top)); font:inherit; font-size:14px; padding:8px 16px; border:0; border-radius:999px; background:var(--panel); color:var(--ink); }
   .brwrap { margin-top:14px; padding:12px 0 0; border-radius:14px; background:var(--panel); border:1px solid var(--line); overflow:hidden; }
   .bracket { display:block; width:100%; height:auto; -webkit-tap-highlight-color:transparent; }
   .bracket text { fill:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; }
@@ -285,6 +297,7 @@
         </details>
         <details><summary><span>我的角色</span><span class="val" id="v-me"></span></summary>
           <div class="row"><div class="seg" data-k="me"><button data-v="0">貓耳浴衣</button><button data-v="1">渋</button><button data-v="2">ビビ</button><button data-v="3">ヴィータ</button><button data-v="4">ヴィクトリア</button><button data-v="5">貓耳運動服</button></div></div>
+          <div class="row"><span>球拍<small>打贏生涯第 1 章的隊長拿到；只有外觀不同</small></span><div class="seg" data-k="racket"><button data-v="0">標準</button><button data-v="1">隊長的球拍</button></div></div>
         </details>
         <details><summary><span>對手</span><span class="val" id="v-opp"></span></summary>
           <div class="row"><span>角色</span><div class="seg" data-k="opp"><button data-v="0">渋</button><button data-v="1">ビビ</button><button data-v="2">ヴィータ</button><button data-v="3">ヴィクトリア</button></div></div>
@@ -294,6 +307,7 @@
           <details class="sub"><summary><span>分項細調</span><span class="val" id="v-adj"></span></summary><div class="adjrows"></div></details>
         </details>
         <details><summary><span>我方電腦</span><span class="val" id="v-mate"></span></summary>
+          <div class="row dblonly"><span>雙打隊友<small>打贏生涯第 1 章可以選凜</small></span><div class="seg" data-k="mateWho"><button data-v="0">隨機</button><button data-v="1">凜</button></div></div>
           <div class="row lvrow"><span>強度<small>雙打的隊友、自動示範時的你</small></span><div class="lvbox"><input type="range" class="lv" id="lv-mate" data-k="mateLv" min="1" max="10" step="1"><output></output></div></div>
         </details>
       </div>
@@ -331,10 +345,16 @@
     <section class="tab" data-tab="events" hidden>
       <div class="tabtitle">賽事</div>
       <div class="list">
+        <button class="item" id="copen"><span>生涯<small>第 1 章　校隊選拔，6 場，打贏隊長加入校隊</small></span><span class="val" id="cval">›</span></button>
         <button class="item" id="topen"><span>錦標賽<small>8 人或 16 人籤表，打到冠軍拿獎盃</small></span><span class="val" id="tval">›</span></button>
-        <div class="item off"><span>生涯<small>6 章 42 場，從校隊選拔打到世界賽</small></span><span class="val">即將推出</span></div>
         <div class="item off"><span>連線對打<small>開房間傳連結，和朋友手機對打</small></span><span class="val">即將推出</span></div>
       </div>
+    </section>
+
+    <section class="tab" data-tab="career" id="career-tab" hidden>
+      <button class="back" id="cback"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>賽事</button>
+      <div class="tabtitle">生涯・校隊選拔</div>
+      <div id="cbody"></div>
     </section>
 
     <section class="tab" data-tab="tour" id="tour-tab" hidden>
@@ -353,7 +373,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.18.3</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.19.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
@@ -408,7 +428,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1183"></script>
+<script type="module" src="src/main.js?v=1190"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

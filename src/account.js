@@ -56,7 +56,7 @@ function adopt(u) {
     const L = hooks.getLocal();
     let back = null;
     try {
-      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, t: meta.t, dirty: !!meta.dirty }));
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, career: L.career, t: meta.t, dirty: !!meta.dirty }));
       back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
     } catch (e) {}
     meta = { t: (back && back.t) || {}, s: {}, dirty: !!(back && back.dirty), uid: u.uid };
@@ -77,6 +77,7 @@ async function push() {
     ...(mineNewer('tour') ? { tourCur: JSON.stringify((L.tour && L.tour.cur) || null), tourT: sent.tour } : {}), tourHist: (L.tour && L.tour.hist) || [],
     // 等級：只寫這台裝置自己的經驗（別台的由別台寫，舊的值不會蓋過新的）；點數比最後修改時間
     ...(L.grow ? { growXp: { [L.grow.dev]: L.grow.xp[L.grow.dev] || 0 }, ...(mineNewer('grow') ? { growPts: L.grow.pts || {}, growT: sent.grow } : {}) } : {}),
+    ...(Object.keys(L.career || {}).length ? { career: L.career } : {}), // 空的不傳（Firestore 會把空的 map 當成整個換掉）； 生涯的星星只會增加：雲端照每一顆星合起來
     name: user.displayName || '', updatedAt: Date.now(),
   };
   setStatus('syncing');
@@ -127,6 +128,12 @@ async function pull() {
       }
       if (T.hist.length + add.length > (R.tourHist || []).length || (meta.t.tour || 0) > (R.tourT || 0)) needPush = true;
     } else if (R && L.tour && (L.tour.cur || L.tour.hist.length)) needPush = true;
+    if (L.career) {
+      const size = o => Object.values(o || {}).reduce((s, x) => s + Object.keys(x).length, 0), o = {};
+      for (const k of new Set([...Object.keys(L.career), ...Object.keys((R && R.career) || {})])) o[k] = { ...(L.career[k] || {}), ...(((R && R.career) || {})[k] || {}) };
+      if (size(o) > size(L.career)) { out.career = o; changed = true; }
+      if (size(o) > size(R && R.career)) needPush = true;
+    }
     if (L.grow) {
       const xp = { ...L.grow.xp }; let up = false;
       for (const k in (R && R.growXp) || {}) if ((R.growXp[k] || 0) > (xp[k] || 0)) { xp[k] = R.growXp[k]; up = true; }
