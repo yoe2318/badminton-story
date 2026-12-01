@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1220';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1220';
-import { attachGesture, chargeOf } from './gesture.js?v=1220';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1220';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1220';
-import { buildArena } from './arena.js?v=1220';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1220';
-import * as TN from './tourney.js?v=1220';
-import { drawBracket, matchAt } from './bracket.js?v=1220';
-import * as GR from './growth.js?v=1220';
-import * as CR from './career.js?v=1220';
-import * as AC from './achieve.js?v=1220';
-import * as SH from './shop.js?v=1220';
-import * as SK from './skill.js?v=1220';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1220';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1221';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1221';
+import { attachGesture, chargeOf } from './gesture.js?v=1221';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1221';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1221';
+import { buildArena } from './arena.js?v=1221';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1221';
+import * as TN from './tourney.js?v=1221';
+import { drawBracket, matchAt } from './bracket.js?v=1221';
+import * as GR from './growth.js?v=1221';
+import * as CR from './career.js?v=1221';
+import * as AC from './achieve.js?v=1221';
+import * as SH from './shop.js?v=1221';
+import * as SK from './skill.js?v=1221';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1221';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1429,6 +1429,7 @@ function updateAnim(a) {
 
 function fixed() {
   simT += DT;
+  if (skPrev) { prevStep(); return; } // 試看絕招
   if (lesson && lesson.L && mach) machineTick();
   if (phase === 'feed') { floorTick(); moveActors(); if (simT >= phaseT) doFeed(); return; }
   if (phase === 'lessonwait') { floorTick(); return; }
@@ -2309,7 +2310,7 @@ function fire(k) { // 條件已經到了：看有沒有帶、氣夠不夠（手�
   if (skManual() && !mSk.armed.has(k)) return false;
   mSk.qi -= SK.SKILLS[k].cost; mSk.armed.delete(k); mSk.used.add(k); mSk.n[k] = (mSk.n[k] || 0) + 1;
   if (mSk.used.size >= 2 && !achOff()) achUnlock('twin');
-  if (!window.__recording || window.__skShow) { skName.textContent = SK.SKILLS[k].t; skName.style.color = SK.SKILLS[k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show'); }
+  if (!window.__recording || window.__skShow) { showName(k); }
   skUI(); return true;
 }
 function skStamina(force) { // 不倒：體力低於 20（手按預備後一樣等到低於 20）
@@ -2353,89 +2354,162 @@ skBtns.addEventListener('click', e => {
 });
 // ---- 特效（點、圈、電光都先做好重複用）----
 const fxLv = k => Math.min(settings.skFx ?? 2, growOn() ? SK.level(skPts(), k) : 0); // 0 沒有、1 小、2 大
-const FXN = 60, fxP = Array.from({ length: FXN }, () => ({ l: 0 })), fxPos = new Float32Array(FXN * 3).fill(-99), fxCol = new Float32Array(FXN * 3);
-const fxGeo = new THREE.BufferGeometry(); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
-const fxDot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 2, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.5, '#fffc'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })(); // 圓點（預設是方塊）
-const fxPts = new THREE.Points(fxGeo, new THREE.PointsMaterial({ size: 0.15, map: fxDot, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false })); fxPts.frustumCulled = false; scene.add(fxPts);
-let fxI = 0; const fxC = new THREE.Color();
-function emit(x, y, z, vx, vy, vz, life, col, g = 0, sway = 0) { const p = fxP[fxI]; Object.assign(p, { x, y, z, vx, vy, vz, l: life, m: life, g, sway, s: Math.random() * 6 }); fxC.set(col); fxCol.set([fxC.r, fxC.g, fxC.b], fxI * 3); fxI = (fxI + 1) % FXN; }
-const fxMat = (c, o = 0) => noOutline(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
-const fxRings = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), fxMat(0xffffff)); m.rotation.x = -Math.PI / 2; m.visible = false; m.userData.t = 0; scene.add(m); return m; });
-let fxR = 0;
-function ringFx(x, y, z, col, size, dur, rise = 0) { const m = fxRings[fxR++ % 3]; m.material.color.set(col); m.position.set(x, y, z); m.visible = true; Object.assign(m.userData, { t: 0, dur, size, rise, y }); }
-const boltGeo = new THREE.BufferGeometry(); boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6 * 5 * 2 * 3), 3));
-const bolt = new THREE.LineSegments(boltGeo, new THREE.LineBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0 })); bolt.frustumCulled = false; bolt.visible = false; scene.add(bolt);
-let boltT = 0;
-function boltFx(x, y, z, n, size) {
-  const arr = boltGeo.attributes.position.array; arr.fill(-99); let i = 0;
-  for (let k = 0; k < n; k++) {
-    const a = Math.random() * 6.28, b = rand(-0.8, 0.8); let p = [x, y, z];
-    for (let s = 1; s <= 5; s++) { const q = [x + Math.cos(a) * size * s / 5 + rand(-0.07, 0.07), y + b * size * s / 5 + rand(-0.07, 0.07), z + Math.sin(a) * size * s / 5 + rand(-0.07, 0.07)]; arr.set(p, i); arr.set(q, i + 3); i += 6; p = q; }
-  }
-  boltGeo.attributes.position.needsUpdate = true; bolt.visible = true; boltT = 0.16;
+// 點：圓光點和羽毛兩池；條：面向鏡頭的細長片（閃電、風、光尾），WebGL 的線只有 1 像素、手機看不到
+const fxC = new THREE.Color();
+const tex = draw => { const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d')); return new THREE.CanvasTexture(c); };
+const dotTex = tex(g => { const r = g.createRadialGradient(32, 32, 2, 32, 32, 32); r.addColorStop(0, '#fff'); r.addColorStop(0.35, '#fffd'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); });
+const featherTex = tex(g => { g.translate(32, 32); g.rotate(0.6); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, -28); g.quadraticCurveTo(13, -8, 5, 18); g.lineTo(0, 22); g.lineTo(-5, 18); g.quadraticCurveTo(-13, -8, 0, -28); g.fill(); g.strokeStyle = '#b8c4d2'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(0, -24); g.lineTo(0, 30); g.stroke(); });
+function pool(n, size, map, add) {
+  const pos = new Float32Array(n * 3).fill(-99), col = new Float32Array(n * 3), geo = new THREE.BufferGeometry(), list = Array.from({ length: n }, () => ({ l: 0 })); let k = 0;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mesh = new THREE.Points(geo, new THREE.PointsMaterial({ size, map, vertexColors: true, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); mesh.frustumCulled = false; mesh.visible = false; mesh.renderOrder = 7; scene.add(mesh);
+  return {
+    list,
+    emit(x, y, z, vx, vy, vz, life, c, g = 0, sway = 0) { Object.assign(list[k], { x, y, z, vx, vy, vz, l: life, m: life, g, sway, c, s: Math.random() * 6 }); k = (k + 1) % n; },
+    tick(dt) {
+      let any = false;
+      for (let i = 0; i < n; i++) {
+        const p = list[i]; if (p.l <= 0) continue;
+        any = true; p.l -= dt; p.vy -= p.g * dt; if (p.sway) p.vy = Math.max(p.vy, -0.5);
+        p.x += p.vx * dt + (p.sway ? Math.sin(p.s + p.l * 6) * 0.6 * dt : 0); p.y = Math.max(0.03, p.y + p.vy * dt); p.z += p.vz * dt;
+        const f = add ? Math.min(1, p.l / p.m * 1.4) : 1; fxC.set(p.c);
+        col[i * 3] = fxC.r * f; col[i * 3 + 1] = fxC.g * f; col[i * 3 + 2] = fxC.b * f;
+        pos[i * 3] = p.x; pos[i * 3 + 1] = p.l <= 0 ? -99 : p.y; pos[i * 3 + 2] = p.z;
+      }
+      mesh.visible = any; if (any) geo.attributes.position.needsUpdate = geo.attributes.color.needsUpdate = true;
+    },
+  };
 }
-const ghosts = [0.22, 0.12].map(o => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.05, 4, 10), fxMat(0x7ad7f0)); m.userData.o = o; m.visible = false; scene.add(m); return m; });
-const meHist = []; let waveAt = null, sparkT = 0, galeT = 0;
+const fxDots = pool(150, 0.17, dotTex, true), fxFeathers = pool(30, 0.4, featherTex, false);
+const emit = (...a) => fxDots.emit(...a);
+const QN = 200, qPos = new Float32Array(QN * 12).fill(-99), qCol = new Float32Array(QN * 12), qGeo = new THREE.BufferGeometry(), qList = Array.from({ length: QN }, () => ({ l: 0 })); let qI = 0;
+qGeo.setAttribute('position', new THREE.BufferAttribute(qPos, 3)); qGeo.setAttribute('color', new THREE.BufferAttribute(qCol, 3));
+qGeo.setIndex(Array.from({ length: QN }, (_, i) => [0, 1, 2, 2, 1, 3].map(v => v + i * 4)).flat());
+const qMesh = new THREE.Mesh(qGeo, noOutline(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }))); qMesh.frustumCulled = false; qMesh.visible = false; qMesh.renderOrder = 7; scene.add(qMesh);
+const va = new THREE.Vector3(), vb = new THREE.Vector3(), vn = new THREE.Vector3();
+function streak(a, b, w, c, life, delay = 0) { Object.assign(qList[qI], { a, b, w, c, l: life, m: life, d: delay }); qI = (qI + 1) % QN; }
+function streakTick(dt) {
+  let any = false;
+  for (let i = 0; i < QN; i++) {
+    const q = qList[i]; if (q.l <= 0) continue;
+    any = true; const o = i * 12;
+    if (q.d > 0) { q.d -= dt; qPos.fill(-99, o, o + 12); continue; }
+    q.l -= dt; if (q.l <= 0) { qPos.fill(-99, o, o + 12); continue; }
+    va.set(...q.a); vb.set(...q.b); vn.copy(camera.position).sub(va).cross(vb.clone().sub(va)).normalize().multiplyScalar(q.w / 2);
+    qPos.set([va.x + vn.x, va.y + vn.y, va.z + vn.z, va.x - vn.x, va.y - vn.y, va.z - vn.z, vb.x + vn.x, vb.y + vn.y, vb.z + vn.z, vb.x - vn.x, vb.y - vn.y, vb.z - vn.z], o);
+    fxC.set(q.c); const f = q.l / q.m; for (let k = 0; k < 4; k++) qCol.set([fxC.r * f, fxC.g * f, fxC.b * f], o + k * 3);
+  }
+  qMesh.visible = any; if (any) qGeo.attributes.position.needsUpdate = qGeo.attributes.color.needsUpdate = true;
+}
+const fxMat = (c, o = 0) => noOutline(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
+const fxRings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.72, 1, 48), fxMat(0xffffff)); m.rotation.x = -Math.PI / 2; m.visible = false; m.renderOrder = 6; scene.add(m); return m; });
+let fxR = 0;
+function ringFx(x, y, z, col, size, dur, rise = 0, delay = 0) { const m = fxRings[fxR++ % fxRings.length]; m.material.color.set(col); m.position.set(x, y, z); m.material.opacity = 0; m.visible = true; Object.assign(m.userData, { t: -delay, dur, size, rise, y }); }
+const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 2.4, 28, 1, true), noOutline(new THREE.MeshBasicMaterial({ color: 0x6cf0a0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }))); pillar.visible = false; scene.add(pillar);
+let pillarT = 0, waveAt = null, sparkT = 0, tailT = 0, tailFrom = null, galeT = 0, galeLv = 0;
+function boltFx(x, y, z, n, size, delay = 0, up = false) { // 幾道鋸齒閃電：白芯＋藍光
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * 6.28, b = up ? rand(0.8, 1.6) : rand(-0.9, 0.9); let p = [x, y, z];
+    for (let s1 = 1; s1 <= 5; s1++) {
+      const q = [x + Math.cos(a) * size * s1 / 5 + rand(-0.1, 0.1), y + b * size * s1 / 5 + rand(-0.1, 0.1), z + Math.sin(a) * size * s1 / 5 + rand(-0.1, 0.1)];
+      streak(p, q, 0.1, 0x1a4fb0, 0.36, delay); streak(p, q, 0.028, 0xd8ebff, 0.3, delay); p = q;
+    }
+  }
+}
+const rate = (dt, n) => { const v = dt * n; return Math.floor(v) + (Math.random() < v % 1 ? 1 : 0); }; // 每秒 n 個（跟螢幕更新率無關）
+function flashFx(p, col, k) { flash.position.set(p.x, p.y, p.z); flash.visible = true; flashT = 0; flashMax = k; flashMat.color.set(col); }
 const eyeEl = document.createElement('div'); eyeEl.id = 'eyefx'; frame.appendChild(eyeEl);
 function fxPlay(k, lv, at) {
   if (!lv) return;
-  const p = at || { x: me.pos.x, y: 0, z: me.pos.z };
-  if (k === 'pow') { const y = p.y || 2.4; boltFx(p.x, y, p.z, lv === 2 ? 6 : 3, lv === 2 ? 0.9 : 0.45); for (let i = 0; i < (lv === 2 ? 16 : 5); i++) emit(p.x, y, p.z, rand(-2.4, 2.4), rand(-1.6, 2.2), rand(-2.4, 2.4), rand(0.18, 0.4), i % 3 ? 0x7cc0ff : 0xffffff, 4); flash.position.set(p.x, y, p.z); flash.visible = true; flashT = 0; flashMax = lv === 2 ? 1 : 0.6; flashMat.color.set(0x6fb6ff); }
-  else if (k === 'tec') { const y = p.y || 1.2; sparkT = lv === 2 ? 0.7 : 0.35; for (let i = 0; i < (lv === 2 ? 12 : 4); i++) emit(p.x, y, p.z, rand(-0.9, 0.9), rand(-0.6, 1), rand(-0.9, 0.9), rand(0.3, 0.6), i % 2 ? 0xc79bff : 0xffffff, 1); if (lv === 2) { flash.position.set(p.x, y, p.z); flash.visible = true; flashT = 0; flashMax = 0.8; flashMat.color.set(0xd2b0ff); } }
-  else if (k === 'sta') { ringFx(p.x, 0.03, p.z, 0x5ad08a, 0.7, lv === 2 ? 0.9 : 0.6, lv === 2 ? 1.7 : 0); if (lv === 2) { ringFx(p.x, 0.03, p.z, 0x9ff0bf, 0.55, 1.2, 1.4); for (let i = 0; i < 14; i++) emit(p.x + rand(-0.45, 0.45), rand(0, 0.4), p.z + rand(-0.45, 0.45), 0, rand(0.8, 1.6), 0, rand(0.6, 1), 0x7ee2a8); } }
-  else if (k === 'rea') { eyeT = lv === 2 ? 1 : 0.5; if (lv === 2) { eyeEl.classList.remove('show'); void eyeEl.offsetWidth; eyeEl.classList.add('show'); } }
-  else if (k === 'jmp') { for (let i = 0; i < (lv === 2 ? 14 : 3); i++) emit(p.x + rand(-0.5, 0.5), rand(1.2, 2.6), p.z + rand(-0.4, 0.4), rand(-0.2, 0.2), rand(-0.1, 0.5), rand(-0.2, 0.2), rand(0.9, 1.6), 0xffffff, 0.6, 1); if (lv === 2) ringFx(p.x, 0.03, p.z, 0xffffff, 0.9, 0.45); }
-  else if (k === 'spd') galeT = lv === 2 ? 0.8 : 0.4;
+  const big = lv === 2, p = at || { x: me.pos.x, y: 0, z: me.pos.z };
+  if (k === 'pow') {
+    const q = { x: p.x, y: p.y || 2.4, z: p.z };
+    boltFx(q.x, q.y, q.z, big ? 6 : 3, big ? 1.1 : 0.55); if (big) boltFx(q.x, q.y, q.z, 3, 0.8, 0.12);
+    for (let i = 0; i < (big ? 30 : 8); i++) emit(q.x, q.y, q.z, rand(-3, 3), rand(-1.5, 3), rand(-3, 3), rand(0.3, 0.7), i % 4 ? 0x2f6fd8 : 0xd8ebff, 5);
+    flashFx(q, 0x6fb6ff, big ? 1 : 0.6); if (big) { tailT = 0.7; tailFrom = null; }
+  } else if (k === 'tec') {
+    const q = { x: p.x, y: p.y || 1.2, z: p.z };
+    sparkT = big ? 1.1 : 0.4; for (let i = 0; i < (big ? 22 : 6); i++) emit(q.x, q.y, q.z, rand(-1.1, 1.1), rand(-0.7, 1.3), rand(-1.1, 1.1), rand(0.4, 0.9), i % 3 ? 0x7a3fd0 : 0xe6d6ff, 1);
+    if (big) flashFx(q, 0xd2b0ff, 1);
+  } else if (k === 'sta') {
+    ringFx(p.x, 0.03, p.z, 0x5ad08a, 0.9, 0.8, big ? 1.8 : 0);
+    if (big) { ringFx(p.x, 0.03, p.z, 0x9ff0bf, 0.8, 0.9, 1.8, 0.25); ringFx(p.x, 0.03, p.z, 0x5ad08a, 1.6, 0.8); pillar.position.set(p.x, 1.2, p.z); pillarT = 1.1; for (let i = 0; i < 34; i++) { const a = Math.random() * 6.28; emit(p.x + Math.cos(a) * 0.55, rand(0, 0.8), p.z + Math.sin(a) * 0.55, 0, rand(0.9, 2), 0, rand(0.7, 1.3), i % 3 ? 0x1fa85c : 0xb8f5d0); } }
+  } else if (k === 'rea') {
+    eyeT = big ? 1 : 0.5;
+    if (big) { eyeEl.classList.remove('show'); void eyeEl.offsetWidth; eyeEl.classList.add('show'); const y = 1.5; streak([me.pos.x - 0.9, y, me.pos.z], [me.pos.x + 0.9, y, me.pos.z], 0.045, 0xd9a52e, 0.5); streak([me.pos.x, y - 0.45, me.pos.z], [me.pos.x, y + 0.45, me.pos.z], 0.03, 0xd9c48a, 0.5); ringFx(me.pos.x, 0.03, me.pos.z, 0xffcf5a, 1.3, 0.6); }
+  } else if (k === 'jmp') {
+    for (let i = 0; i < (big ? 20 : 4); i++) fxFeathers.emit(p.x + rand(-0.8, 0.8), rand(1, 2.9), p.z + rand(-0.6, 0.6), rand(-0.3, 0.3), rand(-0.1, 0.7), rand(-0.3, 0.3), rand(1.3, 2.2), 0xffffff, 0.7, 1);
+    if (big) { ringFx(p.x, 0.03, p.z, 0xffffff, 1.3, 0.5); for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28, x = p.x + Math.cos(a) * 0.5, z = p.z + Math.sin(a) * 0.5; streak([x, 0.1, z], [x, rand(0.8, 1.6), z], 0.028, 0x86aec4, 0.5); } }
+  } else if (k === 'spd') { galeT = big ? 0.9 : 0.4; galeLv = lv; }
 }
-function fxHit(key, sim) { if (window.__recording && !window.__skShow) return; // 自己打到球的特效（15 點就有；20 點大）
+function fxHit(key, sim) { // 自己打到球的特效（15 點就有；20 點大）
+  if (window.__recording && !window.__skShow) return;
   if (['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(key) && fxLv('pow')) { fxPlay('pow', fxLv('pow'), shuttle.p); if (fxLv('pow') === 2) { trail.material.color.set(0x5aa8ff); waveAt = { x: sim.land.x, z: sim.land.z, h: me }; } }
   if ((DROP_KEYS.has(key) || key === 'net' || key === 'spin') && fxLv('tec')) fxPlay('tec', fxLv('tec'), shuttle.p);
   if (key === 'jumpsmash' && fxLv('jmp')) fxPlay('jmp', fxLv('jmp'));
 }
+function waveFx(x, z) { ringFx(x, 0.03, z, 0x5aa8ff, 1.9, 0.7); ringFx(x, 0.03, z, 0xffffff, 1.2, 0.6, 0, 0.1); boltFx(x, 0.05, z, 4, 0.7, 0, true); for (let i = 0; i < 18; i++) emit(x, 0.1, z, rand(-2, 2), rand(0.8, 3), rand(-2, 2), rand(0.4, 0.8), i % 3 ? 0x2f6fd8 : 0xd8ebff, 5); }
 function fxTick(dt) {
-  if (waveAt) { if (shuttle.lastHitter !== waveAt.h) waveAt = null; else if (shuttle.p.y <= 0.03) { ringFx(waveAt.x, 0.02, waveAt.z, 0x5aa8ff, 1.1, 0.5); waveAt = null; } }
-  if (sparkT > 0 && !shuttle.held) { sparkT -= dt; if (phase === 'rally' || skPrev) for (let i = 0; i < 2; i++) emit(shuttle.p.x + rand(-0.06, 0.06), shuttle.p.y + rand(-0.06, 0.06), shuttle.p.z + rand(-0.06, 0.06), 0, rand(-0.2, 0.1), 0, rand(0.25, 0.5), 0xe3ccff); }
-  const sp = Math.hypot(me.vel.x, me.vel.z), gl = fxLv('spd');
-  if (phase === 'rally' && gl && (me.dash || sp > 3.4)) galeT = Math.max(galeT, me.dash && gl === 2 ? 0.25 : 0.12);
-  meHist.unshift({ x: me.pos.x, z: me.pos.z }); if (meHist.length > 14) meHist.pop();
+  if (waveAt) { if (shuttle.lastHitter !== waveAt.h) waveAt = null; else if (shuttle.p.y <= 0.03) { waveFx(waveAt.x, waveAt.z); waveAt = null; } }
+  const fly = phase === 'rally' && !shuttle.held, B = shuttle.p;
+  if (sparkT > 0 && fly) { sparkT -= dt; for (let i = 0, n = rate(dt, 60); i < n; i++) emit(B.x + rand(-0.09, 0.09), B.y + rand(-0.09, 0.09), B.z + rand(-0.09, 0.09), 0, rand(-0.25, 0.1), 0, rand(0.35, 0.8), Math.random() < 0.7 ? 0x7a3fd0 : 0xd9c2ff); }
+  if (tailT > 0 && fly) { tailT -= dt; const n = [B.x, B.y, B.z]; if (tailFrom) { streak(tailFrom, n, 0.15, 0x1a4fb0, 0.4); streak(tailFrom, n, 0.045, 0xbfe0ff, 0.3); } tailFrom = n; }
+  const sp = Math.hypot(me.vel.x, me.vel.z), gl = skPrev && skPrev.k === 'spd' ? 2 : fxLv('spd');
+  if (phase === 'rally' && gl && (me.dash || sp > 3.4)) { galeT = Math.max(galeT, me.dash ? 0.3 : 0.12); galeLv = me.dash ? gl : 1; }
   if (galeT > 0) {
     galeT -= dt;
-    const dx = skPrev ? 1 : sp > 0.2 ? me.vel.x / sp : 0, dz = skPrev ? 0 : sp > 0.2 ? me.vel.z / sp : 0;
-    if (Math.random() < (gl === 2 || skPrev ? 0.9 : 0.5)) emit(me.pos.x + rand(-0.3, 0.3), rand(0.05, 0.7), me.pos.z + rand(-0.2, 0.2), -dx * 2.2, 0, -dz * 2.2, 0.3, 0xbfeffb);
+    if (sp > 0.8) {
+      const dx = me.vel.x / sp, dz = me.vel.z / sp;
+      for (let i = 0, n = rate(dt, galeLv === 2 ? 42 : 16); i < n; i++) { const ox = rand(-0.45, 0.45), oz = rand(-0.45, 0.45), y = rand(0.1, 1.6), L = rand(0.6, galeLv === 2 ? 1.6 : 0.9), a = [me.pos.x + ox - dx * 0.2, y, me.pos.z + oz - dz * 0.2]; streak(a, [a[0] - dx * L, y, a[2] - dz * L], galeLv === 2 ? 0.035 : 0.025, Math.random() < 0.75 ? 0x2a86a6 : 0xa8e6f5, 0.34); }
+      if (galeLv === 2 && rate(dt, 14)) emit(me.pos.x, 0.06, me.pos.z, -dx + rand(-0.5, 0.5), rand(0.2, 0.7), -dz + rand(-0.5, 0.5), 0.5, 0x5fb0c4, 1);
+    }
   }
-  const gOn = galeT > 0 && (gl === 2 || (skPrev && skPrev.k === 'spd'));
-  ghosts.forEach((m, i) => { const h = meHist[Math.min(meHist.length - 1, 5 + i * 6)]; m.visible = !!(gOn && h); if (m.visible) { const off = skPrev ? -0.35 * (i + 1) : 0; m.position.set(h.x + off, 0.82, h.z); m.material.opacity = m.userData.o; } });
-  let any = false;
-  for (let i = 0; i < FXN; i++) {
-    const p = fxP[i]; if (p.l <= 0) continue;
-    any = true; p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt + (p.sway ? Math.sin(p.s + p.l * 6) * 0.5 * dt : 0); p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.sway) p.vy = Math.max(p.vy, -0.55);
-    if (p.l <= 0) p.y = -99;
-    fxPos[i * 3] = p.x; fxPos[i * 3 + 1] = p.y; fxPos[i * 3 + 2] = p.z;
-  }
-  fxPts.visible = any; if (any) { fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true; }
-  for (const m of fxRings) { if (!m.visible) continue; const d = m.userData; d.t += dt; const u = d.t / d.dur; if (u >= 1) { m.visible = false; continue; } m.scale.setScalar(d.size * (d.rise ? 1 : 0.2 + 0.8 * u)); m.position.y = d.y + d.rise * u; m.material.opacity = (1 - u) * 0.85; }
-  if (bolt.visible) { boltT -= dt; bolt.material.opacity = Math.max(0, boltT / 0.16); if (boltT <= 0) bolt.visible = false; }
-  if (eyeT > 0) eyeT = Math.max(0, eyeT - dt * 1.6);
+  fxDots.tick(dt); fxFeathers.tick(dt); streakTick(dt);
+  for (const m of fxRings) { if (!m.visible) continue; const d = m.userData; d.t += dt; if (d.t < 0) continue; const u = d.t / d.dur; if (u >= 1) { m.visible = false; continue; } m.scale.setScalar(d.size * (d.rise ? 1 : 0.15 + 0.85 * Math.sqrt(u))); m.position.y = d.y + d.rise * u; m.material.opacity = (1 - u) * 0.95; }
+  if (pillarT > 0) { pillarT -= dt; pillar.visible = pillarT > 0; pillar.material.opacity = Math.max(0, Math.min(1, pillarT * 1.6)) * 0.16; }
+  if (eyeT > 0) eyeT = Math.max(0, eyeT - dt * 1.2);
   if (skPrev) prevTick(dt);
 }
-// 試看：關掉主選單放一次，再回來（蓋一層擋住滑動，不會打到球）
+function showName(k) { skName.textContent = SK.SKILLS[k].t; skName.style.color = SK.SKILLS[k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show'); }
+// 試看：角色真的打一次（鏡頭拉近、放慢），點一下可以提早結束；不算分、不影響比賽
 var skPrev = null;
-const prevCover = document.createElement('div'); prevCover.id = 'prevcover'; prevCover.className = 'hidden'; frame.appendChild(prevCover);
+const prevCover = document.createElement('div'); prevCover.id = 'prevcover'; prevCover.className = 'hidden'; prevCover.innerHTML = '<span>點一下結束</span>'; frame.appendChild(prevCover);
+for (const ev of ['pointerdown', 'pointermove', 'pointerup']) prevCover.addEventListener(ev, e => e.stopPropagation());
+prevCover.addEventListener('click', e => { e.stopPropagation(); prevEnd(); });
 function preview(k) {
-  homeEl.classList.add('hidden'); prevCover.classList.remove('hidden'); skUI(true);
-  skPrev = { k, t: 0, done: false };
+  homeEl.classList.add('hidden'); prevCover.classList.remove('hidden'); frame.classList.add('prev');
+  const hitShot = k === 'pow' || k === 'tec' || k === 'jmp', C = hitShot ? { x: 0.36, y: k === 'tec' ? 2.35 : 2.85, z: 3.55 } : { x: 0.3, y: 2.85, z: -4.1 };
+  phase = 'rally'; pending = null; hawk = null; shuttle.held = false; shuttle.lastHitter = null; shuttle.restT = 0; shuttle.bounces = 0; trailHist.length = 0;
+  for (const a of actors) { a.plan = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.recoverUntil = 0; a.dive = null; a.jumpH = 0; }
+  cpu.pos = { x: 0, z: -4.3 }; me.pos = k === 'spd' ? { x: -2.1, z: 5.8 } : { x: 0, z: 3.9 }; me.base = { ...me.pos }; cpu.base = { ...cpu.pos };
+  const tc = simT + 0.85;
+  skPrev = { k, t: 0, t0: simT, tc, C, A: hitShot ? { x: -0.5, y: 1, z: -3 } : { x: 0.2, y: 1, z: 3 }, hit: false, out: null, landed: false, speed: 0.55, mark: null,
+    cam: k === 'spd' ? { pos: [0.6, 4.4, 10.6], at: [0, 0.4, 3.2] } : k === 'rea' ? { pos: [0.5, 2.7, 8.6], at: [0, 0.9, 0.5] } : k === 'sta' ? { pos: [1.5, 1.9, 7.6], at: [0, 1.05, 3.9] } : { pos: [2.3, 2.5, 8.3], at: [0, 1.5, 1.4] } };
+  if (hitShot) { me.swingT = tc; me.swingKind = 'over'; me.low = false; me.lunge = false; me.contactP = { ...C }; if (k !== 'tec') { me.jumpH = 0.6; me.jumpRise = 0.22; me.jumpT = tc; me.jumpHang = k === 'jmp' ? 0.16 : 0; } }
+  if (k === 'rea') { cpu.swingT = tc; cpu.swingKind = 'over'; cpu.low = false; cpu.lunge = false; cpu.contactP = { ...C }; }
+  if (k === 'spd') { me.dash = true; me.spdK = spdK(me); me.fw = planRecover(me, { x: 1.9, z: 1.9 }, simT + 0.35, false, undefined, 0.75); shuttle.p = { x: 1.9, y: 0.6, z: 1.2 }; }
+  skUI(true);
 }
-function prevTick(dt) {
-  const P = skPrev; P.t += dt;
-  if (!P.done && P.t > 0.5) {
-    P.done = true; const at = { x: me.pos.x, y: 0, z: me.pos.z };
-    skName.textContent = SK.SKILLS[P.k].t; skName.style.color = SK.SKILLS[P.k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show');
-    if (P.k === 'pow') { fxPlay('pow', 2, { x: me.pos.x + 0.4, y: 2.3, z: me.pos.z }); ringFx(0.6, 0.02, -4, 0x5aa8ff, 1.1, 0.7); }
-    else if (P.k === 'tec') { fxPlay('tec', 2, shuttle.p); sparkT = 0; for (let i = 0; i < 20; i++) emit(shuttle.p.x + rand(-0.2, 0.2), shuttle.p.y + rand(-0.15, 0.25), shuttle.p.z - rand(0, 1.2), 0, rand(-0.2, 0.2), 0, rand(0.5, 1.1), 0xe3ccff); }
-    else { if (P.k === 'jmp') { me.jumpH = 0.6; me.jumpRise = 0.2; me.jumpHang = 0.1; me.jumpT = simT + 0.2; } if (P.k === 'rea') { groundMark.visible = true; } if (P.k === 'spd') galeT = 1.2; else fxPlay(P.k, 2, at); }
+function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
+  const P = skPrev; moveActors();
+  if (P.k === 'spd' || P.k === 'sta') { if (!P.hit && simT > P.t0 + 0.4) { P.hit = true; showName(P.k); if (P.k === 'sta') fxPlay('sta', 2); } return; }
+  if (simT < P.tc) { const u = (simT - P.t0) / (P.tc - P.t0); shuttle.p = { x: P.A.x + (P.C.x - P.A.x) * u, y: P.A.y + (P.C.y - P.A.y) * u + Math.sin(Math.PI * u) * 2.2, z: P.A.z + (P.C.z - P.A.z) * u }; return; }
+  if (!P.hit) {
+    P.hit = true; shuttle.p = { ...P.C }; showName(P.k);
+    P.out = P.k === 'rea' ? planShot({ ...P.C }, 0.9, 3.5, SHOTS.smash, 0.8).sim : planShot({ ...P.C }, P.k === 'tec' ? -1.2 : -0.9, P.k === 'tec' ? -0.8 : -3.9, P.k === 'tec' ? SHOTS.slowdrop : SHOTS.jumpsmash, 0.9).sim;
+    trailHist.length = 0; flashFx(P.C, 0xffffff, 0.6); shake = Math.max(shake, P.k === 'pow' ? 0.35 : 0.1);
+    if (P.k === 'rea') { P.mark = P.out.land; P.speed = 0.18; fxPlay('rea', 2); } else fxPlay(P.k, 2, P.k === 'jmp' ? { x: me.pos.x, y: 0, z: me.pos.z } : P.C);
   }
-  if (P.t > 2.4) { skPrev = null; prevCover.classList.add('hidden'); me.jumpHang = 0; me.jumpH = 0; homeEl.classList.remove('hidden'); skUI(true); }
+  const n = Math.round((simT - P.tc) / DT), pts = P.out.pts;
+  if (n < pts.length) { const a = pts[n], b = pts[Math.min(n + 1, pts.length - 1)]; shuttle.p = { x: a.x, y: Math.max(0.02, a.y), z: a.z }; shuttle.v = { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT, z: (b.z - a.z) / DT }; }
+  else if (!P.landed) { P.landed = true; if (P.k === 'pow') waveFx(P.out.land.x, P.out.land.z); }
+}
+function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw && simT < me.fw.end) galeT = 0.2; if (P.t > (P.k === 'rea' ? 4.2 : 4)) prevEnd(); }
+function prevEnd() {
+  if (!skPrev) return;
+  skPrev = null; prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; me.dash = false; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
+  for (const a of actors) a.swingT = -9;
+  restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
 // 「我」分頁
 var skEdit = null;
@@ -2449,7 +2523,7 @@ function buildSk() {
 }
 $('#skbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.dataset.try) { if (!growEdit && !skEdit) preview(b.dataset.try); return; }
+  if (b.dataset.try) { preview(b.dataset.try); return; }
   if (b.dataset.sks === 'edit') skEdit = SK.clean(grow.sk, grow.pts);
   else if (b.dataset.sks === 'cancel') skEdit = null;
   else if (b.dataset.sks === 'save') { grow.sk = SK.clean(skEdit, grow.pts); skEdit = null; saveGrow(true); }
@@ -2465,7 +2539,7 @@ function skNotice(old) { // 點數存檔時：到 15、20 的提示；覺醒了�
   toastNext();
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
 }
-window.__skill = { SK, fire, get s() { return mSk; }, fxPlay, fxLv, preview, skStamina, skOn, skUI, fxTick, emitN: () => fxP.filter(p => p.l > 0).length }; // 測試用
+window.__skill = { SK, fire, get s() { return mSk; }, fxPlay, fxLv, preview, skStamina, skOn, skUI, fxTick, emitN: () => fxDots.list.filter(p => p.l > 0).length + fxFeathers.list.filter(p => p.l > 0).length }; // 測試用
 
 // ---------------- 商店（企劃 §13.7，商品和規則在 shop.js） ----------------
 try { const s = JSON.parse(localStorage.getItem('bm-shop') || '{}'); shop.own = s.own || {}; shop.eq = s.eq || {}; } catch (e) {}
@@ -2894,10 +2968,11 @@ function render(rdt) {
   const showAid = settings.ring && !settings.demo && phase === 'rally' && me.plan && shuttle.lastHitter !== me;
   groundMark.visible = !!showAid;
   if (showAid) groundMark.position.set(me.plan.x, 0.02, me.plan.z);
+  if (skPrev) { groundMark.visible = !!skPrev.mark; if (skPrev.mark) groundMark.position.set(skPrev.mark.x, 0.02, skPrev.mark.z); }
   groundMark.scale.setScalar(1 + eyeT * 0.9);
   innerRing.visible = false;
   const reach = settings.demo ? null : reachInfo();
-  outerRing.visible = !!(settings.ring && reach && reach.ok);
+  outerRing.visible = !!(settings.ring && reach && reach.ok && !skPrev);
   if (outerRing.visible) {
     outerRing.position.set(p.x, p.y, p.z);
     outerRing.quaternion.copy(camera.quaternion);
@@ -2920,7 +2995,7 @@ function render(rdt) {
   breakUI();
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.3; camera.position.y += rand(-1, 1) * shake * 0.3; shake -= rdt; }
   renderHawk(rdt);
-  const co = window.__camOverride; // 測試用特寫鏡頭
+  const co = window.__camOverride || (skPrev && skPrev.cam); // 測試用特寫鏡頭
   if (co) { camera.position.set(...co.pos); camera.lookAt(...co.at); }
   effect.render(scene, camera);
   drawSwipe(rdt);
@@ -2938,7 +3013,7 @@ function loop(now) {
   const fastBall = Math.hypot(shuttle.v.x, shuttle.v.y, shuttle.v.z) > 14;
   const assistTgt = rr && rr.ok && !fastBall ? 0.5 : 1;
   assistS += (assistTgt - assistS) * Math.min(1, realDt * 7);
-  acc += rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1);
+  acc += rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1) * (skPrev ? skPrev.speed : 1);
   fxTick(realDt);
   let guard = 0;
   requestAnimationFrame(loop);
