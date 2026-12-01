@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1181';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1181';
-import { attachGesture, chargeOf } from './gesture.js?v=1181';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1181';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1181';
-import { buildArena } from './arena.js?v=1181';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1181';
-import * as TN from './tourney.js?v=1181';
-import { drawBracket, matchAt } from './bracket.js?v=1181';
-import * as GR from './growth.js?v=1181';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1181';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1182';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1182';
+import { attachGesture, chargeOf } from './gesture.js?v=1182';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1182';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1182';
+import { buildArena } from './arena.js?v=1182';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1182';
+import * as TN from './tourney.js?v=1182';
+import { drawBracket, matchAt } from './bracket.js?v=1182';
+import * as GR from './growth.js?v=1182';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1182';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- 設定 ----------------
-const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {}
 let tourKeep = null; // 打錦標賽時，比賽設定暫時換成這一場的；原本的先收在這裡，存檔和同步都用原本的
@@ -65,7 +65,7 @@ const HUMAN = { speed: 4.2, react: 0.18 }; // 你的球員：對手擊球後先�
 // 能力值（企劃 §13.6）：只有你自己、只在錦標賽（之後加生涯）有用；快速比賽、練習＝每項 10 點
 const grow = { xp: {}, pts: {} }; // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
 let growTest = null; // 測試用：強制套用一組點數
-const growOn = () => !!growTest || (!!tourKeep && !settings.demo);
+const growOn = () => !!growTest || (!settings.demo && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
 const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 : 0); // −1（0 點）～ 0（10 點）～ +1（20 點）
 const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea');
 const stamCap = a => 100 + 20 * gv(a, 'sta');
@@ -1832,7 +1832,7 @@ function syncSettingsUI() {
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v));
   });
   // 收起來時，右邊顯示目前的值（先看再改）
-  const rule = `${segText('mode')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}`;
+  const rule = `${segText('mode')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}${settings.growQ ? '・能力值' : ''}`;
   document.querySelectorAll('input.lv').forEach(r => { r.value = settings[r.dataset.k]; const o = r.parentElement.querySelector('output'); if (o) o.textContent = lvText(r.dataset.k); });
   document.querySelectorAll('.dblonly').forEach(e => { e.style.display = dbl() ? '' : 'none'; });
   const adjN = ['oSpd', 'oRea', 'oSta', 'oAcc', 'oAtk'].filter(k => settings[k]).length;
@@ -1855,7 +1855,7 @@ document.addEventListener('click', e => {
   if (k === 'opp') { loadOpponent(); if (dbl()) loadDoublesRigs(); }
   if (k === 'me') { loadMe(); if (dbl()) loadDoublesRigs(); }
   if ((changedTarget || k === 'games' || k === 'mode') && homeEl.classList.contains('hidden')) restart(); // 主選單裡改的話，按「開始比賽」才重開
-  if (k === 'stamina') { for (const a of actors) a.stam = 100; staminaUI(); }
+  if (k === 'stamina' || k === 'growQ') { for (const a of actors) a.stam = stamCap(a); staminaUI(); }
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
@@ -2237,7 +2237,7 @@ function buildGrow() {
   };
   $('#growbox').innerHTML = head + GR.hexSvg(P) + (growEdit
     ? `<div class="left">還有 <b>${left}</b> 點</div>${GR.ABIL.map(row).join('')}<div class="btnrow2"><button class="btn sub" data-g="cancel">取消</button><button class="btn sub" data-g="zero">全部歸零</button><button class="btn main" data-g="save">儲存</button></div>`
-    : `<div class="left">${left ? `還有 <b>${left}</b> 點可以加` : `共 ${GR.pointsOf(L.lv)} 點，都加完了`}</div><details><summary>每一項現在的效果</summary>${GR.ABIL.map(row).join('')}</details><p class="dim">虛線是 10 點，等於快速比賽的手感。能力值只在錦標賽有用。</p><button class="btn sub" data-g="edit" style="width:100%">編輯</button>`);
+    : `<div class="left">${left ? `還有 <b>${left}</b> 點可以加` : `共 ${GR.pointsOf(L.lv)} 點，都加完了`}</div><details><summary>每一項現在的效果</summary>${GR.ABIL.map(row).join('')}</details><p class="dim">虛線是 10 點，等於標準手感。能力值用在錦標賽；快速比賽要到「項目・分數・局數」打開才有用。</p><button class="btn sub" data-g="edit" style="width:100%">編輯</button>`);
   growDot();
 }
 $('#growbox').addEventListener('click', e => {
