@@ -137,16 +137,16 @@
   .list details.sub .row { padding-left:24px; }
   .tnext { padding:14px; border-radius:14px; background:var(--panel); border:1px solid var(--line); box-shadow:0 1px 3px #1b24300d; margin-top:10px; }
   .tnext b { font-size:17px; } .tnext .dim { margin:2px 0 0; }
-  .tround { margin-top:16px; }
-  .tm { padding:8px 14px; border-bottom:1px solid var(--line); }
-  .tm:last-child { border-bottom:0; }
-  .tm.mine { background:#2f8fe812; }
-  .tp { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:14px; color:var(--dim); }
-  .tp small { font-size:11px; }
-  .tp.win { color:var(--ink); font-weight:700; }
-  .tp.wait { color:var(--ink); }
-  .tp .sc { font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .tp .sc i { font-style:normal; display:inline-block; width:26px; text-align:right; }
+  .brwrap { margin-top:14px; padding:12px 0 0; border-radius:14px; background:var(--panel); border:1px solid var(--line); overflow:hidden; }
+  .bracket { display:block; width:100%; height:auto; -webkit-tap-highlight-color:transparent; }
+  .bracket text { fill:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; }
+  .bracket text.b { font-weight:700; } .bracket .me { fill:var(--accent); } .bracket .out { fill:var(--faint); } .bracket .hl { fill:var(--hl); }
+  .bracket .w { fill:none; stroke:#b9c3d0; stroke-width:1.2; stroke-linejoin:round; } .bracket .w.win { stroke:#5d6b7c; stroke-width:1.8; } .bracket .w.me { stroke:var(--accent); stroke-width:2.6; }
+  .bracket .bx { fill:var(--bg); stroke:#d3dbe5; } .bracket .bx.me { fill:#e6f1fc; stroke:var(--accent); } .bracket .bx.nx { stroke:var(--hl); stroke-width:2; }
+  .bracket .cupi { fill:none; stroke:#b9c3d0; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; } .bracket .cupi.me { stroke:var(--accent); } .bracket .cupi.win { stroke:#5d6b7c; }
+  .bracket .hit { fill:transparent; cursor:pointer; }
+  .brinfo b { color:var(--ink); }
+  .brinfo { margin-top:8px; padding:10px 14px; border-top:1px solid var(--line); font-size:13px; line-height:1.7; min-height:64px; box-sizing:border-box; }
   .cup { display:flex; gap:10px; align-items:center; padding:10px 14px; border-bottom:1px solid var(--line); }
   .cup:last-child { border-bottom:0; }
   .cup svg.i { width:22px; height:22px; color:#d9a514; }
@@ -339,7 +339,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.17.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.17.1</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">獎盃</div>
@@ -392,7 +392,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1170"></script>
+<script type="module" src="src/main.js?v=1171"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

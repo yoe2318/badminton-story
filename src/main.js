@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1170';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1170';
-import { attachGesture, chargeOf } from './gesture.js?v=1170';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1170';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1170';
-import { buildArena } from './arena.js?v=1170';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1170';
-import * as TN from './tourney.js?v=1170';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1170';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1171';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1171';
+import { attachGesture, chargeOf } from './gesture.js?v=1171';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1171';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1171';
+import { buildArena } from './arena.js?v=1171';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1171';
+import * as TN from './tourney.js?v=1171';
+import { drawBracket, matchAt } from './bracket.js?v=1171';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1171';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2107,6 +2108,7 @@ const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const CUP = '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
 const gamesName = { one: '每場一局', final: '決賽三局兩勝', all: '每場三局兩勝' };
 
+let tourPick = null; // 對戰圖上點到哪一格 [第幾輪, 第幾格]
 function buildTour() {
   const T = tour.cur, box = $('#tbody');
   if (!T) {
@@ -2124,27 +2126,30 @@ function buildTour() {
     top += `<b>${TN.roundName(R.length * 2)}：對 ${esc(foe.name)}</b><p class="dim">${foe.lv} 級・${TN.PERS_NAME[foe.pers]}・${TN.bestOf(T) === 3 ? '三局兩勝' : '一局'}${sc ? `・打到 ${sc}` : ''}</p><button class="btn main" data-ta="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${L ? '接著打' : '開打'}</button>`;
   }
   top += '</div>';
-  const line = (m, id, side) => {
-    const p = T.players[id], mine = id === 0, s = m.score.split('　').filter(Boolean).map(x => '<i>' + x.split(':')[side] + '</i>').join('');
-    return `<div class="tp ${m.w === null ? 'wait' : m.w === id ? 'win' : ''}"><span>${esc(p.name)} <small>${mine ? '' : p.lv + ' 級'}</small></span><span class="sc">${s}</span></div>`;
-  };
-  const rounds = T.rounds.map((ms, r) => `<div class="tround"><div class="glabel">${TN.roundName(T.n / 2 ** r)}</div><div class="list">${ms.map(m => `<div class="tm${m.a === 0 || m.b === 0 ? ' mine' : ''}">${line(m, m.a, 0)}${line(m, m.b, 1)}</div>`).join('')}</div></div>`).reverse().join('');
+  const m = tourPick ? matchAt(T, ...tourPick) : TN.myMatch(T); // 點到的那一場；沒點過就是下一場
+  const who = id => `<b>${esc(T.players[id].name)}</b>${id ? `（${T.players[id].lv} 級・${TN.PERS_NAME[T.players[id].pers]}）` : ''}`;
+  const left = m ? 2 * T.rounds.find(R => R.includes(m)).length : 0;
+  const info = m ? `<span class="dim">${TN.roundName(left)}</span>　${who(m.a)} 對 ${who(m.b)}<br>${m.w === null ? '還沒打' : `${m.score}　${esc(T.players[m.w].name)} 勝`}` : '點任何一格看那一場的對手和比分';
+  const rounds = `<div class="brwrap">${drawBracket(T, esc)}<div class="brinfo">${info}</div></div>`;
   const quit = T.done ? '' : `<button class="btn sub" data-ta="quit" style="width:100%">${tourAsk ? '確定放棄？再按一次' : '放棄這次賽事'}</button>`;
   box.innerHTML = top + rounds + quit;
 }
 $('#tour-tab').addEventListener('click', e => {
+  const hit = e.target.closest('.hit');
+  if (hit && tour.cur) { const p = [+hit.dataset.r, +hit.dataset.k]; tourPick = matchAt(tour.cur, ...p) ? p : null; buildTour(); return; }
   const b = e.target.closest('button'); if (!b) return;
   const seg = b.closest('[data-tk]');
   if (seg) { const k = seg.dataset.tk; tcfg[k] = k === 'games' ? b.dataset.v : Number(b.dataset.v); buildTour(); return; }
   const act = b.dataset.ta; if (!act) return;
   if (act === 'quit' && !tourAsk) { tourAsk = true; buildTour(); return; }
   tourAsk = false;
+  tourPick = null;
   if (act === 'new') { tour.cur = TN.create(tcfg); saveTour(); buildTour(); }
   else if (act === 'clear') { tour.cur = null; saveTour(); buildTour(); }
   else if (act === 'quit') { tour.cur = null; saveTour(); buildTour(); }
   else if (act === 'play') startTourMatch();
 });
-$('#topen').onclick = () => { tourAsk = false; showTab('tour'); };
+$('#topen').onclick = () => { tourAsk = false; tourPick = null; showTab('tour'); };
 $('#tback').onclick = () => showTab('events');
 
 function startTourMatch() {
@@ -2169,6 +2174,7 @@ function tourLive() { // 每一分先存手機（離開時才通知雲端）
   tour.cur.live = { scores: [...scores], games: [...games], log: [...gameLog], server, mid: midSwitched, mb: midBreak, stam: [st(me), st(cpu)] }; saveTourLocal();
 }
 function tourFinish(won) {
+  tourPick = null;
   const T = tour.cur; if (!T) return;
   TN.finishMine(T, won, gameLog.join('　'));
   if (T.done && !tour.hist.some(x => x.id === T.id)) tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
