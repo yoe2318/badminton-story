@@ -588,9 +588,11 @@ export class Rig {
     }
     this.t = (this.t || 0) + dt;
     if (!sp && !a.touching) { // 呼吸：手和身體輕輕晃
-      const br = Math.sin(this.t * 2.2);
-      add(arms.lU, 0, 0, 0.04 * br); add(arms.rU, 0, 0, -0.03 * br);
-      pose = { ...pose, lean: pose.lean + 0.015 * br };
+      const td = an.tired || 0; // 累：喘得快又大、身體前傾、肩膀上下
+      this.brT = (this.brT || 0) + dt * (2.2 + 4.2 * td);
+      const br = Math.sin(this.brT), k = 1 + 2.2 * td;
+      add(arms.lU, 0, 0, 0.04 * br * k); add(arms.rU, 0, 0, -0.03 * br * k);
+      pose = { ...pose, lean: pose.lean + 0.015 * br * k + 0.16 * td * Math.max(0, 1 - speed / 1.2) };
     }
     // 全身轉向（側身退後場、背對網打反手、跨步朝向球）
     const ty = an.bodyYaw || 0;

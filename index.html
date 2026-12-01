@@ -41,7 +41,7 @@
   #swipe { touch-action:none; z-index:2; }
   .layer { position:absolute; z-index:3; pointer-events:none; color:var(--hud-ink); }
   #topshade { left:0; right:0; top:0; height:84px; background:linear-gradient(#0006,#0000); }
-  #stam { position:absolute; z-index:3; top:46px; left:10px; width:150px; display:none; flex-direction:column; gap:3px; font-size:10px; color:var(--hud-ink); text-shadow:0 1px 2px #000; }
+  #stam { position:absolute; z-index:3; top:46px; left:10px; width:92px; display:none; flex-direction:column; gap:3px; font-size:10px; color:var(--hud-ink); text-shadow:0 1px 2px #000; }
   #stam .bar { height:5px; background:#0006; border-radius:3px; overflow:hidden; }
   #stam .bar i { display:block; height:100%; width:100%; background:var(--hud-good); transition:width .3s; }
   #score { top:9px; left:10px; display:flex; gap:9px; align-items:center; font-weight:900; font-size:19px; background:var(--hud); border-radius:999px; padding:3px 14px; }
@@ -151,6 +151,13 @@
   .cup:last-child { border-bottom:0; }
   .cup svg.i { width:22px; height:22px; color:#d9a514; }
   .cup small { display:block; font-size:11px; color:var(--dim); }
+  #brk { position:absolute; left:24px; right:24px; top:30%; z-index:4; padding:16px; border-radius:16px; background:#fffffff2; color:var(--ink); box-shadow:0 8px 28px #0006; text-align:center; }
+  #brk.hidden { display:none; }
+  #brk b { font-size:19px; }
+  #brk .brow { display:flex; align-items:center; gap:10px; margin-top:10px; font-size:13px; font-weight:700; }
+  #brk .brow span { width:48px; text-align:left; }
+  #brk .bar { flex:1; height:10px; border-radius:5px; background:#1b24301f; overflow:hidden; }
+  #brk .bar i { display:block; height:100%; width:100%; }
   .back { display:inline-flex; align-items:center; gap:2px; font:inherit; font-size:14px; font-weight:700; color:var(--accent); background:none; border:0; padding:0 0 6px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { font:inherit; font-size:14px; padding:7px 13px; border-radius:999px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); }
@@ -260,7 +267,7 @@
           <div class="row"><span>項目</span><div class="seg" data-k="mode"><button data-v="1">單打</button><button data-v="2">雙打</button></div></div>
           <div class="row"><span>分數</span><div class="seg" data-k="target"><button data-v="11">11</button><button data-v="15">15</button><button data-v="21">21</button></div></div>
           <div class="row"><span>局數</span><div class="seg" data-k="games"><button data-v="1">一局</button><button data-v="3">三局兩勝</button></div></div>
-          <div class="row"><span>體力<small>跑越多越累，累了會變慢</small></span><div class="seg" data-k="stamina"><button data-v="0">關</button><button data-v="1">開</button></div></div>
+          <div class="row"><span>體力<small>跑動、跳殺會累，累了會變慢；有中場和局間休息</small></span><div class="seg" data-k="stamina"><button data-v="0">關</button><button data-v="1">開</button></div></div>
         </details>
         <details><summary><span>我的角色</span><span class="val" id="v-me"></span></summary>
           <div class="row"><div class="seg" data-k="me"><button data-v="0">貓耳浴衣</button><button data-v="1">渋</button><button data-v="2">ビビ</button><button data-v="3">ヴィータ</button><button data-v="4">ヴィクトリア</button><button data-v="5">貓耳運動服</button></div></div>
@@ -332,7 +339,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.16.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.17.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">獎盃</div>
@@ -385,7 +392,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1160"></script>
+<script type="module" src="src/main.js?v=1170"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
