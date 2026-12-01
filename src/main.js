@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1250';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1250';
-import { attachGesture, chargeOf } from './gesture.js?v=1250';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1250';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1250';
-import { buildArena } from './arena.js?v=1250';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1250';
-import * as TN from './tourney.js?v=1250';
-import { drawBracket, matchAt } from './bracket.js?v=1250';
-import * as GR from './growth.js?v=1250';
-import * as CR from './career.js?v=1250';
-import * as AC from './achieve.js?v=1250';
-import * as SH from './shop.js?v=1250';
-import * as SK from './skill.js?v=1250';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1250';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1251';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1251';
+import { attachGesture, chargeOf } from './gesture.js?v=1251';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1251';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1251';
+import { buildArena } from './arena.js?v=1251';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1251';
+import * as TN from './tourney.js?v=1251';
+import { drawBracket, matchAt } from './bracket.js?v=1251';
+import * as GR from './growth.js?v=1251';
+import * as CR from './career.js?v=1251';
+import * as AC from './achieve.js?v=1251';
+import * as SH from './shop.js?v=1251';
+import * as SK from './skill.js?v=1251';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1251';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2464,7 +2464,7 @@ const fxRings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new T
 let fxR = 0;
 function ringFx(x, y, z, col, size, dur, rise = 0, delay = 0) { const m = fxRings[fxR++ % fxRings.length]; m.material.color.set(col); m.position.set(x, y, z); m.material.opacity = 0; m.visible = true; Object.assign(m.userData, { t: -delay, dur, size, rise, y }); }
 const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 2.4, 28, 1, true), noOutline(new THREE.MeshBasicMaterial({ color: 0x6cf0a0, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending }))); pillar.visible = false; scene.add(pillar);
-let pillarT = 0, waveAt = null, sparkT = 0, tailT = 0, tailFrom = null, galeT = 0, galeLv = 0;
+let trailPrev = null, pillarT = 0, waveAt = null, sparkT = 0, tailT = 0, tailFrom = null, galeT = 0, galeLv = 0;
 function boltFx(x, y, z, n, size, delay = 0, up = false) { // 幾道鋸齒閃電：白芯＋藍光
   for (let k = 0; k < n; k++) {
     const a = Math.random() * 6.28, b = up ? rand(0.8, 1.6) : rand(-0.9, 0.9); let p = [x, y, z];
@@ -2527,6 +2527,10 @@ function fxTick(dt) {
   if (waveAt) { if (shuttle.lastHitter !== waveAt.h) waveAt = null; else if (shuttle.p.y <= 0.03) { waveFx(waveAt.x, waveAt.z); waveAt = null; } }
   const fly = phase === 'rally' && !shuttle.held, B = shuttle.p;
   if (sparkT > 0 && fly) { sparkT -= dt; for (let i = 0, n = rate(dt, 60); i < n; i++) emit(B.x + rand(-0.09, 0.09), B.y + rand(-0.09, 0.09), B.z + rand(-0.09, 0.09), 0, rand(-0.25, 0.1), 0, rand(0.35, 0.8), Math.random() < 0.7 ? 0x7a3fd0 : 0xd9c2ff); }
+  { // 買的球路顏色：你打的球拖一條粗一點、久一點的光（白色＝標準細線）
+    const it = skPrev && skPrev.k === 'shop' && skPrev.it.kind === 'trail' ? skPrev.it : !skPrev && shuttle.lastHitter === me ? SH.equipped(shop, career, 'trail') : null;
+    if (it && it.id !== 't0' && fly && B.y > 0.04) { const n = [B.x, B.y, B.z], L = trailPrev && Math.hypot(n[0] - trailPrev[0], n[1] - trailPrev[1], n[2] - trailPrev[2]); if (trailPrev && L < 2 && L > 0.03) { streak(trailPrev, n, 0.075, fxC.set(it.col).multiplyScalar(0.45).getHex(), 0.5); trailPrev = n; } else if (!trailPrev || L >= 2) trailPrev = n; } else trailPrev = null;
+  }
   if (tailT > 0 && fly) { tailT -= dt; const n = [B.x, B.y, B.z]; if (tailFrom) { streak(tailFrom, n, 0.15, 0x1a4fb0, 0.4); streak(tailFrom, n, 0.045, 0xbfe0ff, 0.3); } tailFrom = n; }
   const gl = skPrev && skPrev.k === 'spd' ? 2 : fxLv('spd');
   const gA = st(cpu).gale && settings.skFx && !st(me).gale ? cpu : me, sp = Math.hypot(gA.vel.x, gA.vel.z);
@@ -2568,13 +2572,24 @@ function preview(k) {
   if (k === 'spd') { me.st = { gale: 1 }; me.spdK = spdK(me); me.fw = planRecover(me, { x: 1.9, z: 1.9 }, simT + 0.35, false, undefined, 0.75); shuttle.p = { x: 1.9, y: 0.6, z: 1.2 }; }
   skUI(true);
 }
-function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效＝球掉下來三次
-  preview('shop'); Object.assign(skPrev, { it, cam: it.kind === 'land' ? { pos: [0, 2.6, 2.6], at: [0, 0.7, -3.2] } : null, speed: 1, n: 0 });
+const showBack = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), noOutline(new THREE.MeshBasicMaterial({ color: 0x6a7f9c, fog: false }))); showBack.position.set(0, 1.5, 4.6); showBack.visible = false; scene.add(showBack); // 試看球拍的素色背板
+let showRk = null; // 試看球拍：拿一支在鏡頭前面轉
+function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效＝球掉下來三次；球拍、塗裝、拍線＝拿到鏡頭前轉；球路＝打一球高遠
+  preview('shop'); prevCover.querySelector('span').textContent = `${SH.KINDS.find(k => k[0] === it.kind)[1]}・${it.t}　點一下回商店`;
+  if (['racket', 'paint', 'face'].includes(it.kind)) {
+    const L = SH.look(shop, career), col = it.kind === 'racket' ? it.col : it.kind === 'paint' ? it.col || SH.equipped(shop, career, 'racket').col : L.col, face = it.kind === 'face' ? it.col : L.face;
+    showRk = new THREE.Group(); const r = makeRacket(col, face); r.position.y = -0.4; showRk.add(r); showRk.scale.setScalar(1.7); showRk.position.set(0, 1.5, 5.9); showRk.rotation.z = -0.35; scene.add(showRk);
+    showBack.visible = true; if (me.rig) me.rig.root.visible = false;
+  }
+  Object.assign(skPrev, { it, cam: it.kind === 'land' ? { pos: [0, 2.6, 2.6], at: [0, 0.7, -3.2] } : showRk ? { pos: [0, 1.6, 7.6], at: [0, 1.55, 5.9] } : it.kind === 'trail' ? { pos: [2.6, 3.4, 9.6], at: [0, 2.2, 0] } : null, speed: 1, n: 0 });
+  if (it.kind === 'trail') { skPrev.A = { x: 0.4, y: 2.6, z: 4 }; skPrev.out = planShot({ ...skPrev.A }, -0.6, -5.6, SHOTS.clear, 0.8).sim; skPrev.speed = 0.8; trailHist.length = 0; }
   me.pos = { x: 0.4, z: 4.2 }; shuttle.p = { x: 0, y: 2.4, z: -3.2 }; if (it.kind === 'bg') applyTheme(it.theme);
 }
 function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
   const P = skPrev; moveActors();
   if (P.k === 'shop') {
+    if (showRk) { showRk.rotation.y = Math.sin((simT - P.t0) * 1.6) * 1.0; return; }
+    if (P.it.kind === 'trail') { const T = P.out.pts.length * DT + 0.5, t = (simT - P.t0) % T, n = Math.round(t / DT), a = P.out.pts[Math.min(n, P.out.pts.length - 1)], b = P.out.pts[Math.min(n + 1, P.out.pts.length - 1)]; if (t < DT * 1.5) { trailHist.length = 0; me.swingT = simT; me.swingKind = 'over'; me.contactP = { ...P.A }; } trail.material.color.set(P.it.col); shuttle.p = { x: a.x, y: Math.max(0.02, a.y), z: a.z }; shuttle.v = { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT || -1, z: (b.z - a.z) / DT }; return; }
     if (P.it.kind !== 'land') return;
     const t = simT - P.t0 - 0.4, n = Math.floor(t / 1.35), u = t - n * 1.35, x = [0, -1.1, 1.1][n % 3] || 0, z = -3.2 - 0.5 * (n % 2);
     shuttle.v = { x: 0, y: -3, z: 0 }; shuttle.p = { x, y: t < 0 ? 2.4 : Math.max(0.02, 2.4 - 8 * u * u), z };
@@ -2597,7 +2612,7 @@ function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
 function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw && simT < me.fw.end) galeT = 0.2; if (P.t > (P.k === 'shop' ? 5 : P.k === 'rea' ? 4.2 : 4)) prevEnd(); }
 function prevEnd() {
   if (!skPrev) return;
-  skPrev = null; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
+  skPrev = null; if (showRk) { scene.remove(showRk); showRk = null; showBack.visible = false; if (me.rig) me.rig.root.visible = true; } prevCover.querySelector('span').textContent = '點一下結束'; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
   for (const a of actors) a.swingT = -9;
   restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
@@ -2643,6 +2658,15 @@ const earnedCoins = () => SH.earned({
 });
 const coins = () => Math.max(0, earnedCoins() - SH.spent(shop.own));
 let shopKind = 'racket', shopSel = null, shopAsk = null;
+function gearDiff(it) { // 換上後整套裝備的效果怎麼變（只列有變的）
+  if (!['racket', 'string', 'shoes'].includes(it.kind) || SH.equipped(shop, career, it.kind) === it) return '';
+  const own = { ...shop.own, [it.id]: 1 }, car = it.need ? { ...career, [it.need]: { w: 1 } } : career, S2 = { own, eq: { ...shop.eq, [it.kind]: it.id } };
+  const rows = ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp'].map(k => [k, SH.gear(shop, career, k, grow.pts.pow), SH.gear(S2, car, k, grow.pts.pow)]).filter(([, a, b]) => Math.abs(a - b) > 0.005);
+  if (!rows.length) return '';
+  const one = (k, g) => (Math.abs(g) < 0.005 ? '標準' : SH.fxList({ [k]: Math.round(g * 100) / 100 })[0].t.replace(/^(力量|技巧|速度|體力|彈跳) |^反應/, ''));
+  const nm = { pow: '力量', tec: '技巧', rea: '反應', spd: '速度', sta: '體力', jmp: '彈跳' };
+  return `<div class="cmp"><small>換上後（整套裝備）</small>${rows.map(([k, a, b]) => `<div><span>${nm[k]}</span><span>${one(k, a)}</span><b class="${b > a ? 'up' : 'dn'}">→ ${one(k, b)}</b></div>`).join('')}</div>`;
+}
 function buildShop() {
   const eq = SH.equipped(shop, career, shopKind), c = coins(), lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col };
   const row = it => {
@@ -2650,7 +2674,7 @@ function buildShop() {
     const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
     const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
     const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
-    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${it.eff || (it.theme && it.kind === 'bg') ? '<button class="btn sub" data-s="try">試看</button>' : ''}${btn}` : ''}</div>`;
+    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${gearDiff(it)}${['racket', 'paint', 'face', 'trail', 'bg'].includes(it.kind) || it.eff ? '<button class="btn sub" data-s="try">試看</button>' : ''}${btn}` : ''}</div>`;
   };
   const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
   const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
