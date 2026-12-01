@@ -168,9 +168,9 @@
   #toast.show { animation:toast 2.8s ease-out forwards; } @keyframes toast { 0%{opacity:0; transform:translateY(-16px)} 10%{opacity:1; transform:none} 88%{opacity:1} 100%{opacity:0} }
   .coin { width:18px; height:18px; vertical-align:-3px; margin-right:4px; } .coin circle { fill:#f7c948; stroke:#c98a12; stroke-width:1.4; } .coin path { fill:none; stroke:#8a5d08; stroke-width:1.4; stroke-linecap:round; }
   .wallet { display:flex; align-items:center; gap:4px; font-size:22px; margin:2px 0 12px; } .wallet b { font-variant-numeric:tabular-nums; color:var(--ink); } .wallet .coin { width:26px; height:26px; }
-  .shk { justify-content:stretch; margin-bottom:10px; } .shk button { flex:1; padding:9px 2px; font-size:14px; }
+  .mseg.shk { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; } .shk button { padding:9px 2px; font-size:14px; }
   .si { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; } .si:last-child { border-bottom:0; } .si.sel { background:#2f8fe80d; } .si.lock .th, .si.lock .grow { opacity:.5; }
-  .si .sh { display:flex; align-items:center; gap:12px; } .si .grow { flex:1; min-width:0; } .si b { display:block; font-size:15px; color:var(--ink); } .si small { font-size:12px; color:var(--dim); } .th { width:44px; height:44px; flex:none; }
+  .si .sh { display:flex; align-items:center; gap:12px; } .si .grow { flex:1; min-width:0; } .si b { display:block; font-size:15px; color:var(--ink); } .si small { font-size:12px; color:var(--dim); } .th { width:46px; height:46px; flex:none; background:#e9eef4; border-radius:10px; }
   .pr { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; } .pr.no { color:var(--dim); } .tag { font-size:12px; color:var(--dim); white-space:nowrap; } .tag.on { color:var(--accent); font-weight:700; }
   .fx { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; } .growbox .fx { margin:0; } .fx i { font-style:normal; font-size:13px; padding:3px 10px; border-radius:999px; } .fx .up { background:#24a46b1c; color:#15804f; } .fx .dn { background:#e4503f14; color:#c23a2a; }
   .si .btn { margin:10px 0 2px; } .si .btn:disabled { opacity:.45; } .coinline { display:block; margin-top:4px; }
@@ -389,7 +389,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.23.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.24.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
@@ -454,7 +454,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1230"></script>
+<script type="module" src="src/main.js?v=1240"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

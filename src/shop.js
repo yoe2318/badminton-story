@@ -2,7 +2,7 @@
 // 裝備效果 fx 跟能力值同一把尺：1＝能力值 10 點的差（力量 7.5%、反應 40 毫秒…），每一件都有好有壞
 // 遊戲幣不另外存：賺到的＝從比賽經驗、生涯星星、成就、錦標賽名次算出來；餘額＝賺到的－買過的。兩支手機不會多算或少算
 const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
-export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['trail', '球路顏色']];
+export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色']];
 export const ITEMS = [
   racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),
   racket('rhm', '烈風', [0xb3261e, 0x2a2a2a, 0x1c1c1c], 500, { pow: 1.0, rea: -0.3 }, '頭重・中管，殺球重、揮拍慢'),
@@ -25,6 +25,25 @@ export const ITEMS = [
   { id: 'h2', kind: 'shoes', t: '輕量型', price: 600, fx: { sta: 0.6, jmp: -0.4 }, d: '省體力，支撐少、跳得低一點' },
   { id: 'h3', kind: 'shoes', t: '彈力型', price: 600, fx: { jmp: 0.7, spd: -0.4 }, d: '跳得高，橫向移動慢一點' },
 
+  // 拍框塗裝：[拍框, 拍桿, 握把]；拍線顏色：拍面的線。都只有外觀，套在任何一支球拍上
+  { id: 'p0', kind: 'paint', t: '原本的顏色', price: 0, d: '用球拍自己的顏色' },
+  { id: 'p1', kind: 'paint', t: '純白', col: [0xf5f7fa, 0xdfe5ec, 0xf5f7fa], price: 250, d: '只有外觀' },
+  { id: 'p2', kind: 'paint', t: '海藍', col: [0x1f6fd0, 0xe8f1fb, 0x1f3f78], price: 250, d: '只有外觀' },
+  { id: 'p3', kind: 'paint', t: '櫻粉', col: [0xf48fb5, 0xffffff, 0xd9648f], price: 250, d: '只有外觀' },
+  { id: 'p4', kind: 'paint', t: '薄荷', col: [0x4fc9a6, 0xf2fbf8, 0x2b7d68], price: 250, d: '只有外觀' },
+  { id: 'p5', kind: 'paint', t: '紫羅蘭', col: [0x8757d6, 0x2a2140, 0xd8c8f5], price: 250, d: '只有外觀' },
+  { id: 'p6', kind: 'paint', t: '火焰', col: [0xe8402a, 0xf2a628, 0x1c1c1c], price: 350, d: '紅框、橘桿' },
+  { id: 'p7', kind: 'paint', t: '黑金', col: [0x161616, 0xd8a53a, 0xd8a53a], price: 500, d: '打贏隊長才開放', need: '1-6' },
+
+  { id: 'f0', kind: 'face', t: '白線', col: 0xe8e8e8, price: 0, d: '標準' },
+  { id: 'f1', kind: 'face', t: '黑線', col: 0x1a1a1a, price: 150, d: '只有外觀' },
+  { id: 'f2', kind: 'face', t: '螢光黃', col: 0xe6f03a, price: 150, d: '只有外觀' },
+  { id: 'f3', kind: 'face', t: '天藍線', col: 0x4fc3ff, price: 150, d: '只有外觀' },
+  { id: 'f4', kind: 'face', t: '粉紅線', col: 0xff7fb0, price: 150, d: '只有外觀' },
+  { id: 'f5', kind: 'face', t: '橘線', col: 0xff8a2b, price: 150, d: '只有外觀' },
+  { id: 'f6', kind: 'face', t: '紫線', col: 0xa77bff, price: 150, d: '只有外觀' },
+  { id: 'f7', kind: 'face', t: '金線', col: 0xffcf4a, price: 300, d: '打贏隊長才開放', need: '1-6' },
+
   { id: 't0', kind: 'trail', t: '白', col: 0xffffff, price: 0, d: '標準' },
   { id: 't1', kind: 'trail', t: '天藍', col: 0x5cc8ff, price: 300, d: '只有外觀' },
   { id: 't2', kind: 'trail', t: '櫻粉', col: 0xff9ec4, price: 300, d: '只有外觀' },
@@ -33,13 +52,14 @@ export const ITEMS = [
   { id: 't5', kind: 'trail', t: '金', col: 0xffc93c, price: 500, d: '只有外觀', need: '1-6' },
 ];
 export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0' };
+export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0' };
 export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
 export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
 export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
 // 高磅扣的力量：自己力量越高扣越少（10 點以下照扣、20 點只扣一半；2026-12-01 使用者要求，跟現實一樣揮拍快的人用高磅球速不太掉）
 export const stringFx = (it, pow) => ((it.fx || {}).pow < 0 ? { ...it.fx, pow: it.fx.pow * (1 - 0.5 * Math.max(0, Math.min(1, ((pow || 0) - 10) / 10))) } : it.fx || {});
 export const gear = (S, career, k, pow = 0) => ['racket', 'string', 'shoes'].reduce((s, kind) => { const it = equipped(S, career, kind); return s + ((kind === 'string' ? stringFx(it, pow) : it.fx || {})[k] || 0); }, 0);
+export const look = (S, career) => ({ col: equipped(S, career, 'paint').col || equipped(S, career, 'racket').col, face: equipped(S, career, 'face').col }); // 球拍實際的顏色
 export const spent = own => Object.keys(own || {}).reduce((s, id) => s + (BY[id] ? BY[id].price : 0), 0);
 export const XP_PER_COIN = 4, STAR_COIN = 30;
 export const tourCoin = (base, k) => Math.round(base * k / 2); // 名次獎勵的基本值 × 決賽對手強度 ÷ 2
@@ -56,7 +76,9 @@ const TXT = {
 };
 export const fxList = fx => Object.entries(fx || {}).filter(([, g]) => g).sort((a, b) => b[1] - a[1]).map(([k, g]) => ({ t: TXT[k](g), good: g > 0 }));
 const hex = c => '#' + c.toString(16).padStart(6, '0');
-export function thumb(it) {
+export function thumb(it, L) { // L＝現在球拍的顏色（拍框、拍線的小圖畫在你現在的拍子上）
+  if (it.kind === 'face') return `<svg class="th" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="14" ry="17" fill="#3d7a5c"/><path d="M10 8v24M15 4v32M20 3v34M25 4v32M30 8v24M7 12h26M6 17h28M6 22h28M8 27h24M12 32h16M12 7h16" stroke="${hex(it.col)}" stroke-width="1.1"/><ellipse cx="20" cy="20" rx="14" ry="17" fill="none" stroke="${hex(L.col[0])}" stroke-width="3"/></svg>`;
+  if (it.kind === 'paint') it = { kind: 'racket', col: it.col || L.base };
   if (it.kind === 'racket') return `<svg class="th" viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><ellipse cx="20" cy="11" rx="7" ry="9" fill="#f4f7fb" stroke="${hex(it.col[0])}" stroke-width="2.2"/><path d="M15 8h10M14 12h12M16 16h8M18 3v16M22 3v16" stroke="#c6cfda" stroke-width=".8"/><path d="M20 20v9" stroke="${hex(it.col[1])}" stroke-width="1.8"/><path d="M20 29v9" stroke="${hex(it.col[2])}" stroke-width="3.4" stroke-linecap="round"/><path d="M20 29v9" stroke="#0002" stroke-width="3.4" stroke-linecap="round"/></g></svg>`;
   if (it.kind === 'string') { const n = { s1: 3, s0: 4, s2: 5, s3: 7 }[it.id], p = []; for (let i = 0; i < n; i++) { const v = (8 + 24 * i / (n - 1)).toFixed(1); p.push(`M${v} 6V34M6 ${v}H34`); } return `<svg class="th" viewBox="0 0 40 40"><path d="${p.join('')}" stroke="#6b7c91" stroke-width="1.3" fill="none"/></svg>`; }
   if (it.kind === 'shoes') return `<svg class="th" viewBox="0 0 40 40"><path d="M5 14c3 2 6 2 9-1l4 1c3 5 7 8 15 9 2 .5 2 3 2 5H5z" fill="${{ h0: '#c9d1db', h1: '#e4503f', h2: '#7cc5ee', h3: '#f2b632' }[it.id]}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 28h31v3H4z" fill="#4b5a6b"/></svg>`;

@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1230';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1230';
-import { attachGesture, chargeOf } from './gesture.js?v=1230';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1230';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1230';
-import { buildArena } from './arena.js?v=1230';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1230';
-import * as TN from './tourney.js?v=1230';
-import { drawBracket, matchAt } from './bracket.js?v=1230';
-import * as GR from './growth.js?v=1230';
-import * as CR from './career.js?v=1230';
-import * as AC from './achieve.js?v=1230';
-import * as SH from './shop.js?v=1230';
-import * as SK from './skill.js?v=1230';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1230';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1240';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1240';
+import { attachGesture, chargeOf } from './gesture.js?v=1240';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1240';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1240';
+import { buildArena } from './arena.js?v=1240';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1240';
+import * as TN from './tourney.js?v=1240';
+import { drawBracket, matchAt } from './bracket.js?v=1240';
+import * as GR from './growth.js?v=1240';
+import * as CR from './career.js?v=1240';
+import * as AC from './achieve.js?v=1240';
+import * as SH from './shop.js?v=1240';
+import * as SK from './skill.js?v=1240';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1240';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -159,7 +159,7 @@ const arena = buildArena(scene, toon);
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
 
 // 球拍（真實尺寸，整支再乘 0.9）：握把約 2.6 cm 粗、拍桿 7 mm、拍框寬 8 mm、拍面 22×28 cm、看得到拍線
-function makeRacket([cFr, cSh, cGrip] = [0x1c1c1c, 0x1c1c1c, 0x8a2c2c]) { // 拍框、拍桿、握把的顏色（商品在 shop.js）
+function makeRacket([cFr, cSh, cGrip] = [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], cFace = 0xe8e8e8) { // 拍框、拍桿、握把的顏色（商品在 shop.js）
   const g = new THREE.Group();
   const mat = c => noOutline(toon(c)); // 不加描邊（描邊會讓細的拍框看起來很粗）
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0135, 0.2, 10), mat(cGrip)); grip.position.y = 0.1; g.add(grip);
@@ -174,7 +174,7 @@ function makeRacket([cFr, cSh, cGrip] = [0x1c1c1c, 0x1c1c1c, 0x8a2c2c]) { // 拍
   for (let i = -6; i <= 6; i++) { const x = i / 6.6 * a, h = b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2)); pts.push(x, hy - h, 0, x, hy + h, 0); }
   for (let j = -7; j <= 7; j++) { const y = j / 7.6 * b, w = a * Math.sqrt(Math.max(0, 1 - (y / b) ** 2)); pts.push(-w, hy + y, 0, w, hy + y, 0); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  g.add(new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: 0xe8e8e8, transparent: true, opacity: 0.45 })));
+  g.add(new THREE.LineSegments(sg, new THREE.LineBasicMaterial({ color: cFace, transparent: true, opacity: cFace === 0xe8e8e8 ? 0.45 : 0.8 })));
   return g;
 }
 
@@ -274,7 +274,7 @@ let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const racketOf = a => (a === me ? SH.equipped(shop, career, 'racket') : (a === cpu && carNow && carNow.m.boss) || (a === mate && settings.mateWho) ? SH.BY.cap : SH.BY.r0).col;
+const racketOf = a => (a === me ? SH.look(shop, career) : (a === cpu && carNow && carNow.m.boss) || (a === mate && settings.mateWho) ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
@@ -282,7 +282,7 @@ async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
   const vrm = await loadVRM(url);
   if (token !== a.rigToken) return;
-  const rig = new Rig(vrm, makeRacket(racketOf(a)), a.side > 0 ? -1 : 1);
+  const rig = new Rig(vrm, makeRacket(racketOf(a), a === me ? SH.look(shop, career).face : undefined), a.side > 0 ? -1 : 1);
   if (a.rig) scene.remove(a.rig.root);
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
@@ -2611,18 +2611,18 @@ const earnedCoins = () => SH.earned({
 const coins = () => Math.max(0, earnedCoins() - SH.spent(shop.own));
 let shopKind = 'racket', shopSel = null, shopAsk = null;
 function buildShop() {
-  const eq = SH.equipped(shop, career, shopKind), c = coins();
+  const eq = SH.equipped(shop, career, shopKind), c = coins(), lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col };
   const row = it => {
     const own = SH.owns(shop.own, career, it), on = it === eq, open = SH.beat(career, it), sel = shopSel === it.id;
     const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
     const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
     const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
-    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${btn}` : ''}</div>`;
+    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${btn}` : ''}</div>`;
   };
   const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
   const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
   $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${c.toLocaleString()}</b></div><div class="mseg shk">${SH.KINDS.map(([k, t]) => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${t}</button>`).join('')}</div><div class="list shl">${SH.ITEMS.filter(i => i.kind === shopKind).map(row).join('')}</div>
-    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。球路顏色到處都有。</p></div>
+    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。拍框、拍線、球路的顏色到處都看得到。</p></div>
     <p class="dim" style="margin:12px 2px">遊戲幣從比賽、生涯星星、成就、錦標賽名次來，以前打的也算。</p>`;
 }
 $('#shop-tab').addEventListener('click', e => {
@@ -2638,7 +2638,7 @@ $('#shop-tab').addEventListener('click', e => {
       shop.own[it.id] = Date.now(); popup('買到了', it.t, '#2f8fe8');
     }
     shop.eq[it.kind] = it.id; saveShop(); buildShop();
-    if (it.kind === 'racket') loadMe();
+    if (['racket', 'paint', 'face'].includes(it.kind)) loadMe();
     return;
   }
   if (e.target.closest('button')) return;
