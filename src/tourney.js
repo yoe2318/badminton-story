@@ -6,6 +6,7 @@ export const DIFFS = ['簡單', '普通', '困難', '高手'];
 const LADDER = { // 8 人＝後三個、16 人＝四個都用（第一輪 → 決賽）
   0: [1, 2, 3, 4], 1: [3, 4, 5, 7], 2: [5, 6, 7, 9], 3: [7, 8, 9, 10],
 };
+export const topLv = diff => LADDER[diff][3]; // 決賽那一區最強的級數
 const NAMES = ['小澄', '阿岳', '蒼井', '千夏', '凜', '陽太', '沙羅', '柊', '美緒', '晴', '楓', '朔', '日和', '紗月', '律', '葵'];
 export const PERS_NAME = ['', '全能型', '進攻型', '防守型', '網前型', '花招型'];
 export const roundName = left => (left === 2 ? '決賽' : left === 4 ? '四強' : left === 8 ? '八強' : `${left} 強`);

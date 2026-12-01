@@ -31,6 +31,9 @@ export function matchXp({ won, oppLv, target, bo3, gw = 0, gl = 0, quick, stars 
   const len = { 11: 1, 15: 1.3, 21: 1.8 }[target] || 1;
   return Math.round((bo3 ? (100 * gw + 40 * gl) * (won ? 1.2 : 1) : won ? 100 : 40) * lvK(oppLv) * len * (quick ? 0.5 : 1)) + 20 * stars;
 }
+// 錦標賽的名次獎勵（每場的經驗之外再給）：看人數和名次，再乘決賽對手強度和分數長度；第一輪就輸沒有
+export const TOUR_BASE = { 8: { 四強: 30, 亞軍: 80, 冠軍: 200 }, 16: { 八強: 30, 四強: 80, 亞軍: 180, 冠軍: 400 } };
+export const tourBonus = ({ n, place, topLv, target }) => Math.round(((TOUR_BASE[n] || {})[place] || 0) * lvK(topLv) * ({ 11: 1, 15: 1.3, 21: 1.8 }[target] || 1));
 export function mergeXp(a, b) { // 每台裝置各記自己的累計：逐台取大的
   const o = { ...a };
   for (const k in b || {}) o[k] = Math.max(Number(o[k]) || 0, Number(b[k]) || 0);

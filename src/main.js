@@ -1,16 +1,16 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1182';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1182';
-import { attachGesture, chargeOf } from './gesture.js?v=1182';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1182';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1182';
-import { buildArena } from './arena.js?v=1182';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1182';
-import * as TN from './tourney.js?v=1182';
-import { drawBracket, matchAt } from './bracket.js?v=1182';
-import * as GR from './growth.js?v=1182';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1182';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1183';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1183';
+import { attachGesture, chargeOf } from './gesture.js?v=1183';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1183';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1183';
+import { buildArena } from './arena.js?v=1183';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1183';
+import * as TN from './tourney.js?v=1183';
+import { drawBracket, matchAt } from './bracket.js?v=1183';
+import * as GR from './growth.js?v=1183';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1183';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1141,8 +1141,7 @@ function point(w, reason) {
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
     phase = 'over';
-    const gain = xpFinish(i === 0);
-    if (tourKeep) tourFinish(i === 0);
+    const gain = xpFinish(i === 0, tourKeep ? tourFinish(i === 0) : 0);
     const wasTour = tourOver;
     $('#again').textContent = wasTour ? '看籤表' : '再來一局';
     setTimeout(() => {
@@ -2125,17 +2124,19 @@ const CUP = '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v
 const gamesName = { one: '每場一局', final: '決賽三局兩勝', all: '每場三局兩勝' };
 
 let tourPick = null; // 對戰圖上點到哪一格 [第幾輪, 第幾格]
+const bonusText = C => Object.keys(GR.TOUR_BASE[C.n]).map(place => `${place} ${GR.tourBonus({ n: C.n, place, topLv: TN.topLv(C.diff), target: C.target })}`).join('・');
 function buildTour() {
   const T = tour.cur, box = $('#tbody');
   if (!T) {
     const seg = (k, arr) => `<div class="mseg" data-tk="${k}">${arr.map(([v, t]) => `<button data-v="${v}" class="${String(tcfg[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const row = (t, s, last) => `<div class="row" style="padding:10px 14px${last ? ';border-bottom:0' : ''}"><span>${t}</span>${s}</div>`;
     box.innerHTML = `<div class="list">${row('人數<small>8 人打 3 場、16 人打 4 場，輸一場就結束</small>', seg('n', [[8, '8 人'], [16, '16 人']]))}${row('難度<small>越後面的對手越強</small>', seg('diff', TN.DIFFS.map((t, i) => [i, t])))}${row('分數', seg('target', [[11, 11], [15, 15], [21, 21]]))}${row('局數', seg('games', [['one', '一局'], ['final', '決賽三局'], ['all', '都三局']]), true)}</div>
+      <p class="dim" style="margin:10px 2px 0">名次獎勵（經驗）：${bonusText(tcfg)}<br>每一場打完另外照一般的算。</p>
       <button class="btn main" data-ta="new" style="margin-top:16px">抽籤開始</button>`;
     return;
   }
   const foe = TN.myFoe(T), R = T.rounds[T.rounds.length - 1];
-  let top = `<div class="dim">${T.n} 人・${TN.DIFFS[T.diff]}・${T.target} 分・${gamesName[T.games]}</div><div class="tnext">`;
+  let top = `<div class="dim">${T.n} 人・${TN.DIFFS[T.diff]}・${T.target} 分・${gamesName[T.games]}<br>名次獎勵（經驗）：${bonusText(T)}</div><div class="tnext">`;
   if (T.done) top += `<b>${T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`}</b><p class="dim">冠軍：${esc(T.players[T.rounds[T.rounds.length - 1][0].w].name)}</p><button class="btn main" data-ta="clear">再辦一場</button>`;
   else {
     const L = T.live, sc = L ? `${L.games[0] + L.games[1] ? `局數 ${L.games.join(':')}，` : ''}${L.scores.join(':')}` : '';
@@ -2189,13 +2190,15 @@ function tourLive() { // 每一分先存手機（離開時才通知雲端）
   const st = a => Math.round(Math.min(stamCap(a), (a.stam ?? 100) + (pendingBreak ? pendingBreak.rec : 0))); // 休息還沒開始就離開：該回的也算進去
   tour.cur.live = { scores: [...scores], games: [...games], log: [...gameLog], server, mid: midSwitched, mb: midBreak, stam: [st(me), st(cpu)] }; saveTourLocal();
 }
-function tourFinish(won) {
+function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束才有）
   tourPick = null;
-  const T = tour.cur; if (!T) return;
+  const T = tour.cur; if (!T) return 0;
   TN.finishMine(T, won, gameLog.join('　'));
-  if (T.done && !tour.hist.some(x => x.id === T.id)) tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
+  let bonus = 0;
+  if (T.done && !tour.hist.some(x => x.id === T.id)) bonus = GR.tourBonus({ n: T.n, place: T.place, topLv: TN.topLv(T.diff), target: T.target }), tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
   tourOver = T.done ? (T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`) : `晉級${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}！`;
   saveTour();
+  return bonus;
 }
 function leaveTourMatch() { // 比賽設定換回自己的
   if (!tourKeep) return;
@@ -2217,13 +2220,13 @@ function saveGrow(pts) { saveGrowLocal(); acctTouch(pts ? 'grow' : 'growXp'); } 
 const oppLvNow = () => (dbl() ? (settings.oppLv + settings.opp2Lv) / 2 : settings.oppLv);
 var mRec = null; // 這一場：對手最低的級數（打到一半調高不算）、有沒有開過自動示範
 function xpWatch() { if (lesson) return; mRec ||= { lv: 10, demo: false }; mRec.lv = Math.min(mRec.lv, oppLvNow()); if (settings.demo || window.__recording) mRec.demo = true; }
-function xpFinish(won) { // 回傳賽後畫面要多寫的字
+function xpFinish(won, bonus = 0) { // 回傳賽後畫面要多寫的字
   const M = mRec; mRec = null;
   if (!M || M.demo || lesson) return '';
   const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, gw: games[0], gl: games[1], quick: !tourKeep });
-  const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n; const b = growLv(); saveGrow(false);
+  const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n + bonus; const b = growLv(); saveGrow(false);
   const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
-  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
+  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・名次獎勵 ${bonus}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
 }
 let growEdit = null; // 編輯中的點數（null＝閱讀畫面）
 function growDot() { const b = homeEl.querySelector('#nav [data-tab="mine"]'), L = growLv(); if (b) b.classList.toggle('dot', GR.pointsOf(L.lv) > GR.used(GR.cleanPts(grow.pts, L.lv))); }
