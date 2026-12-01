@@ -78,7 +78,7 @@ export function planMove(a, S, o) {
     add('L', { lat: -0.15 + rel.lat * 0.25, fwd: rel.fwd * 0.25 }, 0.25, 0.16, 0.06, 0.8);
     add('R', o.mid ? lungeFoot() : { lat: rel.lat - 0.1, fwd: rel.fwd + 0.15 }, 1, 0.29, 0.12, 1.0, true);
   }
-  return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep);
+  return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep, a.spdK || 1);
 }
 
 // 回位：跨步後右腳先蹬回，再用並步回到中間
@@ -103,7 +103,7 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
     moves.push({ foot, to: W(rel.lat * f + (foot === 'R' ? 0.2 : -0.2), rel.fwd * f + (foot === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: 0.21 * pace, lift: 0.07, yaw: 0 });
     foot = foot === 'R' ? 'L' : 'R';
   }
-  const fw = schedule(moves, P, tStart, null, null, a.side);
+  const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1);
   if (fw) fw.recover = true; // 回位：可以放鬆走
   return fw;
 }
@@ -127,7 +127,7 @@ export function planJumpFollow(a, target, tStart, fall) {
       foot = foot === 'R' ? 'L' : 'R';
     }
   }
-  const fw = schedule(moves, P, tStart, null, null, a.side);
+  const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1);
   if (fw) { fw.recover = false; fw.rush = true; } // 衝刺：不是放鬆的回位
   return fw;
 }
@@ -158,9 +158,10 @@ function splitSteps(moves, P, side) {
   }
   return out;
 }
-function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false) {
+function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, spd = 1) { // spd：步子快慢（1＝玩家的速度）
   if (!moves.length) return null;
   moves = splitSteps(moves, P, side);
+  if (spd !== 1) moves.forEach(m => { if (!m.air) m.dur /= spd; });
   let total = moves.reduce((s, m) => s + m.dur, 0);
   if (tHit != null) {
     const avail = tHit - 0.03 - tStart;

@@ -22,9 +22,9 @@ const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(met
 
 let fb = null;        // { auth, db, fns }
 let user = null;
-let hooks = { getLocal: () => ({}), applyRemote: () => {}, onStatus: () => {} };
+let hooks = { getLocal: () => ({}), applyRemote: () => {}, replaceLocal: () => {}, onStatus: () => {} };
 let status = 'guest'; // guest | loading | syncing | synced | pending | offline | unavailable
-let pushTimer = 0, retryN = 0, pulling = false;
+let pushTimer = 0, retryN = 0, pulling = false, gen = 0; // gen：登入身分每換一次 +1，前一個帳號還沒回來的連線結果就作廢
 
 function setStatus(s) { status = s; hooks.onStatus(info()); }
 export function info() {
@@ -43,9 +43,27 @@ function cleanSettings(s) { const o = {}; for (const k in s) if (!NO_SYNC.has(k)
 
 function withTimeout(p, ms) { return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('timeout')), ms))]); }
 
+// 這支手機上的進度是誰的（meta.uid）。換成別的帳號登入：前一個人的收起來、換成這個人自己的，不合併
+const stashKey = uid => 'bm-acct-' + uid;
+function adopt(u) {
+  gen++; pulling = false; clearTimeout(pushTimer);
+  if (!u) return;
+  if (meta.uid && meta.uid !== u.uid) {
+    const L = hooks.getLocal();
+    let back = null;
+    try {
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, t: meta.t, dirty: !!meta.dirty }));
+      back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
+    } catch (e) {}
+    meta = { t: (back && back.t) || {}, dirty: !!(back && back.dirty), uid: u.uid };
+    hooks.replaceLocal(back || {});
+  } else meta.uid = u.uid; // 同一個人，或還沒登入過的訪客（訪客的進度併進來）
+  saveMeta();
+}
+
 async function push() {
   if (!user || !fb) return;
-  const { db, fns } = fb;
+  const { db, fns } = fb, g = gen;
   const L = hooks.getLocal();
   const data = {
     settings: cleanSettings(L.settings || {}), settingsT: meta.t.settings || 0,
@@ -55,9 +73,11 @@ async function push() {
   setStatus('syncing');
   try {
     await withTimeout(fns.setDoc(fns.doc(db, 'players', user.uid), data, { merge: true }), 10000);
+    if (g !== gen) return;
     meta.dirty = false; meta.lastSync = Date.now(); saveMeta(); retryN = 0;
     setStatus('synced');
   } catch (e) {
+    if (g !== gen) return;
     if (e && e.code === 'permission-denied') { console.warn('雲端拒絕寫入', e); setStatus('pending'); return; }
     retryN++; setStatus(navigator.onLine === false ? 'offline' : 'pending');
     schedulePush(Math.min(60000, 5000 * retryN)); // 連不上：5 秒、10 秒…最多 1 分鐘後重送
@@ -68,9 +88,10 @@ async function push() {
 async function pull() {
   if (!user || !fb || pulling) return;
   pulling = true;
-  const { db, fns } = fb;
+  const { db, fns } = fb, g = gen;
   try {
     const snap = await withTimeout(fns.getDoc(fns.doc(db, 'players', user.uid)), 10000);
+    if (g !== gen) return;
     const R = snap.exists() ? snap.data() : null;
     const L = hooks.getLocal();
     let changed = false, needPush = !R || !!meta.dirty;
@@ -87,10 +108,10 @@ async function pull() {
     if (changed) hooks.applyRemote(out);
     if (needPush) await push(); else { meta.lastSync = Date.now(); saveMeta(); setStatus(meta.dirty ? 'pending' : 'synced'); }
   } catch (e) {
+    if (g !== gen) return;
     setStatus(navigator.onLine === false ? 'offline' : 'pending');
-    setTimeout(() => { pulling = false; pull(); }, 15000);
-    return;
-  } finally { pulling = false; }
+    setTimeout(() => { if (g === gen) pull(); }, 15000);
+  } finally { if (g === gen) pulling = false; }
 }
 
 export async function initAccount(h) {
@@ -105,7 +126,7 @@ export async function initAccount(h) {
     fb = { auth, db, fns: { ...authM, ...fsM } };
     authM.getRedirectResult(auth).catch(() => {}); // 從 Google 登入頁跳回來時接住結果
     authM.onAuthStateChanged(auth, u => {
-      user = u || null;
+      user = u || null; adopt(user);
       if (user) { setStatus('syncing'); pull(); } else setStatus('guest');
     });
   } catch (e) {
@@ -136,4 +157,4 @@ export async function signOut() {
   await fb.fns.signOut(fb.auth);
 }
 // 測試用：模擬雲端（不碰真的資料）
-export const __acct = { get meta() { return meta; }, push, pull, setFake(f, u) { fb = f; user = u; } };
+export const __acct = { get meta() { return meta; }, push, pull, setFake(f, u) { fb = f; user = u; adopt(u); } };
