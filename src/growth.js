@@ -24,10 +24,12 @@ export function cleanPts(p, lv) { // 壞掉的或用超過的：全部退回來�
   for (const a of ABIL) o[a.k] = Math.max(0, Math.min(MAX, Math.floor(Number((p || {})[a.k]) || 0)));
   return used(o) > pointsOf(lv) ? Object.fromEntries(ABIL.map(a => [a.k, 0])) : o;
 }
+// 對手強度的倍數：1 級 0.3、5 級 1、10 級 2.5（2026-12-01 使用者要求拉大，免得一直打弱的比較划算）
+export const lvK = lv => (lv < 5 ? 0.3 + 0.175 * (lv - 1) : 1 + 0.3 * (lv - 5));
 // 一場的經驗：贏 100、輸 40 × 對手強度 × 長度；快速比賽一半
 export function matchXp({ won, oppLv, target, bo3, quick, stars = 0 }) {
   const len = { 11: 1, 15: 1.3, 21: 1.8 }[target] || 1;
-  return Math.round((won ? 100 : 40) * (0.5 + 0.1 * oppLv) * len * (bo3 ? 2 : 1) * (quick ? 0.5 : 1)) + 20 * stars;
+  return Math.round((won ? 100 : 40) * lvK(oppLv) * len * (bo3 ? 2 : 1) * (quick ? 0.5 : 1)) + 20 * stars;
 }
 export function mergeXp(a, b) { // 每台裝置各記自己的累計：逐台取大的
   const o = { ...a };
