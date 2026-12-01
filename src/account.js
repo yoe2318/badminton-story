@@ -76,7 +76,7 @@ async function push() {
     // 錦標賽：進行中的那一場存成字串（Firestore 不能存陣列裡的陣列），比最後修改時間；名次紀錄照編號合起來，不會變少
     ...(mineNewer('tour') ? { tourCur: JSON.stringify((L.tour && L.tour.cur) || null), tourT: sent.tour } : {}), tourHist: (L.tour && L.tour.hist) || [],
     // 等級：只寫這台裝置自己的經驗（別台的由別台寫，舊的值不會蓋過新的）；點數比最後修改時間
-    ...(L.grow ? { growXp: { [L.grow.dev]: L.grow.xp[L.grow.dev] || 0 }, ...(mineNewer('grow') ? { growPts: L.grow.pts || {}, growT: sent.grow } : {}) } : {}),
+    ...(L.grow ? { growXp: { [L.grow.dev]: L.grow.xp[L.grow.dev] || 0 }, ...(mineNewer('grow') ? { growPts: L.grow.pts || {}, growSk: L.grow.sk || [], growT: sent.grow } : {}) } : {}),
     ...(Object.keys(L.career || {}).length ? { career: L.career } : {}), // 空的不傳（Firestore 會把空的 map 當成整個換掉）； 生涯的星星只會增加：雲端照每一顆星合起來
     ...(L.ach && Object.keys(L.ach.got).length ? { achGot: L.ach.got } : {}), ...(L.ach && L.ach.n[L.ach.dev] ? { achN: { [L.ach.dev]: L.ach.n[L.ach.dev] } } : {}), // 成就：達成的合起來；次數只寫這台的
     // 商店：買過的合起來，裝備中的比最後修改時間
@@ -154,7 +154,7 @@ async function pull() {
       const xp = { ...L.grow.xp }; let up = false;
       for (const k in (R && R.growXp) || {}) if ((R.growXp[k] || 0) > (xp[k] || 0)) { xp[k] = R.growXp[k]; up = true; }
       const newer = R && R.growPts && (R.growT || 0) > (meta.t.grow || 0);
-      if (up || newer) { out.grow = { xp }; if (newer) { out.grow.pts = { ...R.growPts }; meta.t.grow = R.growT; } changed = true; }
+      if (up || newer) { out.grow = { xp }; if (newer) { out.grow.pts = { ...R.growPts }; out.grow.sk = R.growSk || []; meta.t.grow = R.growT; } changed = true; }
       const d = L.grow.dev;
       if ((xp[d] || 0) > ((R && R.growXp && R.growXp[d]) || 0) || (R && (meta.t.grow || 0) > (R.growT || 0))) needPush = true;
     }

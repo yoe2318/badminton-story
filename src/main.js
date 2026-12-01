@@ -1,26 +1,27 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1213';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1213';
-import { attachGesture, chargeOf } from './gesture.js?v=1213';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1213';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1213';
-import { buildArena } from './arena.js?v=1213';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1213';
-import * as TN from './tourney.js?v=1213';
-import { drawBracket, matchAt } from './bracket.js?v=1213';
-import * as GR from './growth.js?v=1213';
-import * as CR from './career.js?v=1213';
-import * as AC from './achieve.js?v=1213';
-import * as SH from './shop.js?v=1213';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1213';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1220';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1220';
+import { attachGesture, chargeOf } from './gesture.js?v=1220';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1220';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1220';
+import { buildArena } from './arena.js?v=1220';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1220';
+import * as TN from './tourney.js?v=1220';
+import { drawBracket, matchAt } from './bracket.js?v=1220';
+import * as GR from './growth.js?v=1220';
+import * as CR from './career.js?v=1220';
+import * as AC from './achieve.js?v=1220';
+import * as SH from './shop.js?v=1220';
+import * as SK from './skill.js?v=1220';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1220';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- 設定 ----------------
-const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, skMode: 0, skFx: 2, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {}
 let carNow = null; // 正在打的生涯比賽 { m: 那一場, c: 任務計數, st: 連得幾分 }；這時 tourKeep 也有值（設定一樣先收著）
@@ -67,7 +68,7 @@ if (settings.v !== 2) { if (settings.diff === 0) settings.diff = 1; settings.v =
 if (settings.oppLv === undefined) { const lv = [3, 5, 7, 9][settings.diff ?? 1] ?? 5; Object.assign(settings, { oppLv: lv, opp2Lv: lv, mateLv: lv }); saveSettings(); }
 const HUMAN = { speed: 4.2, react: 0.18 }; // 你的球員：對手擊球後先墊步 0.18 秒才起動
 // 能力值（企劃 §13.6）：只有你自己、只在錦標賽（之後加生涯）有用；快速比賽、練習＝每項 10 點
-const grow = { xp: {}, pts: {} }; // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
+const grow = { xp: {}, pts: {}, sk: [] }; // sk＝帶上場的絕招； // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => !!growTest || (!settings.demo && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
 const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k, grow.pts.pow)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
@@ -512,6 +513,11 @@ function hit(a, key, o) {
   const spec = SHOTS[key];
   const inTumble = !!shuttle.tumble; // 來球在翻滾（對手放網）：撲的話用刷的
   let opp = other(a);
+  const mine = a === me && !spec.serve, perf = o.quality === 'perfect';
+  shuttle.stun = false; if (a === me) { me.dash = false; if (mine) qiAdd(SK.QI.hit + (perf ? SK.QI.perfect : 0)); skStamina(); }
+  const skPow = mine && perf && ['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(key) && fire('pow');
+  const skTec = mine && perf && (DROP_KEYS.has(key) || key === 'net' || key === 'spin') && fire('tec');
+  const skJmp = mine && key === 'jumpsmash' && fire('jmp');
   const gTec = clamp(gv(a, 'tec'), -2, 2), edge = 0.3 - 0.08 * gTec; // 技巧：角度刁不刁（最貼邊線幾公尺、斜線多斜、殺球和小球多淺、劈球弧度）
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
   let tx = o.tx ?? clamp(o.aimX ?? 0, -1, 1) * 2.2;
@@ -526,6 +532,7 @@ function hit(a, key, o) {
   }
   if (spec.cross) tx = (Math.sign(o.aimX || 1)) * (2.0 + 0.08 * gTec);
   if (spec.slice) tx += clamp(o.curve ?? 0, -0.5, 0.5) * 2 * (1 + 0.15 * gTec);
+  if (skJmp) depth -= 0.2;
   if (gTec && !spec.serve) { if (spec.big && key !== 'kill') depth -= 0.25 * Math.max(0, gTec); else if (DROP_KEYS.has(key)) depth = Math.max(Math.min(depth, 0.2), depth - 0.1 * gTec); }
   if (o.noPull) depth -= 1.8; // 沒拉拍：打不深
   const gPow = gv(a, 'pow'); // 力量：高遠深一點（最深到底線前 45 公分），殺球類快一點
@@ -548,7 +555,7 @@ function hit(a, key, o) {
     sp2 = { ...spec, angle: ang };
   }
   if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
-  if (gTec > 0 && spec.big && key !== 'kill') sp2 = { ...sp2, step: 0.12 }; // 技巧高：過不了網時一點一點拉深，留在最陡的角度
+  if ((gTec > 0 || skJmp) && spec.big && key !== 'kill') sp2 = { ...sp2, step: 0.12 }; // 技巧高：過不了網時一點一點拉深，留在最陡的角度
   if (window.__ptLog) a.lastAim = [+tx.toFixed(2), +depth.toFixed(2), o.quality, +shuttle.p.y.toFixed(1)]; // 測試用
   let res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1));
   if (gTec < 0 && spec.big && key !== 'kill') res = planShot({ ...shuttle.p }, tx, -a.side * Math.min(6.2, Math.abs(res.sim.land.z) - 0.25 * gTec), sp2, clamp(power, 0, 1)); // 技巧低：比標準深一點（不夠陡）
@@ -591,6 +598,8 @@ function hit(a, key, o) {
     }
   }
   shuttle.v = { ...res.v };
+  if (skPow) shuttle.stun = true;
+  if (a === me) { me.jumpHang = skJmp ? 0.1 : 0; me.lastLand = res.sim.land; }
   if (carNow && a === me && shuttle.lastHitter === cpu && CR.KEYS.smash.has(cpu.lastKey)) carCount('ret'); // 生涯任務：接起殺球
   Object.assign(shuttle, { held: false, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
@@ -626,15 +635,16 @@ function hit(a, key, o) {
   opp.letGo = false;
   opp.stand = standFor(opp, opp.plan); if (simT - (opp.splitT ?? -9) > 0.4) opp.splitT = simT; // 已經提早墊步就不再跳一次
   staminaHit(a, key, o);
-  if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.15 : 0) + 0.1 * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
+  if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold && !skEye(a, opp, key) ? 0.15 : 0) + 0.1 * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
   if (lesson && opp === cpu) { opp.plan = null; opp.letGo = true; }
   else if (auto(opp)) {
     const D = dOf(opp);
-    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + 0.1 * tiredOf(opp);
+    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + (skTec ? 0.08 : 0) + 0.1 * tiredOf(opp);
     const out = !inBounds(res.sim.land.x, res.sim.land.z, opp.side, spec.serve, a.pos.x);
     opp.letGo = out && Math.random() < D.readOut;
     if (!opp.letGo) { opp.swingT = opp.plan.t; opp.low = opp.plan.kind !== 'high'; opp.jumpT = opp.plan.t; opp.jumpRise = 0.275; opp.swingKind = strokeOf({ pos: opp.stand, side: opp.side }, opp.plan); aiPreChoose(opp); opp.contactP = { x: opp.plan.x, y: opp.plan.y, z: opp.plan.z }; opp.lungeAt = relOf({ pos: opp.stand, side: opp.side }, opp.plan); opp.lunge = opp.plan.y < 2.2 && Math.hypot(opp.plan.x - opp.stand.x, opp.plan.z - opp.stand.z) > 0.8; }
   }
+  if (opp === me && a.side !== me.side) { skEye(a, opp, key, true); skGale(); }
   if (opp.plan && !opp.letGo) planFootwork(opp);
   if (dbl()) doublesPositions(a, key, opp);
   phase = 'rally';
@@ -643,6 +653,7 @@ function hit(a, key, o) {
   sfx(key, a, kmh, o.quality); hitFlash(shuttle.p, feel); rallyHits++; if (window.__ptLog) (window.__keys ||= [{}, {}])[a.side === me.side ? 0 : 1][key] = ((window.__keys[a.side === me.side ? 0 : 1][key]) || 0) + 1; // 測試用
   if (a === me) achHit(key, o, kmh);
   trail.material.color.set(a === me ? SH.equipped(shop, career, 'trail').col : 0xffffff);
+  if (a === me) fxHit(key, res.sim);
   if (o.fancy === 'dive') squeak(a, 0.3, 1.1); // 魚躍：撲出去落地滑一下
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
   else if (a.lunge) squeak(a, 0, 0.9); // 跨步：前腳腳跟煞住
@@ -692,7 +703,7 @@ const PERS = [null,
   { name: '花招型', desc: '假動作、勾對角、劈殺劈吊' },
 ];
 function pickPers() { cpu.pers = settings.pers > 0 ? settings.pers : 1 + Math.floor(Math.random() * 5); cpu2.pers = 1 + Math.floor(Math.random() * 5); mate.pers = 1; } // 雙打：第二個電腦隨機、隊友全能型
-function persLabel() { const P = PERS[cpu.pers]; return P ? `對手：${P.name}（${P.desc}）` : ''; }
+function persLabel() { const P = PERS[cpu.pers]; return P ? `對手：${P.name}${settings.stamina ? '' : `（${P.desc}）`}` : ''; } // 有體力條時只寫類型，免得疊到
 function personalize(a, t) {
   const p = a.pers || 1, y = shuttle.p.y, myD = Math.abs(a.pos.z), r = Math.random(), k = t.key;
   const deep = () => rand(0.65, 1), short = () => rand(0, 0.45);
@@ -793,6 +804,7 @@ function aiTryHit(a) {
   const D = dOf(a), r = Math.random();
   let slip = false;
   let quality = r < D.perfect ? 'perfect' : r < 1 - D.poor ? 'good' : 'poor';
+  if (shuttle.stun) quality = quality === 'perfect' ? 'good' : 'poor'; // 雷霆：震手
   if (rc.d / rc.R > 0.8 && quality === 'perfect') quality = 'good';
   // 失手（§13.12）：球越快、伸得越遠越容易；級數越低越常發生
   if (!lesson) {
@@ -1113,7 +1125,7 @@ function point(w, reason) {
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
   scores[i]++;
-  xpWatch(); achPoint(i, w, reason);
+  xpWatch(); achPoint(i, w, reason); qiAdd(i === 0 ? SK.QI.win : SK.QI.lose); me.dash = false;
   const prevServer = server;
   if (dbl()) { // 雙打發球輪轉
     if (serverActor.side === w.side) rightCourt[w.side] = rightCourt[w.side] === serverActor ? mateOf(serverActor) : serverActor; // 發球方得分：發球員換區、繼續發
@@ -1130,7 +1142,7 @@ function point(w, reason) {
   $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : '電腦得分'}・${reason}`;
   $('#banner').style.color = i === 0 ? '#ff8a7a' : '#9fd0ff';
   const need = settings.games === 3 ? 2 : 1;
-  if (gameWon) { achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
+  if (gameWon) { mSk.sta = false; achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
   const won = gameWon && games[i] >= need;
   if (gameWon && !won) { // 這局結束、比賽還沒結束：換場、勝方下一局先發
     const n = games[0] + games[1];
@@ -1327,7 +1339,7 @@ function planFootwork(a) {
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
 
-const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
+const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (a.dash ? 1.06 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a);
@@ -1827,10 +1839,12 @@ const SET_GROUPS = `
   <div class="row"><span>擊球提示圈<small>球進到打得到的範圍時亮圈</small></span><div class="seg" data-k="ring"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>慢動作<small>整場都放慢一半，練習用</small></span><div class="seg" data-k="slow"><button data-v="0">關</button><button data-v="1">開</button></div></div>
+  <div class="row"><span>絕招發動<small>能力練到 20 點覺醒；手按＝按右邊的圓鈕</small></span><div class="seg" data-k="skMode"><button data-v="0">自動</button><button data-v="1">手按</button></div></div>
 </details>
 <details><summary><span>畫面</span><span class="val v-view"></span></summary>
   <div class="row"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div>
   <div class="row"><span>鷹眼<small>壓線球重播落點；挑戰制＝你決定要不要挑戰</small></span><div class="seg" data-k="hawk"><button data-v="0">關</button><button data-v="1">自動重播</button><button data-v="2">挑戰制</button></div></div>
+  <div class="row"><span>絕招特效</span><div class="seg" data-k="skFx"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">標準</button></div></div>
 </details>
 <details><summary><span>聲音</span><span class="val v-snd"></span></summary>
   <div class="row"><span>音量</span><div class="seg" data-k="vol"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div>
@@ -1877,11 +1891,12 @@ document.addEventListener('click', e => {
   if (k === 'mateWho' && dbl()) { mate.rigURL = ''; loadDoublesRigs(); }
   if (k === 'me') { loadMe(); if (dbl()) loadDoublesRigs(); }
   if ((changedTarget || k === 'games' || k === 'mode') && homeEl.classList.contains('hidden')) restart(); // 主選單裡改的話，按「開始比賽」才重開
+  if (k === 'skMode' || k === 'growQ') skUI(true);
   if (k === 'stamina' || k === 'growQ') { for (const a of actors) a.stam = stamCap(a); staminaUI(); }
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   const wasTour = tourKeep; leaveTourMatch(); closeDlg();
@@ -1890,7 +1905,7 @@ function openHome(tab = 'match') {
   if (settings.demo) { settings.demo = 0; saveSettings(); updateScore(); setHint(); }
   buildPracticeLists(); syncSettingsUI();
   $('#firsttip').style.display = doneSet.size ? 'none' : '';
-  showTab(tab); homeEl.classList.remove('hidden');
+  showTab(tab); homeEl.classList.remove('hidden'); skUI(true);
 }
 function showTab(tab) {
   homeEl.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
@@ -1902,7 +1917,7 @@ function showTab(tab) {
   if (tab === 'shop') { shopSel = shopAsk = null; buildShop(); }
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') { growEdit = null; buildGrow(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
+  if (tab === 'mine') { growEdit = null; skEdit = null; buildGrow(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
   growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
@@ -2239,7 +2254,7 @@ function buildTrophies() {
   box.innerHTML = list + `<div class="item"><span>參賽 ${tour.hist.length} 次<small>${Object.entries(best).map(([k, v]) => `${k} ${v} 次`).join('、')}</small></span></div>`;
 }
 // ---------------- 能力值與等級（企劃 §13.6，規則在 growth.js） ----------------
-try { const g = JSON.parse(localStorage.getItem('bm-grow') || '{}'); grow.xp = g.xp || {}; grow.pts = g.pts || {}; } catch (e) {}
+try { const g = JSON.parse(localStorage.getItem('bm-grow') || '{}'); grow.xp = g.xp || {}; grow.pts = g.pts || {}; grow.sk = g.sk || []; } catch (e) {}
 const DEV = (() => { try { let d = localStorage.getItem('bm-dev'); if (!d) localStorage.setItem('bm-dev', d = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36)); return d; } catch (e) { return 'd0'; } })(); // 這台裝置的代號（隨機，經驗要分裝置記）
 const growLv = () => GR.levelOf(GR.total(grow) + AC.xpOf(ach.got)); // 比賽經驗＋成就的經驗
 const saveGrowLocal = () => { try { localStorage.setItem('bm-grow', JSON.stringify(grow)); } catch (e) {} };
@@ -2267,8 +2282,8 @@ function buildGrow() {
   };
   $('#growbox').innerHTML = head + GR.hexSvg(P) + (growEdit
     ? `<div class="left">還有 <b>${left}</b> 點</div>${GR.ABIL.map(row).join('')}<div class="btnrow2"><button class="btn sub" data-g="cancel">取消</button><button class="btn sub" data-g="zero">全部歸零</button><button class="btn main" data-g="save">儲存</button></div>`
-    : `<div class="left">${left ? `還有 <b>${left}</b> 點可以加` : `共 ${GR.pointsOf(L.lv)} 點，都加完了`}</div><details><summary>每一項現在的效果</summary>${GR.ABIL.map(row).join('')}</details><p class="dim">虛線是 10 點，等於標準手感。能力值用在錦標賽；快速比賽要到「項目・分數・局數」打開才有用。</p><button class="btn sub" data-g="edit" style="width:100%">編輯</button>`);
-  growDot();
+    : `<div class="left">${left ? `還有 <b>${left}</b> 點可以加` : `共 ${GR.pointsOf(L.lv)} 點，都加完了`}</div><details><summary>每一項現在的效果</summary>${GR.ABIL.map(row).join('')}</details><p class="dim">虛線是 10 點，等於標準手感。能力值用在錦標賽和生涯；快速比賽要到「項目・分數・局數」打開才有用。</p><button class="btn sub" data-g="edit" style="width:100%">編輯</button>`);
+  growDot(); buildSk();
 }
 $('#growbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2276,12 +2291,182 @@ $('#growbox').addEventListener('click', e => {
   if (g === 'edit') growEdit = { ...grow.pts };
   else if (g === 'cancel') growEdit = null;
   else if (g === 'zero') for (const a of GR.ABIL) growEdit[a.k] = 0;
-  else if (g === 'save') { grow.pts = GR.cleanPts(growEdit, L.lv); growEdit = null; saveGrow(true); }
+  else if (g === 'save') { const old = { ...grow.pts }; grow.pts = GR.cleanPts(growEdit, L.lv); growEdit = null; grow.sk = SK.clean(grow.sk, grow.pts); skNotice(old); saveGrow(true); }
   else if (g === '+' && GR.used(growEdit) < GR.pointsOf(L.lv)) growEdit[k] = Math.min(GR.MAX, (growEdit[k] || 0) + 1);
   else if (g === '-') growEdit[k] = Math.max(0, (growEdit[k] || 0) - 1);
   buildGrow();
 });
 window.__grow = { data: grow, GR, dev: DEV, test: p => { growTest = p; }, build: () => buildGrow(), xpFinish, xpWatch }; // 測試用
+// ---------------- 絕招（規則在 skill.js） ----------------
+var mSk = { qi: 0, armed: new Set(), used: new Set(), sta: false, n: {} }, eyeT = 0;
+const skPts = () => growTest || grow.pts, skSel = () => (growTest ? growTest.sk || [] : SK.clean(grow.sk, grow.pts));
+const skOn = k => growOn() && SK.awake(skPts(), k) && skSel().includes(k);
+const skManual = () => !!settings.skMode && !settings.demo;
+function skReset() { mSk = { qi: 0, armed: new Set(), used: new Set(), sta: false, n: {} }; me.dash = false; me.jumpHang = 0; skUI(true); }
+function qiAdd(d) { if (!growOn() || !mSk) return; mSk.qi = SK.addQi(mSk.qi, d); skUI(); }
+function fire(k) { // 條件已經到了：看有沒有帶、氣夠不夠（手按要先預備）
+  if (!mSk || !skOn(k) || mSk.qi < SK.SKILLS[k].cost) return false;
+  if (skManual() && !mSk.armed.has(k)) return false;
+  mSk.qi -= SK.SKILLS[k].cost; mSk.armed.delete(k); mSk.used.add(k); mSk.n[k] = (mSk.n[k] || 0) + 1;
+  if (mSk.used.size >= 2 && !achOff()) achUnlock('twin');
+  if (!window.__recording || window.__skShow) { skName.textContent = SK.SKILLS[k].t; skName.style.color = SK.SKILLS[k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show'); }
+  skUI(); return true;
+}
+function skStamina(force) { // 不倒：體力低於 20（手按預備後一樣等到低於 20）
+  if (!stamOn() || !mSk || mSk.sta || !skOn('sta') || (me.stam ?? 100) >= 20) return false;
+  if (!fire('sta')) return false;
+  mSk.sta = true; me.stam = Math.min(stamCap(me), me.stam + 25); fxPlay('sta', fxLv('sta')); return true;
+}
+let eyeHit = -1;
+function skEye(a, opp, key, show) { // 心眼：對手殺球（同一球只算一次）
+  if (opp !== me || a.side === me.side || !['smash', 'jumpsmash', 'stick', 'slicesmash', 'kill'].includes(key)) return false;
+  if (eyeHit !== simT) { eyeOk = fire('rea'); eyeHit = simT; }
+  if (show) { if (eyeOk) fancySlowUntil = Math.max(fancySlowUntil, performance.now() + 150); if (eyeOk || fxLv('rea') === 1) fxPlay('rea', fxLv('rea')); }
+  return eyeOk;
+}
+let eyeOk = false;
+function skGale() { // 疾風：這一球要跑很遠
+  if (!me.plan || me.letGo || !me.stand) return;
+  if (Math.hypot(me.stand.x - me.pos.x, me.stand.z - me.pos.z) < 2.5) return;
+  me.dash = fire('spd'); me.spdK = spdK(me);
+}
+// 畫面：氣條、手按鈕、招名
+const skName = document.createElement('div'); skName.id = 'skname'; skName.className = 'layer'; frame.appendChild(skName);
+const skBar = document.createElement('div'); skBar.id = 'skqi'; skBar.className = 'layer'; skBar.style.display = 'none'; skBar.innerHTML = '<span>氣</span><div class="bar"><i></i></div>'; frame.appendChild(skBar);
+const skBtns = document.createElement('div'); skBtns.id = 'skbtns'; frame.appendChild(skBtns);
+let skSig = '';
+function skUI(force) {
+  if (!mSk) return;
+  const on = growOn() && !lesson && !drill && homeEl.classList.contains('hidden') ? skSel().filter(k => SK.awake(skPts(), k)) : [], man = skManual();
+  const sig = on.map(k => `${k}${mSk.armed.has(k) ? 1 : 0}${mSk.qi >= SK.SKILLS[k].cost ? 1 : 0}`).join() + Math.round(mSk.qi) + man;
+  if (!force && sig === skSig) return; skSig = sig;
+  skBar.style.display = on.length ? '' : 'none'; skBar.querySelector('i').style.width = mSk.qi + '%';
+  skBtns.style.display = on.length && man ? '' : 'none';
+  if (on.length && man) skBtns.innerHTML = on.map(k => { const S = SK.SKILLS[k], u = Math.min(1, mSk.qi / S.cost); return `<button data-k="${k}" class="${mSk.armed.has(k) ? 'on' : ''}" ${u < 1 && !mSk.armed.has(k) ? 'disabled' : ''} style="--c:${S.col};--u:${Math.round(u * 360)}deg"><span>${S.t}</span></button>`; }).join('');
+}
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) skBtns.addEventListener(ev, e => e.stopPropagation());
+skBtns.addEventListener('click', e => {
+  e.stopPropagation(); const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const k = b.dataset.k; if (mSk.armed.has(k)) mSk.armed.delete(k); else if (mSk.qi >= SK.SKILLS[k].cost) mSk.armed.add(k);
+  if (k === 'sta') skStamina();
+  skUI(true);
+});
+// ---- 特效（點、圈、電光都先做好重複用）----
+const fxLv = k => Math.min(settings.skFx ?? 2, growOn() ? SK.level(skPts(), k) : 0); // 0 沒有、1 小、2 大
+const FXN = 60, fxP = Array.from({ length: FXN }, () => ({ l: 0 })), fxPos = new Float32Array(FXN * 3).fill(-99), fxCol = new Float32Array(FXN * 3);
+const fxGeo = new THREE.BufferGeometry(); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
+const fxDot = (() => { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 2, 16, 16, 16); r.addColorStop(0, '#fff'); r.addColorStop(0.5, '#fffc'); r.addColorStop(1, '#fff0'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); })(); // 圓點（預設是方塊）
+const fxPts = new THREE.Points(fxGeo, new THREE.PointsMaterial({ size: 0.15, map: fxDot, vertexColors: true, transparent: true, opacity: 0.9, depthWrite: false })); fxPts.frustumCulled = false; scene.add(fxPts);
+let fxI = 0; const fxC = new THREE.Color();
+function emit(x, y, z, vx, vy, vz, life, col, g = 0, sway = 0) { const p = fxP[fxI]; Object.assign(p, { x, y, z, vx, vy, vz, l: life, m: life, g, sway, s: Math.random() * 6 }); fxC.set(col); fxCol.set([fxC.r, fxC.g, fxC.b], fxI * 3); fxI = (fxI + 1) % FXN; }
+const fxMat = (c, o = 0) => noOutline(new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }));
+const fxRings = Array.from({ length: 3 }, () => { const m = new THREE.Mesh(new THREE.RingGeometry(0.82, 1, 40), fxMat(0xffffff)); m.rotation.x = -Math.PI / 2; m.visible = false; m.userData.t = 0; scene.add(m); return m; });
+let fxR = 0;
+function ringFx(x, y, z, col, size, dur, rise = 0) { const m = fxRings[fxR++ % 3]; m.material.color.set(col); m.position.set(x, y, z); m.visible = true; Object.assign(m.userData, { t: 0, dur, size, rise, y }); }
+const boltGeo = new THREE.BufferGeometry(); boltGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6 * 5 * 2 * 3), 3));
+const bolt = new THREE.LineSegments(boltGeo, new THREE.LineBasicMaterial({ color: 0x9fd0ff, transparent: true, opacity: 0 })); bolt.frustumCulled = false; bolt.visible = false; scene.add(bolt);
+let boltT = 0;
+function boltFx(x, y, z, n, size) {
+  const arr = boltGeo.attributes.position.array; arr.fill(-99); let i = 0;
+  for (let k = 0; k < n; k++) {
+    const a = Math.random() * 6.28, b = rand(-0.8, 0.8); let p = [x, y, z];
+    for (let s = 1; s <= 5; s++) { const q = [x + Math.cos(a) * size * s / 5 + rand(-0.07, 0.07), y + b * size * s / 5 + rand(-0.07, 0.07), z + Math.sin(a) * size * s / 5 + rand(-0.07, 0.07)]; arr.set(p, i); arr.set(q, i + 3); i += 6; p = q; }
+  }
+  boltGeo.attributes.position.needsUpdate = true; bolt.visible = true; boltT = 0.16;
+}
+const ghosts = [0.22, 0.12].map(o => { const m = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.05, 4, 10), fxMat(0x7ad7f0)); m.userData.o = o; m.visible = false; scene.add(m); return m; });
+const meHist = []; let waveAt = null, sparkT = 0, galeT = 0;
+const eyeEl = document.createElement('div'); eyeEl.id = 'eyefx'; frame.appendChild(eyeEl);
+function fxPlay(k, lv, at) {
+  if (!lv) return;
+  const p = at || { x: me.pos.x, y: 0, z: me.pos.z };
+  if (k === 'pow') { const y = p.y || 2.4; boltFx(p.x, y, p.z, lv === 2 ? 6 : 3, lv === 2 ? 0.9 : 0.45); for (let i = 0; i < (lv === 2 ? 16 : 5); i++) emit(p.x, y, p.z, rand(-2.4, 2.4), rand(-1.6, 2.2), rand(-2.4, 2.4), rand(0.18, 0.4), i % 3 ? 0x7cc0ff : 0xffffff, 4); flash.position.set(p.x, y, p.z); flash.visible = true; flashT = 0; flashMax = lv === 2 ? 1 : 0.6; flashMat.color.set(0x6fb6ff); }
+  else if (k === 'tec') { const y = p.y || 1.2; sparkT = lv === 2 ? 0.7 : 0.35; for (let i = 0; i < (lv === 2 ? 12 : 4); i++) emit(p.x, y, p.z, rand(-0.9, 0.9), rand(-0.6, 1), rand(-0.9, 0.9), rand(0.3, 0.6), i % 2 ? 0xc79bff : 0xffffff, 1); if (lv === 2) { flash.position.set(p.x, y, p.z); flash.visible = true; flashT = 0; flashMax = 0.8; flashMat.color.set(0xd2b0ff); } }
+  else if (k === 'sta') { ringFx(p.x, 0.03, p.z, 0x5ad08a, 0.7, lv === 2 ? 0.9 : 0.6, lv === 2 ? 1.7 : 0); if (lv === 2) { ringFx(p.x, 0.03, p.z, 0x9ff0bf, 0.55, 1.2, 1.4); for (let i = 0; i < 14; i++) emit(p.x + rand(-0.45, 0.45), rand(0, 0.4), p.z + rand(-0.45, 0.45), 0, rand(0.8, 1.6), 0, rand(0.6, 1), 0x7ee2a8); } }
+  else if (k === 'rea') { eyeT = lv === 2 ? 1 : 0.5; if (lv === 2) { eyeEl.classList.remove('show'); void eyeEl.offsetWidth; eyeEl.classList.add('show'); } }
+  else if (k === 'jmp') { for (let i = 0; i < (lv === 2 ? 14 : 3); i++) emit(p.x + rand(-0.5, 0.5), rand(1.2, 2.6), p.z + rand(-0.4, 0.4), rand(-0.2, 0.2), rand(-0.1, 0.5), rand(-0.2, 0.2), rand(0.9, 1.6), 0xffffff, 0.6, 1); if (lv === 2) ringFx(p.x, 0.03, p.z, 0xffffff, 0.9, 0.45); }
+  else if (k === 'spd') galeT = lv === 2 ? 0.8 : 0.4;
+}
+function fxHit(key, sim) { if (window.__recording && !window.__skShow) return; // 自己打到球的特效（15 點就有；20 點大）
+  if (['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(key) && fxLv('pow')) { fxPlay('pow', fxLv('pow'), shuttle.p); if (fxLv('pow') === 2) { trail.material.color.set(0x5aa8ff); waveAt = { x: sim.land.x, z: sim.land.z, h: me }; } }
+  if ((DROP_KEYS.has(key) || key === 'net' || key === 'spin') && fxLv('tec')) fxPlay('tec', fxLv('tec'), shuttle.p);
+  if (key === 'jumpsmash' && fxLv('jmp')) fxPlay('jmp', fxLv('jmp'));
+}
+function fxTick(dt) {
+  if (waveAt) { if (shuttle.lastHitter !== waveAt.h) waveAt = null; else if (shuttle.p.y <= 0.03) { ringFx(waveAt.x, 0.02, waveAt.z, 0x5aa8ff, 1.1, 0.5); waveAt = null; } }
+  if (sparkT > 0 && !shuttle.held) { sparkT -= dt; if (phase === 'rally' || skPrev) for (let i = 0; i < 2; i++) emit(shuttle.p.x + rand(-0.06, 0.06), shuttle.p.y + rand(-0.06, 0.06), shuttle.p.z + rand(-0.06, 0.06), 0, rand(-0.2, 0.1), 0, rand(0.25, 0.5), 0xe3ccff); }
+  const sp = Math.hypot(me.vel.x, me.vel.z), gl = fxLv('spd');
+  if (phase === 'rally' && gl && (me.dash || sp > 3.4)) galeT = Math.max(galeT, me.dash && gl === 2 ? 0.25 : 0.12);
+  meHist.unshift({ x: me.pos.x, z: me.pos.z }); if (meHist.length > 14) meHist.pop();
+  if (galeT > 0) {
+    galeT -= dt;
+    const dx = skPrev ? 1 : sp > 0.2 ? me.vel.x / sp : 0, dz = skPrev ? 0 : sp > 0.2 ? me.vel.z / sp : 0;
+    if (Math.random() < (gl === 2 || skPrev ? 0.9 : 0.5)) emit(me.pos.x + rand(-0.3, 0.3), rand(0.05, 0.7), me.pos.z + rand(-0.2, 0.2), -dx * 2.2, 0, -dz * 2.2, 0.3, 0xbfeffb);
+  }
+  const gOn = galeT > 0 && (gl === 2 || (skPrev && skPrev.k === 'spd'));
+  ghosts.forEach((m, i) => { const h = meHist[Math.min(meHist.length - 1, 5 + i * 6)]; m.visible = !!(gOn && h); if (m.visible) { const off = skPrev ? -0.35 * (i + 1) : 0; m.position.set(h.x + off, 0.82, h.z); m.material.opacity = m.userData.o; } });
+  let any = false;
+  for (let i = 0; i < FXN; i++) {
+    const p = fxP[i]; if (p.l <= 0) continue;
+    any = true; p.l -= dt; p.vy -= p.g * dt; p.x += p.vx * dt + (p.sway ? Math.sin(p.s + p.l * 6) * 0.5 * dt : 0); p.y += p.vy * dt; p.z += p.vz * dt;
+    if (p.sway) p.vy = Math.max(p.vy, -0.55);
+    if (p.l <= 0) p.y = -99;
+    fxPos[i * 3] = p.x; fxPos[i * 3 + 1] = p.y; fxPos[i * 3 + 2] = p.z;
+  }
+  fxPts.visible = any; if (any) { fxGeo.attributes.position.needsUpdate = true; fxGeo.attributes.color.needsUpdate = true; }
+  for (const m of fxRings) { if (!m.visible) continue; const d = m.userData; d.t += dt; const u = d.t / d.dur; if (u >= 1) { m.visible = false; continue; } m.scale.setScalar(d.size * (d.rise ? 1 : 0.2 + 0.8 * u)); m.position.y = d.y + d.rise * u; m.material.opacity = (1 - u) * 0.85; }
+  if (bolt.visible) { boltT -= dt; bolt.material.opacity = Math.max(0, boltT / 0.16); if (boltT <= 0) bolt.visible = false; }
+  if (eyeT > 0) eyeT = Math.max(0, eyeT - dt * 1.6);
+  if (skPrev) prevTick(dt);
+}
+// 試看：關掉主選單放一次，再回來（蓋一層擋住滑動，不會打到球）
+var skPrev = null;
+const prevCover = document.createElement('div'); prevCover.id = 'prevcover'; prevCover.className = 'hidden'; frame.appendChild(prevCover);
+function preview(k) {
+  homeEl.classList.add('hidden'); prevCover.classList.remove('hidden'); skUI(true);
+  skPrev = { k, t: 0, done: false };
+}
+function prevTick(dt) {
+  const P = skPrev; P.t += dt;
+  if (!P.done && P.t > 0.5) {
+    P.done = true; const at = { x: me.pos.x, y: 0, z: me.pos.z };
+    skName.textContent = SK.SKILLS[P.k].t; skName.style.color = SK.SKILLS[P.k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show');
+    if (P.k === 'pow') { fxPlay('pow', 2, { x: me.pos.x + 0.4, y: 2.3, z: me.pos.z }); ringFx(0.6, 0.02, -4, 0x5aa8ff, 1.1, 0.7); }
+    else if (P.k === 'tec') { fxPlay('tec', 2, shuttle.p); sparkT = 0; for (let i = 0; i < 20; i++) emit(shuttle.p.x + rand(-0.2, 0.2), shuttle.p.y + rand(-0.15, 0.25), shuttle.p.z - rand(0, 1.2), 0, rand(-0.2, 0.2), 0, rand(0.5, 1.1), 0xe3ccff); }
+    else { if (P.k === 'jmp') { me.jumpH = 0.6; me.jumpRise = 0.2; me.jumpHang = 0.1; me.jumpT = simT + 0.2; } if (P.k === 'rea') { groundMark.visible = true; } if (P.k === 'spd') galeT = 1.2; else fxPlay(P.k, 2, at); }
+  }
+  if (P.t > 2.4) { skPrev = null; prevCover.classList.add('hidden'); me.jumpHang = 0; me.jumpH = 0; homeEl.classList.remove('hidden'); skUI(true); }
+}
+// 「我」分頁
+var skEdit = null;
+function buildSk() {
+  const P = grow.pts, sel = skEdit || SK.clean(grow.sk, P), any = SK.IDS.some(k => SK.awake(P, k));
+  $('#skbox').innerHTML = SK.IDS.map(k => {
+    const S = SK.SKILLS[k], v = P[k] || 0, lv = SK.level(P, k), on = sel.includes(k), nm = GR.ABIL.find(a => a.k === k).t;
+    const right = skEdit ? (lv === 2 ? `<button class="btn sub" data-sk="${k}" ${!on && sel.length >= SK.SLOTS ? 'disabled' : ''}>${on ? '取消' : '帶上'}</button>` : `<span class="tag">${v} / 20</span>`) : `<span class="tag ${on ? 'on' : ''}">${on ? '帶上場' : lv === 2 ? '已覺醒' : lv === 1 ? `小特效・${v} / 20` : `${v} / 20`}</span><button class="btn sub" data-try="${k}">試看</button>`;
+    return `<div class="sk ${lv === 2 ? '' : 'off'}"><i style="background:${S.col}"></i><div class="grow"><b>${S.t}<small>${nm}・氣 ${S.cost}</small></b><small>${S.d}</small><small>${S.fx}</small></div>${right}</div>`;
+  }).join('') + `<p class="dim">能力點到 15 有小特效，點滿 20 覺醒；裝備的加成不算。覺醒的選 2 個帶上場，氣從打球累積。</p>` + (skEdit ? '<div class="btnrow2"><button class="btn sub" data-sks="cancel">取消</button><button class="btn main" data-sks="save">儲存</button></div>' : any ? '<button class="btn sub" data-sks="edit" style="width:100%">編輯</button>' : '');
+}
+$('#skbox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.try) { if (!growEdit && !skEdit) preview(b.dataset.try); return; }
+  if (b.dataset.sks === 'edit') skEdit = SK.clean(grow.sk, grow.pts);
+  else if (b.dataset.sks === 'cancel') skEdit = null;
+  else if (b.dataset.sks === 'save') { grow.sk = SK.clean(skEdit, grow.pts); skEdit = null; saveGrow(true); }
+  else if (b.dataset.sk) { const k = b.dataset.sk; skEdit = skEdit.includes(k) ? skEdit.filter(x => x !== k) : [...skEdit, k].slice(0, SK.SLOTS); }
+  buildSk();
+});
+function skNotice(old) { // 點數存檔時：到 15、20 的提示；覺醒了而且還有空位就自動帶上
+  for (const k of SK.IDS) {
+    const a = SK.level(old, k), b = SK.level(grow.pts, k), S = SK.SKILLS[k]; if (b <= a) continue;
+    toastQ.push(`${MEDAL(b === 2 ? 2 : 1)}<div><small>${b === 2 ? '絕招覺醒' : '小特效'}</small><b>${S.t}</b></div>`);
+    if (b === 2 && grow.sk.length < SK.SLOTS && !grow.sk.includes(k)) grow.sk.push(k);
+  }
+  toastNext();
+  if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
+}
+window.__skill = { SK, fire, get s() { return mSk; }, fxPlay, fxLv, preview, skStamina, skOn, skUI, fxTick, emitN: () => fxP.filter(p => p.l > 0).length }; // 測試用
+
 // ---------------- 商店（企劃 §13.7，商品和規則在 shop.js） ----------------
 try { const s = JSON.parse(localStorage.getItem('bm-shop') || '{}'); shop.own = s.own || {}; shop.eq = s.eq || {}; } catch (e) {}
 const saveShopLocal = () => { try { localStorage.setItem('bm-shop', JSON.stringify(shop)); } catch (e) {} };
@@ -2353,6 +2538,7 @@ function achUnlock(...ids) { // 已經有的不會重複
 }
 function achCheck() {
   const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist };
+  if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
   for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
 }
 function achAdd(key, d = 1) { const me_ = ach.n[DEV] ||= {}; me_[key] = (Number(me_[key]) || 0) + d; saveAchLocal(); acctTouch('achN'); achCheck(); }
@@ -2649,7 +2835,7 @@ const tmpV = new THREE.Vector3();
 const CAM = { y: 7.2, z: 12.8, ay: 0.3, az: -0.6 }; // 鏡頭：高度、距離、看向的高度和位置
 // 跳躍：jumpT＝最高點（擊球），之前 jumpRise 秒蹬地，之後 0.32 秒落地；prog 0→0.5 上升、0.5→1 下降
 function jumpOf(a) {
-  const rise = a.jumpRise || 0.275, fall = 0.32, t = simT - (a.jumpT ?? -9);
+  const rise = a.jumpRise || 0.275, fall = 0.32, t0 = simT - (a.jumpT ?? -9), t = t0 > 0 ? Math.max(0, t0 - (a.jumpHang || 0)) : t0; // jumpHang：滯空
   if (!a.jumpH || t < -rise) return { y: 0, prog: -1 };
   if (t > fall) return { y: 0, prog: 2 };
   if (t < 0) { const u = (t + rise) / rise; return { y: a.jumpH * Math.sin(u * Math.PI / 2), prog: u * 0.5 }; }
@@ -2708,6 +2894,7 @@ function render(rdt) {
   const showAid = settings.ring && !settings.demo && phase === 'rally' && me.plan && shuttle.lastHitter !== me;
   groundMark.visible = !!showAid;
   if (showAid) groundMark.position.set(me.plan.x, 0.02, me.plan.z);
+  groundMark.scale.setScalar(1 + eyeT * 0.9);
   innerRing.visible = false;
   const reach = settings.demo ? null : reachInfo();
   outerRing.visible = !!(settings.ring && reach && reach.ok);
@@ -2752,6 +2939,7 @@ function loop(now) {
   const assistTgt = rr && rr.ok && !fastBall ? 0.5 : 1;
   assistS += (assistTgt - assistS) * Math.min(1, realDt * 7);
   acc += rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1);
+  fxTick(realDt);
   let guard = 0;
   requestAnimationFrame(loop);
   if (window.__recording) { last = now; return; } // 錄連續格時暫停
@@ -2794,7 +2982,7 @@ $('#acctbtn').onclick = async () => {
 };
 setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
@@ -2809,7 +2997,7 @@ initAccount({
     if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); if (!$('#shop-tab').hidden) buildShop(); }
     if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
-    if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; growEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
+    if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; grow.sk = R.grow.sk || []; growEdit = skEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
     setTimeout(() => { achCheck(); growDot(); }, 0);
     if (R.lessons) { for (const i of R.lessons) doneSet.add(i); saveDoneLocal(); buildPracticeLists(); $('#firsttip').style.display = doneSet.size ? 'none' : ''; }
   },
@@ -2820,7 +3008,7 @@ initAccount({
     ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
     career = R.career || {}; saveCareerLocal(); carNow = null; closeDlg(); taskUI();
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
-    grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; growEdit = null; saveGrowLocal();
+    grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; grow.sk = (R.grow && R.grow.sk) || []; growEdit = skEdit = null; saveGrowLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);
     saveSettingsLocal(); saveDoneLocal(); diffCache.clear();
     syncSettingsUI(); updateScore(); applySound(); setHint(); buildPracticeLists(); buildMachineUI();
