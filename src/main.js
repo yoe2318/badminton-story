@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1151';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1151';
-import { attachGesture, chargeOf } from './gesture.js?v=1151';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1151';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1151';
-import { buildArena } from './arena.js?v=1151';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1151';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1151';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1160';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1160';
+import { attachGesture, chargeOf } from './gesture.js?v=1160';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1160';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1160';
+import { buildArena } from './arena.js?v=1160';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1160';
+import * as TN from './tourney.js?v=1160';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1160';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -17,7 +18,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {}
-const saveSettingsLocal = () => { try { localStorage.setItem('bm-proto', JSON.stringify(settings)); } catch (e) {} };
+let tourKeep = null; // 打錦標賽時，比賽設定暫時換成這一場的；原本的先收在這裡，存檔和同步都用原本的
+const ownSettings = () => (tourKeep ? { ...settings, ...tourKeep } : settings);
+const saveSettingsLocal = () => { try { localStorage.setItem('bm-proto', JSON.stringify(ownSettings())); } catch (e) {} };
 const saveSettings = () => { saveSettingsLocal(); acctTouch('settings'); }; // 先存手機，登入的話背景上傳雲端
 // 電腦難度：tactic＝多常照戰術出球（其餘隨機）、err＝落點誤差倍數、poor＝勉強擊球的機率
 const DIFF = [
@@ -1087,6 +1090,7 @@ function point(w, reason) {
   for (const a of actors) { a.plan = null; a.letGo = false; }
   pending = null;
   updateScore();
+  if (tourKeep) tourLive();
   const T = settings.target, cap = T === 21 ? 30 : T + 9;
   const gameWon = (scores[i] >= T && scores[i] - scores[1 - i] >= 2) || scores[i] >= cap;
   $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : '電腦得分'}・${reason}`;
@@ -1100,6 +1104,7 @@ function point(w, reason) {
     scores[0] = scores[1] = 0; server = i; midSwitched = false; chFail[0] = chFail[1] = 0; // 換局：挑戰次數重算
     if (dbl()) serverActor = rightCourt[w.side]; // 新的一局：勝方右區的人先發
     for (const a of actors) a.stam = clamp((a.stam ?? 100) + 40, 0, 100); // 局間休息
+    if (tourKeep) tourLive();
     phase = 'point'; phaseT = simT + 3.2; updateScore(); setHint();
     return;
   }
@@ -1112,8 +1117,12 @@ function point(w, reason) {
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
     phase = 'over';
+    if (tourKeep) tourFinish(i === 0);
+    const wasTour = tourOver;
+    $('#again').textContent = wasTour ? '看籤表' : '再來一局';
     setTimeout(() => {
-      $('#overtext').textContent = i === 0 ? (dbl() ? '你們贏了！' : '你贏了！') : '電腦贏了';
+      if (!homeEl.classList.contains('hidden')) return; // 已經回主選單了
+      $('#overtext').textContent = wasTour ? wasTour : i === 0 ? (dbl() ? '你們贏了！' : '你贏了！') : '電腦贏了';
       $('#overscore').innerHTML = `${need > 1 ? `局數 ${games[0]} : ${games[1]}<br><small>${gameLog.join('・')}</small>` : `${scores[0]} : ${scores[1]}`}<br>風格分 ${style.total.toLocaleString()}・最高連擊 ${style.best}`;
       $('#over').classList.remove('hidden');
     }, 900);
@@ -1777,7 +1786,9 @@ document.addEventListener('click', e => {
 function restart() { stopDrill(); chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; for (const a of actors) a.stam = 100; pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
+  const wasTour = tourKeep; leaveTourMatch();
   hideOverlays(); stopDrill(); endLesson();
+  if (wasTour) { loadOpponent(); restart(); }
   if (settings.demo) { settings.demo = 0; saveSettings(); updateScore(); setHint(); }
   buildPracticeLists(); syncSettingsUI();
   $('#firsttip').style.display = doneSet.size ? 'none' : '';
@@ -1785,8 +1796,12 @@ function openHome(tab = 'match') {
 }
 function showTab(tab) {
   homeEl.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
-  homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'machine' ? 'practice' : tab)));
+  homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'machine' ? 'practice' : tab === 'tour' ? 'events' : tab)));
   if (tab === 'machine') buildMachineUI();
+  if (tab === 'tour') buildTour();
+  if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
+  if (tab === 'mine') buildTrophies();
+  homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
 homeEl.addEventListener('click', () => ensureAudio()); // 第一次點畫面時才能開聲音
 $('#nav').addEventListener('click', e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.tab); });
@@ -1795,12 +1810,12 @@ $('#firsttip').onclick = () => showTab('practice');
 $('#demostart').onclick = () => { settings.demo = 1; saveSettings(); hideOverlays(); restart(); updateScore(); setHint(); };
 $('#showhelp').onclick = () => $('#help').classList.remove('hidden');
 $('#helpclose').onclick = () => $('#help').classList.add('hidden');
-$('#pausebtn').onclick = () => { syncSettingsUI(); pauseEl.querySelectorAll('details').forEach(d => { d.open = false; }); pauseEl.classList.remove('hidden'); };
+$('#pausebtn').onclick = () => { syncSettingsUI(); $('#restart').style.display = tourKeep ? 'none' : ''; pauseEl.querySelectorAll('details').forEach(d => { d.open = false; }); pauseEl.classList.remove('hidden'); };
 $('#resume').onclick = () => pauseEl.classList.add('hidden');
 $('#restart').onclick = () => { pauseEl.classList.add('hidden'); if (lesson && lesson.L) startMachine(); else if (lesson) startLesson(lesson.i); else restart(); };
-$('#tohome').onclick = () => openHome(lesson ? 'practice' : 'match');
-$('#again').onclick = restart;
-$('#overhome').onclick = () => openHome('match');
+$('#tohome').onclick = () => openHome(tourKeep ? 'tour' : lesson ? 'practice' : 'match');
+$('#again').onclick = () => { if (tourKeep || tourOver) { tourOver = false; openHome('tour'); } else restart(); };
+$('#overhome').onclick = () => { tourOver = false; openHome('match'); };
 
 // ---------------- 新手訓練 ----------------
 const LESSONS = [
@@ -2020,6 +2035,94 @@ function buildPracticeLists() {
   });
 }
 const openLessonMenu = () => openHome('practice');
+
+// ---------------- 錦標賽（企劃 §13.4，籤表規則在 tourney.js） ----------------
+const tour = { cur: null, hist: [] }; // cur＝進行中（或剛結束）的那一場；hist＝名次紀錄
+try { Object.assign(tour, JSON.parse(localStorage.getItem('bm-tour') || '{}')); } catch (e) {}
+const tcfg = { n: 8, diff: 1, target: 11, games: 'final' };
+let tourOver = false, tourAsk = false;
+const saveTourLocal = () => { try { localStorage.setItem('bm-tour', JSON.stringify(tour)); } catch (e) {} };
+const saveTour = () => { saveTourLocal(); acctTouch('tour'); };
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const CUP = '<svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg>';
+const gamesName = { one: '每場一局', final: '決賽三局兩勝', all: '每場三局兩勝' };
+
+function buildTour() {
+  const T = tour.cur, box = $('#tbody');
+  if (!T) {
+    const seg = (k, arr) => `<div class="mseg" data-tk="${k}">${arr.map(([v, t]) => `<button data-v="${v}" class="${String(tcfg[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    const row = (t, s, last) => `<div class="row" style="padding:10px 14px${last ? ';border-bottom:0' : ''}"><span>${t}</span>${s}</div>`;
+    box.innerHTML = `<div class="list">${row('人數<small>8 人打 3 場、16 人打 4 場，輸一場就結束</small>', seg('n', [[8, '8 人'], [16, '16 人']]))}${row('難度<small>越後面的對手越強</small>', seg('diff', TN.DIFFS.map((t, i) => [i, t])))}${row('分數', seg('target', [[11, 11], [15, 15], [21, 21]]))}${row('局數', seg('games', [['one', '一局'], ['final', '決賽三局'], ['all', '都三局']]), true)}</div>
+      <button class="btn main" data-ta="new" style="margin-top:16px">抽籤開始</button>`;
+    return;
+  }
+  const foe = TN.myFoe(T), R = T.rounds[T.rounds.length - 1];
+  let top = `<div class="dim">${T.n} 人・${TN.DIFFS[T.diff]}・${T.target} 分・${gamesName[T.games]}</div><div class="tnext">`;
+  if (T.done) top += `<b>${T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`}</b><p class="dim">冠軍：${esc(T.players[T.rounds[T.rounds.length - 1][0].w].name)}</p><button class="btn main" data-ta="clear">再辦一場</button>`;
+  else {
+    const L = T.live, sc = L ? `${L.games[0] + L.games[1] ? `局數 ${L.games.join(':')}，` : ''}${L.scores.join(':')}` : '';
+    top += `<b>${TN.roundName(R.length * 2)}：對 ${esc(foe.name)}</b><p class="dim">${foe.lv} 級・${TN.PERS_NAME[foe.pers]}・${TN.bestOf(T) === 3 ? '三局兩勝' : '一局'}${sc ? `・打到 ${sc}` : ''}</p><button class="btn main" data-ta="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${L ? '接著打' : '開打'}</button>`;
+  }
+  top += '</div>';
+  const line = (m, id, side) => {
+    const p = T.players[id], mine = id === 0, s = m.score.split('　').filter(Boolean).map(x => '<i>' + x.split(':')[side] + '</i>').join('');
+    return `<div class="tp ${m.w === null ? 'wait' : m.w === id ? 'win' : ''}"><span>${esc(p.name)} <small>${mine ? '' : p.lv + ' 級'}</small></span><span class="sc">${s}</span></div>`;
+  };
+  const rounds = T.rounds.map((ms, r) => `<div class="tround"><div class="glabel">${TN.roundName(T.n / 2 ** r)}</div><div class="list">${ms.map(m => `<div class="tm${m.a === 0 || m.b === 0 ? ' mine' : ''}">${line(m, m.a, 0)}${line(m, m.b, 1)}</div>`).join('')}</div></div>`).reverse().join('');
+  const quit = T.done ? '' : `<button class="btn sub" data-ta="quit" style="width:100%">${tourAsk ? '確定放棄？再按一次' : '放棄這次賽事'}</button>`;
+  box.innerHTML = top + rounds + quit;
+}
+$('#tour-tab').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const seg = b.closest('[data-tk]');
+  if (seg) { const k = seg.dataset.tk; tcfg[k] = k === 'games' ? b.dataset.v : Number(b.dataset.v); buildTour(); return; }
+  const act = b.dataset.ta; if (!act) return;
+  if (act === 'quit' && !tourAsk) { tourAsk = true; buildTour(); return; }
+  tourAsk = false;
+  if (act === 'new') { tour.cur = TN.create(tcfg); saveTour(); buildTour(); }
+  else if (act === 'clear') { tour.cur = null; saveTour(); buildTour(); }
+  else if (act === 'quit') { tour.cur = null; saveTour(); buildTour(); }
+  else if (act === 'play') startTourMatch();
+});
+$('#topen').onclick = () => { tourAsk = false; showTab('tour'); };
+$('#tback').onclick = () => showTab('events');
+
+function startTourMatch() {
+  const T = tour.cur, foe = T && TN.myFoe(T); if (!foe) return;
+  ensureAudio(); hideOverlays(); stopDrill(); endLesson();
+  const ov = { mode: 1, target: T.target, games: TN.bestOf(T), opp: foe.opp, oppLv: foe.lv, pers: foe.pers, demo: 0, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k];
+  const live = T.live; // restart() 會把比分歸零，先拿出來
+  Object.assign(settings, ov); tourOver = false; loadOpponent(); restart();
+  if (live) { // 接著上次的比分打：那一分重來，由同一邊發球
+    scores[0] = live.scores[0]; scores[1] = live.scores[1]; games[0] = live.games[0]; games[1] = live.games[1];
+    gameLog.length = 0; gameLog.push(...live.log); server = live.server; midSwitched = live.mid; setupServe();
+  }
+  updateScore(); setHint(); syncSettingsUI();
+  $('#ailabel').textContent = `${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}・對手 ${foe.name}（${foe.lv} 級）`;
+}
+function tourLive() { // 每一分先存手機（離開時才通知雲端）
+  if (!tour.cur) return;
+  tour.cur.live = { scores: [...scores], games: [...games], log: [...gameLog], server, mid: midSwitched }; saveTourLocal();
+}
+function tourFinish(won) {
+  const T = tour.cur; if (!T) return;
+  TN.finishMine(T, won, gameLog.join('　'));
+  if (T.done && !tour.hist.some(x => x.id === T.id)) tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
+  tourOver = T.done ? (T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`) : `晉級${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}！`;
+  saveTour();
+}
+function leaveTourMatch() { // 比賽設定換回自己的
+  if (!tourKeep) return;
+  Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); acctTouch('tour'); updateScore();
+}
+function buildTrophies() {
+  const win = tour.hist.filter(x => x.place === '冠軍'), box = $('#trophies');
+  if (!tour.hist.length) { box.innerHTML = '<div class="item off"><span>還沒有獎盃<small>到「賽事」打錦標賽</small></span></div>'; return; }
+  const list = [...win].reverse().slice(0, 12).map(x => `<div class="cup">${CUP}<div><b>${x.n} 人錦標賽・${TN.DIFFS[x.diff]}</b><small>冠軍・${x.d}</small></div></div>`).join('');
+  const best = {}; for (const x of tour.hist) best[x.place] = (best[x.place] || 0) + 1;
+  box.innerHTML = list + `<div class="item"><span>參賽 ${tour.hist.length} 次<small>${Object.entries(best).map(([k, v]) => `${k} ${v} 次`).join('、')}</small></span></div>`;
+}
 const curL = () => lesson.L || LESSONS[lesson.i]; // 新手訓練的課，或發球機（lesson.L）
 
 // ---------------- 練習模式・發球機（企劃 §13.3） ----------------
@@ -2318,21 +2421,24 @@ $('#acctbtn').onclick = async () => {
   catch (e) { console.warn(e); $('#acctstatus').textContent = '登入沒有成功，可以再按一次'; }
 };
 initAccount({
-  getLocal: () => ({ settings, lessons: [...doneSet] }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
+      if (tourKeep) for (const k in tourKeep) if (k in R.settings) { tourKeep[k] = R.settings[k]; delete R.settings[k]; } // 正在打錦標賽：比賽設定先不動
       Object.assign(settings, R.settings); settings.demo = 0; saveSettingsLocal();
       diffCache.clear(); syncSettingsUI(); updateScore(); applySound(); setHint();
       if (settings.me !== prevMe) loadMe();
       if (settings.opp !== prevOpp) loadOpponent();
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
+    if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
     if (R.lessons) { for (const i of R.lessons) doneSet.add(i); saveDoneLocal(); buildPracticeLists(); $('#firsttip').style.display = doneSet.size ? 'none' : ''; }
   },
   replaceLocal: R => { // 換了別的帳號：這支手機的設定和進度換成那個人的（沒有就回到預設）
     for (const k of Object.keys(settings)) delete settings[k];
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), { v: 2, oppLv: 5, opp2Lv: 5, mateLv: 5, mc: { preset: 'corners', shots: ['clear', 'net'], cells: [0, 2, 6, 8], iv: 1.5, sp: 1, n: 20 } }, R.settings || {}, { demo: 0 });
+    tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);
     saveSettingsLocal(); saveDoneLocal(); diffCache.clear();
     syncSettingsUI(); updateScore(); applySound(); setHint(); buildPracticeLists(); buildMachineUI();

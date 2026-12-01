@@ -16,6 +16,7 @@ const FB_CONFIG = {
 const META_KEY = 'bm-acct';
 const NO_SYNC = new Set(['demo']); // 只在這次有意義的設定，不同步
 
+// 錦標賽 tour＝{ cur: 進行中的那一場, hist: 名次紀錄 }
 let meta = (() => { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}'); } catch (e) { return {}; } })();
 meta.t = meta.t || {}; // 每個欄位最後修改的時間（毫秒）
 const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} };
@@ -52,7 +53,7 @@ function adopt(u) {
     const L = hooks.getLocal();
     let back = null;
     try {
-      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, t: meta.t, dirty: !!meta.dirty }));
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, t: meta.t, dirty: !!meta.dirty }));
       back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
     } catch (e) {}
     meta = { t: (back && back.t) || {}, dirty: !!(back && back.dirty), uid: u.uid };
@@ -68,6 +69,8 @@ async function push() {
   const data = {
     settings: cleanSettings(L.settings || {}), settingsT: meta.t.settings || 0,
     lessons: [...(L.lessons || [])].sort((a, b) => a - b), lessonsT: meta.t.lessons || 0,
+    // 錦標賽：進行中的那一場存成字串（Firestore 不能存陣列裡的陣列），比最後修改時間；名次紀錄照編號合起來，不會變少
+    tourCur: JSON.stringify((L.tour && L.tour.cur) || null), tourT: meta.t.tour || 0, tourHist: (L.tour && L.tour.hist) || [],
     name: user.displayName || '', updatedAt: Date.now(),
   };
   setStatus('syncing');
@@ -104,6 +107,16 @@ async function pull() {
       if (union.size > R.lessons.length) needPush = true;
       meta.t.lessons = Math.max(meta.t.lessons || 0, R.lessonsT || 0);
     }
+    if (R && (R.tourCur !== undefined || R.tourHist)) {
+      const T = L.tour || { cur: null, hist: [] }, ids = new Set(T.hist.map(x => x.id)), add = (R.tourHist || []).filter(x => !ids.has(x.id));
+      const newer = (R.tourT || 0) > (meta.t.tour || 0);
+      if (add.length || newer) {
+        out.tour = { hist: [...T.hist, ...add] };
+        if (newer) { try { out.tour.cur = JSON.parse(R.tourCur || 'null'); } catch (e) { out.tour.cur = null; } meta.t.tour = R.tourT; }
+        changed = true;
+      }
+      if (T.hist.length + add.length > (R.tourHist || []).length || (meta.t.tour || 0) > (R.tourT || 0)) needPush = true;
+    } else if (R && L.tour && (L.tour.cur || L.tour.hist.length)) needPush = true;
     saveMeta();
     if (changed) hooks.applyRemote(out);
     if (needPush) await push(); else { meta.lastSync = Date.now(); saveMeta(); setStatus(meta.dirty ? 'pending' : 'synced'); }
