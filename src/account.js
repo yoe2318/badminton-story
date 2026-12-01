@@ -16,16 +16,19 @@ const FB_CONFIG = {
 const META_KEY = 'bm-acct';
 const NO_SYNC = new Set(['demo']); // 只在這次有意義的設定，不同步
 
+// 能力與等級 grow＝{ xp: 每台裝置各自的累計經驗, pts: 六項點數, dev: 這台的代號 }
 // 錦標賽 tour＝{ cur: 進行中的那一場, hist: 名次紀錄 }
 let meta = (() => { try { return JSON.parse(localStorage.getItem(META_KEY) || '{}'); } catch (e) { return {}; } })();
 meta.t = meta.t || {}; // 每個欄位最後修改的時間（毫秒）
+meta.s = meta.s || {}; // 雲端上那一份的修改時間：自己沒改過的欄位不上傳，免得舊的蓋掉另一支手機的新的
+const mineNewer = f => meta.s[f] === undefined || (meta.t[f] || 0) > meta.s[f];
 const saveMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (e) {} };
 
 let fb = null;        // { auth, db, fns }
 let user = null;
 let hooks = { getLocal: () => ({}), applyRemote: () => {}, replaceLocal: () => {}, onStatus: () => {} };
 let status = 'guest'; // guest | loading | syncing | synced | pending | offline | unavailable
-let pushTimer = 0, retryN = 0, pulling = false, gen = 0; // gen：登入身分每換一次 +1，前一個帳號還沒回來的連線結果就作廢
+let pushTimer = 0, retryN = 0, pulling = false, pulledGen = -1, gen = 0; // gen：登入身分每換一次 +1，前一個帳號還沒回來的連線結果就作廢
 
 function setStatus(s) { status = s; hooks.onStatus(info()); }
 export function info() {
@@ -53,10 +56,10 @@ function adopt(u) {
     const L = hooks.getLocal();
     let back = null;
     try {
-      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, t: meta.t, dirty: !!meta.dirty }));
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, t: meta.t, dirty: !!meta.dirty }));
       back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
     } catch (e) {}
-    meta = { t: (back && back.t) || {}, dirty: !!(back && back.dirty), uid: u.uid };
+    meta = { t: (back && back.t) || {}, s: {}, dirty: !!(back && back.dirty), uid: u.uid };
     hooks.replaceLocal(back || {});
   } else meta.uid = u.uid; // 同一個人，或還沒登入過的訪客（訪客的進度併進來）
   saveMeta();
@@ -64,20 +67,25 @@ function adopt(u) {
 
 async function push() {
   if (!user || !fb) return;
-  const { db, fns } = fb, g = gen;
+  if (pulledGen !== gen) { pull(); return; } // 先看過雲端再上傳（pull 完會自己傳）
+  const { db, fns } = fb, g = gen, sent = { settings: meta.t.settings || 0, tour: meta.t.tour || 0, grow: meta.t.grow || 0 };
   const L = hooks.getLocal();
   const data = {
-    settings: cleanSettings(L.settings || {}), settingsT: meta.t.settings || 0,
+    ...(mineNewer('settings') ? { settings: cleanSettings(L.settings || {}), settingsT: sent.settings } : {}),
     lessons: [...(L.lessons || [])].sort((a, b) => a - b), lessonsT: meta.t.lessons || 0,
     // 錦標賽：進行中的那一場存成字串（Firestore 不能存陣列裡的陣列），比最後修改時間；名次紀錄照編號合起來，不會變少
-    tourCur: JSON.stringify((L.tour && L.tour.cur) || null), tourT: meta.t.tour || 0, tourHist: (L.tour && L.tour.hist) || [],
+    ...(mineNewer('tour') ? { tourCur: JSON.stringify((L.tour && L.tour.cur) || null), tourT: sent.tour } : {}), tourHist: (L.tour && L.tour.hist) || [],
+    // 等級：只寫這台裝置自己的經驗（別台的由別台寫，舊的值不會蓋過新的）；點數比最後修改時間
+    ...(L.grow ? { growXp: { [L.grow.dev]: L.grow.xp[L.grow.dev] || 0 }, ...(mineNewer('grow') ? { growPts: L.grow.pts || {}, growT: sent.grow } : {}) } : {}),
     name: user.displayName || '', updatedAt: Date.now(),
   };
   setStatus('syncing');
   try {
     await withTimeout(fns.setDoc(fns.doc(db, 'players', user.uid), data, { merge: true }), 10000);
     if (g !== gen) return;
-    meta.dirty = false; meta.lastSync = Date.now(); saveMeta(); retryN = 0;
+    for (const f in sent) if (mineNewer(f)) meta.s[f] = sent[f];
+    meta.dirty = Object.keys(sent).some(mineNewer); meta.lastSync = Date.now(); saveMeta(); retryN = 0; // 上傳途中又改了：留著再傳一次
+    if (meta.dirty) schedulePush(1500);
     setStatus('synced');
   } catch (e) {
     if (g !== gen) return;
@@ -96,6 +104,8 @@ async function pull() {
     const snap = await withTimeout(fns.getDoc(fns.doc(db, 'players', user.uid)), 10000);
     if (g !== gen) return;
     const R = snap.exists() ? snap.data() : null;
+    pulledGen = gen;
+    if (R) for (const f of ['settings', 'tour', 'grow']) if (R[f + 'T'] !== undefined) meta.s[f] = R[f + 'T'];
     const L = hooks.getLocal();
     let changed = false, needPush = !R || !!meta.dirty;
     const out = {};
@@ -117,6 +127,14 @@ async function pull() {
       }
       if (T.hist.length + add.length > (R.tourHist || []).length || (meta.t.tour || 0) > (R.tourT || 0)) needPush = true;
     } else if (R && L.tour && (L.tour.cur || L.tour.hist.length)) needPush = true;
+    if (L.grow) {
+      const xp = { ...L.grow.xp }; let up = false;
+      for (const k in (R && R.growXp) || {}) if ((R.growXp[k] || 0) > (xp[k] || 0)) { xp[k] = R.growXp[k]; up = true; }
+      const newer = R && R.growPts && (R.growT || 0) > (meta.t.grow || 0);
+      if (up || newer) { out.grow = { xp }; if (newer) { out.grow.pts = { ...R.growPts }; meta.t.grow = R.growT; } changed = true; }
+      const d = L.grow.dev;
+      if ((xp[d] || 0) > ((R && R.growXp && R.growXp[d]) || 0) || (R && (meta.t.grow || 0) > (R.growT || 0))) needPush = true;
+    }
     saveMeta();
     if (changed) hooks.applyRemote(out);
     if (needPush) await push(); else { meta.lastSync = Date.now(); saveMeta(); setStatus(meta.dirty ? 'pending' : 'synced'); }

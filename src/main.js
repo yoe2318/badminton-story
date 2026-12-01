@@ -1,15 +1,16 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1171';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1171';
-import { attachGesture, chargeOf } from './gesture.js?v=1171';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1171';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1171';
-import { buildArena } from './arena.js?v=1171';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1171';
-import * as TN from './tourney.js?v=1171';
-import { drawBracket, matchAt } from './bracket.js?v=1171';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1171';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1180';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1180';
+import { attachGesture, chargeOf } from './gesture.js?v=1180';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1180';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1180';
+import { buildArena } from './arena.js?v=1180';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1180';
+import * as TN from './tourney.js?v=1180';
+import { drawBracket, matchAt } from './bracket.js?v=1180';
+import * as GR from './growth.js?v=1180';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1180';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -61,6 +62,13 @@ if (settings.v !== 2) { if (settings.diff === 0) settings.diff = 1; settings.v =
 // 舊的四級難度 → 1～10 級（隊友以前跟對手同一個難度）
 if (settings.oppLv === undefined) { const lv = [3, 5, 7, 9][settings.diff ?? 1] ?? 5; Object.assign(settings, { oppLv: lv, opp2Lv: lv, mateLv: lv }); saveSettings(); }
 const HUMAN = { speed: 4.2, react: 0.18 }; // 你的球員：對手擊球後先墊步 0.18 秒才起動
+// 能力值（企劃 §13.6）：只有你自己、只在錦標賽（之後加生涯）有用；快速比賽、練習＝每項 10 點
+const grow = { xp: {}, pts: {} }; // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
+let growTest = null; // 測試用：強制套用一組點數
+const growOn = () => !!growTest || (!!tourKeep && !settings.demo);
+const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 : 0); // −1（0 點）～ 0（10 點）～ +1（20 點）
+const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea');
+const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
 const DIFF_ = [
 ];
@@ -421,7 +429,7 @@ function pickReceiver(hitter, pts, serve) {
   if (serve) return receiverActor;
   let best = null, bestC = Infinity;
   for (const b of team) {
-    const pl = predictContact(pts, b.side, simT, b.pos, auto(b) ? dOf(b).react : HUMAN.react);
+    const pl = predictContact(pts, b.side, simT, b.pos, reactOf(b));
     const st = standFor(b, pl), d = Math.hypot(st.x - b.pos.x, st.z - b.pos.z);
     const c = d - Math.max(0, pl.t - simT) * 3.2 - (b === me && !settings.demo ? 0.35 : 0);
     if (c < bestC) { bestC = c; best = b; }
@@ -451,7 +459,7 @@ function doublesPositions(hitter, key, receiver) {
     rm.base = pz > 3.6 ? { x: clamp(-receiver.plan.x * 0.3, -1, 1), z: rs * 2.0 }
       : pz < 2.2 ? { x: 0, z: rs * 4.2 } : { x: -Math.sign(receiver.plan.x || 1) * 1.3, z: rs * 3.3 };
     rm.plan = null; rm.letGo = true;
-    rm.fw = planRecover(rm, rm.base, simT + (auto(rm) ? dOf(rm).react : HUMAN.react), false); if (rm.fw) rm.fw.recover = false;
+    rm.fw = planRecover(rm, rm.base, simT + reactOf(rm), false); if (rm.fw) rm.fw.recover = false;
   }
 }
 // 電腦看對手：單打＝那一個人；雙打＝兩人位置綜合（平均位置、誰在前誰在後）
@@ -508,6 +516,8 @@ function hit(a, key, o) {
   if (spec.cross) tx = (Math.sign(o.aimX || 1)) * 2.0;
   if (spec.slice) tx += clamp(o.curve ?? 0, -0.5, 0.5) * 2;
   if (o.noPull) depth -= 1.8; // 沒拉拍：打不深
+  const gPow = gv(a, 'pow'); // 力量：高遠深一點（最深到底線前 45 公分），殺球類快一點
+  if (gPow && key === 'clear') depth = gPow < 0 ? depth + 0.5 * gPow : Math.max(depth, Math.min(depth + 0.5 * gPow, COURT.halfL - 0.45));
   if (o.backhand && !spec.serve) depth -= key === 'clear' ? 1.2 : 0.3; // 反手頭頂高遠不容易打深（反手下手挑球照樣挑得到底）
   const err = ({ perfect: 0.08, good: 0.4, poor: 1.0 }[o.quality || 'good'] + (o.backhand ? 0.15 : 0)) * (o.errK ?? 1) * (1 + 0.8 * tiredOf(a));
   if (o.safe) { const m = err * o.safe; tx = clamp(tx, -halfW() + m, halfW() - m); if (!spec.serve) depth = Math.min(depth, COURT.halfL - m); else depth = clamp(depth, COURT.shortLine + m, serveLong() - m); } // 電腦發短球：瞄前發球線後面一點 // 電腦：瞄準線內留邊界
@@ -525,6 +535,7 @@ function hit(a, key, o) {
     if (shuttle.p.y > 1.0) ang = Math.min(ang, 51 - (shuttle.p.y - 1.0) * 30); // 高點挑：又平又快（進攻挑），過不了網會自己往上調
     sp2 = { ...spec, angle: ang };
   }
+  if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
   if (window.__ptLog) a.lastAim = [+tx.toFixed(2), +depth.toFixed(2), o.quality, +shuttle.p.y.toFixed(1)]; // 測試用
   let res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1));
   if (spec.mode === 'speed' && auto(a) && !lesson) { // 電腦的攻擊球：算出來會出界就收力、收角度再打（越強越懂得控制；弱的常常照樣打出去）
@@ -533,7 +544,7 @@ function hit(a, key, o) {
       let k = 1, x = tx;
       for (let i = 0; i < 14 && bad(res); i++) {
         k *= 0.88; x *= 0.9;
-        res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [spec.speed[0] * k, spec.speed[1] * k] }, clamp(power, 0, 1));
+        res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [sp2.speed[0] * k, sp2.speed[1] * k] }, clamp(power, 0, 1));
       }
     }
   }
@@ -542,7 +553,7 @@ function hit(a, key, o) {
     let k = 1, x = tx;
     for (let i = 0; i < 26 && out(res); i++) {
       k *= 0.94; x *= 0.985;
-      res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [spec.speed[0] * k, spec.speed[1] * k] }, clamp(power, 0, 1));
+      res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [sp2.speed[0] * k, sp2.speed[1] * k] }, clamp(power, 0, 1));
     }
   }
   if (spec.tight && !spec.serve && shuttle.p.y < 1.5) { // 網前小球：從很低、很貼網的地方放，算出來會變成高球 → 落點縮短，最高不超過 2.4 m（頭頂的吊球不適用）
@@ -596,15 +607,15 @@ function hit(a, key, o) {
   else if (!(lesson && a === cpu)) a.fw = planRecover(a, a.base, simT + (o.fancy ? 0.5 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, RECOVER_PACE[key] || 1); // 回位快慢看剛打的球（李宗偉：高球走回去、網前快回）
   if (dbl()) opp = pickReceiver(a, res.sim.pts, spec.serve);
   { const m = mateOf(a); if (m) { m.plan = null; } } // 自己隊友不用再打
-  opp.plan = predictContact(res.sim.pts, opp.side, simT, opp.pos, auto(opp) ? dOf(opp).react : HUMAN.react);
+  opp.plan = predictContact(res.sim.pts, opp.side, simT, opp.pos, reactOf(opp));
   opp.letGo = false;
   opp.stand = standFor(opp, opp.plan); if (simT - (opp.splitT ?? -9) > 0.4) opp.splitT = simT; // 已經提早墊步就不再跳一次
   staminaHit(a, key, o);
-  if (!auto(opp)) opp.reactAt = simT + HUMAN.react + (o.hold ? 0.15 : 0) + 0.1 * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
+  if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.15 : 0) + 0.1 * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
   if (lesson && opp === cpu) { opp.plan = null; opp.letGo = true; }
   else if (auto(opp)) {
     const D = dOf(opp);
-    opp.reactAt = simT + D.react + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + 0.1 * tiredOf(opp);
+    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + 0.1 * tiredOf(opp);
     const out = !inBounds(res.sim.land.x, res.sim.land.z, opp.side, spec.serve, a.pos.x);
     opp.letGo = out && Math.random() < D.readOut;
     if (!opp.letGo) { opp.swingT = opp.plan.t; opp.low = opp.plan.kind !== 'high'; opp.jumpT = opp.plan.t; opp.jumpRise = 0.275; opp.swingKind = strokeOf({ pos: opp.stand, side: opp.side }, opp.plan); aiPreChoose(opp); opp.contactP = { x: opp.plan.x, y: opp.plan.y, z: opp.plan.z }; opp.lungeAt = relOf({ pos: opp.stand, side: opp.side }, opp.plan); opp.lunge = opp.plan.y < 2.2 && Math.hypot(opp.plan.x - opp.stand.x, opp.plan.z - opp.stand.z) > 0.8; }
@@ -744,6 +755,7 @@ function aiPreChoose(a) {
   if (Math.abs(c.z) < 0.6 && c.y < 0.9 && (a.preKey === 'lift' || a.preKey === 'push')) a.preKey = 'net'; // 貼網低球：放網
   a.jumpH = a.preKey === 'jumpsmash' ? 0.6 : Math.max(ATTACK_KEYS.has(a.preKey) ? clamp((c.y - 2.6) * 0.8, 0, 0.4) : 0, rearScissor(c));
   a.jumpH *= 1 - 0.25 * tiredOf(a); // 累了跳不高
+  if (a.jumpH > 0 && growTest) a.jumpH = Math.max(0.04, a.jumpH + 0.075 * gv(a, 'jmp'));
   if (a.preKey === 'lift' && ['net', 'bnet', 'under', 'bunder', 'side', 'bside'].includes(a.swingKind)) a.swingKind = a.swingKind[0] === 'b' ? 'blift' : 'lift';
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
 }
@@ -831,6 +843,7 @@ function humanSwing(g) {
   // 起跳要時間：手指放開才蹬地，升到最高點時才擊球（跳殺 0.18 秒、一般殺球小跳 0.1 秒）
   me.jumpH *= 1 - 0.25 * tiredOf(me); // 累了跳不高
   if (killJump) me.jumpH = clamp(me.aimP.y - 2.15, 0.12, 0.45);
+  if (me.jumpH > 0) me.jumpH = Math.max(0.04, me.jumpH + 0.075 * gv(me, 'jmp')); // 彈跳能力
   const rise = killJump ? Math.max(0.15, waitKill) : me.jumpH > 0 ? (k0 === 'jumpsmash' ? 0.18 : 0.1) : 0.05;
   me.jumpRise = Math.max(0.05, rise); me.jumpT = simT + rise; me.swingT = simT + Math.max(rise, waitKill);
   pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0 };
@@ -861,7 +874,7 @@ function humanTryHit(sw) {
   else if (!fancy && r.y < 0.75 && r.fwd < 0.05 && Math.abs(r.lat) < 0.45) fancy = 'tweener'; // 胯下球：很低、球已在身體正下方或身後
   else if (!fancy && r.lat < -0.2 && r.fwd < -0.05 && r.y > 0.6 && r.y < 1.9) fancy = 'behind'; // 背後接球：球跑到身後左側
   const q = Math.min(1, r.dh / r.R);
-  let quality = q < 0.55 ? 'perfect' : q < 0.8 ? 'good' : 'poor';
+  let quality = q < 0.55 + 0.08 * gv(me, 'tec') ? 'perfect' : q < 0.8 ? 'good' : 'poor';
   if (fancy) quality = fancy === 'dive' ? 'poor' : quality === 'perfect' ? 'good' : quality;
   if (r.zone !== 'low' && r.zone !== 'mid' && r.fwd < -0.35 && quality === 'perfect') quality = 'good'; // 球跑到身後：被壓了
   const stroke = strokeOf(me, shuttle.p);
@@ -1083,6 +1096,7 @@ function point(w, reason) {
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
   scores[i]++;
+  xpWatch();
   const prevServer = server;
   if (dbl()) { // 雙打發球輪轉
     if (serverActor.side === w.side) rightCourt[w.side] = rightCourt[w.side] === serverActor ? mateOf(serverActor) : serverActor; // 發球方得分：發球員換區、繼續發
@@ -1127,13 +1141,14 @@ function point(w, reason) {
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
     phase = 'over';
+    const gain = xpFinish(i === 0);
     if (tourKeep) tourFinish(i === 0);
     const wasTour = tourOver;
     $('#again').textContent = wasTour ? '看籤表' : '再來一局';
     setTimeout(() => {
       if (!homeEl.classList.contains('hidden')) return; // 已經回主選單了
       $('#overtext').textContent = wasTour ? wasTour : i === 0 ? (dbl() ? '你們贏了！' : '你贏了！') : '電腦贏了';
-      $('#overscore').innerHTML = `${need > 1 ? `局數 ${games[0]} : ${games[1]}<br><small>${gameLog.join('・')}</small>` : `${scores[0]} : ${scores[1]}`}<br>風格分 ${style.total.toLocaleString()}・最高連擊 ${style.best}`;
+      $('#overscore').innerHTML = `${need > 1 ? `局數 ${games[0]} : ${games[1]}<br><small>${gameLog.join('・')}</small>` : `${scores[0]} : ${scores[1]}`}<br>風格分 ${style.total.toLocaleString()}・最高連擊 ${style.best}${gain}`;
       $('#over').classList.remove('hidden');
     }, 900);
   } else { phase = 'point'; phaseT = Math.max(phaseT || 0, simT + 1.5); }
@@ -1150,7 +1165,7 @@ const STAM_COST = { smash: 1.8, slicesmash: 1.6, stick: 1.1, jumpsmash: 2.6, kil
 const STAM = { base: 0.35, jump: 2.6, lunge: 0.9, stop: 0.45, dive: 5, fancy: 1.2, mv0: 0.2, mv2: 0.058, rest: 0.9, point: 0, hit: 0.3, long: 1.0, pk: 0.1, me: 0.8, mid: 16, game: 34 };
 window.__STAM = STAM; // 測試用
 const stamOn = () => settings.stamina && !lesson;
-const stamAdd = (a, d) => { if (d < 0) d *= auto(a) ? dOf(a).fit : STAM.me; a.stam = clamp((a.stam ?? 100) + d, 0, 100); };
+const stamAdd = (a, d) => { if (d < 0) d *= auto(a) ? dOf(a).fit : STAM.me; else d *= 1 + 0.1 * gv(a, 'sta'); a.stam = clamp((a.stam ?? 100) + d, 0, stamCap(a)); };
 function tiredOf(a) { return settings.stamina ? clamp((50 - (a.stam ?? 100)) / 50, 0, 1) : 0; } // 0＝有力、1＝很累
 function staminaHit(a, key, o) {
   if (!stamOn()) return;
@@ -1162,7 +1177,7 @@ function staminaMove(a, dist) { // 每公尺扣的跟速度平方成正比
   const v = dist / DT / Math.max(0.8, a.spdK || 1); // 跑得快的人（強度高）體能也好：照自己的速度比
   stamAdd(a, v < 0.5 ? STAM.rest * DT : -dist * (STAM.mv0 + STAM.mv2 * v * v));
 }
-function staminaPoint() { if (stamOn()) for (const a of actors) stamAdd(a, STAM.point + STAM.hit * Math.min(rallyHits, 40) + STAM.long * clamp(rallyHits - 8, 0, 25) + STAM.pk * (100 - (a.stam ?? 100))); } // 越累回得越多
+function staminaPoint() { if (stamOn()) for (const a of actors) stamAdd(a, STAM.point + STAM.hit * Math.min(rallyHits, 40) + STAM.long * clamp(rallyHits - 8, 0, 25) + STAM.pk * (stamCap(a) - (a.stam ?? 100))); } // 越累回得越多
 
 // 休息（正式規則：領先方先到局中分數休息 60 秒、局間 120 秒；這裡縮短，體力看著回上來，可以跳過）
 const midScore = T => (T === 21 ? 11 : T === 15 ? 8 : 6);
@@ -1173,7 +1188,7 @@ brkEl.innerHTML = '<b id="brktitle"></b><div class="dim" id="brksub"></div><div 
 frame.appendChild(brkEl);
 function startBreak() {
   const B = pendingBreak; pendingBreak = null;
-  brk = { ...B, t0: simT, from: actors.map(a => a.stam ?? 100), to: actors.map(a => Math.min(100, (a.stam ?? 100) + B.rec)) };
+  brk = { ...B, t0: simT, from: actors.map(a => a.stam ?? 100), to: actors.map(a => Math.min(stamCap(a), (a.stam ?? 100) + B.rec * (1 + 0.1 * gv(a, 'sta')))) };
   phase = 'break'; phaseT = simT + B.sec;
   $('#banner').textContent = ''; $('#hint').textContent = '';
   $('#brktitle').textContent = B.title; $('#brksub').textContent = B.sub;
@@ -1197,7 +1212,7 @@ $('#brkgo').addEventListener('pointerdown', e => e.stopPropagation());
 $('#brkgo').addEventListener('click', e => { e.stopPropagation(); if (phase === 'break') endBreak(); });
 function breakUI() {
   if (!brk) return;
-  const avg = side => { const t = actors.filter(a => a.side === side); return t.reduce((x, a) => x + (a.stam ?? 100), 0) / t.length; };
+  const avg = side => { const t = actors.filter(a => a.side === side); return t.reduce((x, a) => x + (a.stam ?? 100) / stamCap(a) * 100, 0) / t.length; };
   for (const [k, sd] of [['#brk0', me.side], ['#brk1', -me.side]]) { const v = avg(sd); $(k).style.width = v + '%'; $(k).style.background = v > 50 ? '#24a46b' : v > 20 ? '#e0a31a' : '#e4503f'; }
 }
 function staminaUI() {
@@ -1205,7 +1220,7 @@ function staminaUI() {
   el.style.display = settings.stamina && !lesson ? 'flex' : 'none';
   if (!settings.stamina) return;
   for (const [k, a] of [['st0', me], ['st1', cpu]]) {
-    const v = a.stam ?? 100, b = $('#' + k);
+    const v = (a.stam ?? 100) / stamCap(a) * 100, b = $('#' + k);
     b.style.width = v + '%'; b.style.background = v > 50 ? '#7ee2a8' : v > 20 ? '#ffd84d' : '#ff6b5a';
   }
 }
@@ -1293,7 +1308,7 @@ function planFootwork(a) {
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
 
-const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
+const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a);
@@ -1320,7 +1335,7 @@ function moveActors() {
     if (simT < (a.recoverUntil || 0)) { a.vel.x *= 0.9; a.vel.z *= 0.9; continue; } // 跳殺落地
     let tgt = a.base;
     if (a.plan && !a.letGo && simT >= (a.reactAt || 0)) tgt = a.stand || standFor(a, a.plan);
-    const vmax = a.human && !settings.demo ? HUMAN.speed : dOf(a).speed;
+    const vmax = (a.human && !settings.demo ? HUMAN.speed : dOf(a).speed) * (1 + 0.075 * gv(a, 'spd'));
     const dx = tgt.x - a.pos.x, dz = tgt.z - a.pos.z, d = Math.hypot(dx, dz);
     const want = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, d - 0.03)));
     const tvx = d > 1e-3 ? (dx / d) * want : 0, tvz = d > 1e-3 ? (dz / d) * want : 0;
@@ -1844,7 +1859,7 @@ document.addEventListener('click', e => {
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; for (const a of actors) a.stam = 100; pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   const wasTour = tourKeep; leaveTourMatch();
@@ -1861,7 +1876,8 @@ function showTab(tab) {
   if (tab === 'machine') buildMachineUI();
   if (tab === 'tour') buildTour();
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') buildTrophies();
+  if (tab === 'mine') { growEdit = null; buildGrow(); buildTrophies(); }
+  growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
 homeEl.addEventListener('click', () => ensureAudio()); // 第一次點畫面時才能開聲音
@@ -2170,7 +2186,7 @@ function startTourMatch() {
 }
 function tourLive() { // 每一分先存手機（離開時才通知雲端）
   if (!tour.cur) return;
-  const st = a => Math.round(Math.min(100, (a.stam ?? 100) + (pendingBreak ? pendingBreak.rec : 0))); // 休息還沒開始就離開：該回的也算進去
+  const st = a => Math.round(Math.min(stamCap(a), (a.stam ?? 100) + (pendingBreak ? pendingBreak.rec : 0))); // 休息還沒開始就離開：該回的也算進去
   tour.cur.live = { scores: [...scores], games: [...games], log: [...gameLog], server, mid: midSwitched, mb: midBreak, stam: [st(me), st(cpu)] }; saveTourLocal();
 }
 function tourFinish(won) {
@@ -2192,6 +2208,50 @@ function buildTrophies() {
   const best = {}; for (const x of tour.hist) best[x.place] = (best[x.place] || 0) + 1;
   box.innerHTML = list + `<div class="item"><span>參賽 ${tour.hist.length} 次<small>${Object.entries(best).map(([k, v]) => `${k} ${v} 次`).join('、')}</small></span></div>`;
 }
+// ---------------- 能力值與等級（企劃 §13.6，規則在 growth.js） ----------------
+try { const g = JSON.parse(localStorage.getItem('bm-grow') || '{}'); grow.xp = g.xp || {}; grow.pts = g.pts || {}; } catch (e) {}
+const DEV = (() => { try { let d = localStorage.getItem('bm-dev'); if (!d) localStorage.setItem('bm-dev', d = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36)); return d; } catch (e) { return 'd0'; } })(); // 這台裝置的代號（隨機，經驗要分裝置記）
+const growLv = () => GR.levelOf(GR.total(grow));
+const saveGrowLocal = () => { try { localStorage.setItem('bm-grow', JSON.stringify(grow)); } catch (e) {} };
+function saveGrow(pts) { saveGrowLocal(); acctTouch(pts ? 'grow' : 'growXp'); } // 點數比最後修改時間、經驗逐台取大的
+const oppLvNow = () => (dbl() ? (settings.oppLv + settings.opp2Lv) / 2 : settings.oppLv);
+var mRec = null; // 這一場：對手最低的級數（打到一半調高不算）、有沒有開過自動示範
+function xpWatch() { if (lesson) return; mRec ||= { lv: 10, demo: false }; mRec.lv = Math.min(mRec.lv, oppLvNow()); if (settings.demo || window.__recording) mRec.demo = true; }
+function xpFinish(won) { // 回傳賽後畫面要多寫的字
+  const M = mRec; mRec = null;
+  if (!M || M.demo || lesson) return '';
+  const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, quick: !tourKeep });
+  const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n; const b = growLv(); saveGrow(false);
+  const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
+  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
+}
+let growEdit = null; // 編輯中的點數（null＝閱讀畫面）
+function growDot() { const b = homeEl.querySelector('#nav [data-tab="mine"]'), L = growLv(); if (b) b.classList.toggle('dot', GR.pointsOf(L.lv) > GR.used(GR.cleanPts(grow.pts, L.lv))); }
+function buildGrow() {
+  const L = growLv(); grow.pts = GR.cleanPts(grow.pts, L.lv);
+  const P = growEdit || grow.pts, left = GR.pointsOf(L.lv) - GR.used(P);
+  const head = `<div class="lvrow"><b>${L.lv} 級</b><span>${L.need ? `${L.into} / ${L.need}` : '滿級'}</span></div><div class="bar"><i style="width:${L.need ? L.into / L.need * 100 : 100}%"></i></div>`;
+  const row = a => {
+    const v = P[a.k] || 0, g = (v - 10) / 10;
+    return `<div class="abrow"><span><b>${a.t}</b><small>${a.what}　${a.eff(g)}</small></span>${growEdit ? `<span class="step"><button data-g="-" data-k="${a.k}" ${v <= 0 ? 'disabled' : ''} aria-label="${a.t}減 1">−</button><i>${v}</i><button data-g="+" data-k="${a.k}" ${v >= GR.MAX || left <= 0 ? 'disabled' : ''} aria-label="${a.t}加 1">＋</button></span>` : `<i>${v}</i>`}</div>`;
+  };
+  $('#growbox').innerHTML = head + GR.hexSvg(P) + (growEdit
+    ? `<div class="left">還有 <b>${left}</b> 點</div>${GR.ABIL.map(row).join('')}<div class="btnrow2"><button class="btn sub" data-g="cancel">取消</button><button class="btn sub" data-g="zero">全部歸零</button><button class="btn main" data-g="save">儲存</button></div>`
+    : `<div class="left">${left ? `還有 <b>${left}</b> 點可以加` : `共 ${GR.pointsOf(L.lv)} 點，都加完了`}</div><details><summary>每一項現在的效果</summary>${GR.ABIL.map(row).join('')}</details><p class="dim">虛線是 10 點，等於快速比賽的手感。能力值只在錦標賽有用。</p><button class="btn sub" data-g="edit" style="width:100%">編輯</button>`);
+  growDot();
+}
+$('#growbox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const g = b.dataset.g, k = b.dataset.k, L = growLv();
+  if (g === 'edit') growEdit = { ...grow.pts };
+  else if (g === 'cancel') growEdit = null;
+  else if (g === 'zero') for (const a of GR.ABIL) growEdit[a.k] = 0;
+  else if (g === 'save') { grow.pts = GR.cleanPts(growEdit, L.lv); growEdit = null; saveGrow(true); }
+  else if (g === '+' && GR.used(growEdit) < GR.pointsOf(L.lv)) growEdit[k] = Math.min(GR.MAX, (growEdit[k] || 0) + 1);
+  else if (g === '-') growEdit[k] = Math.max(0, (growEdit[k] || 0) - 1);
+  buildGrow();
+});
+window.__grow = { data: grow, GR, dev: DEV, test: p => { growTest = p; }, build: () => buildGrow(), xpFinish, xpWatch }; // 測試用
 const curL = () => lesson.L || LESSONS[lesson.i]; // 新手訓練的課，或發球機（lesson.L）
 
 // ---------------- 練習模式・發球機（企劃 §13.3） ----------------
@@ -2491,7 +2551,7 @@ $('#acctbtn').onclick = async () => {
   catch (e) { console.warn(e); $('#acctstatus').textContent = '登入沒有成功，可以再按一次'; }
 };
 initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV } }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
@@ -2503,12 +2563,14 @@ initAccount({
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
+    if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; growEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
     if (R.lessons) { for (const i of R.lessons) doneSet.add(i); saveDoneLocal(); buildPracticeLists(); $('#firsttip').style.display = doneSet.size ? 'none' : ''; }
   },
   replaceLocal: R => { // 換了別的帳號：這支手機的設定和進度換成那個人的（沒有就回到預設）
     for (const k of Object.keys(settings)) delete settings[k];
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), { v: 2, oppLv: 5, opp2Lv: 5, mateLv: 5, mc: { preset: 'corners', shots: ['clear', 'net'], cells: [0, 2, 6, 8], iv: 1.5, sp: 1, n: 20 } }, R.settings || {}, { demo: 0 });
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
+    grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; growEdit = null; saveGrowLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);
     saveSettingsLocal(); saveDoneLocal(); diffCache.clear();
     syncSettingsUI(); updateScore(); applySound(); setHint(); buildPracticeLists(); buildMachineUI();
