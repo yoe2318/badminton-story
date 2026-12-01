@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1221';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1221';
-import { attachGesture, chargeOf } from './gesture.js?v=1221';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1221';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1221';
-import { buildArena } from './arena.js?v=1221';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1221';
-import * as TN from './tourney.js?v=1221';
-import { drawBracket, matchAt } from './bracket.js?v=1221';
-import * as GR from './growth.js?v=1221';
-import * as CR from './career.js?v=1221';
-import * as AC from './achieve.js?v=1221';
-import * as SH from './shop.js?v=1221';
-import * as SK from './skill.js?v=1221';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1221';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1222';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1222';
+import { attachGesture, chargeOf } from './gesture.js?v=1222';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1222';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1222';
+import { buildArena } from './arena.js?v=1222';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1222';
+import * as TN from './tourney.js?v=1222';
+import { drawBracket, matchAt } from './bracket.js?v=1222';
+import * as GR from './growth.js?v=1222';
+import * as CR from './career.js?v=1222';
+import * as AC from './achieve.js?v=1222';
+import * as SH from './shop.js?v=1222';
+import * as SK from './skill.js?v=1222';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1222';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -508,7 +508,7 @@ function lineCall(x, z, serve, serveX, isIn) {
 const RECOVER_PACE = { clear: 1.4, lift: 1.4, lserve: 1.4, aclear: 1.1, net: 0.85, spin: 0.85, cross: 0.85, slowdrop: 0.85, fastdrop: 0.85, slicedrop: 0.85, block: 0.85, push: 0.85, drive: 0.8, stick: 0.85, kill: 0.85 };
 // 後場頭頂球（高遠、吊、殺）：小跳＋剪刀腳（影片：後場兩點高遠球每一拍都有起跳）
 const rearScissor = p => (p.y >= 2.3 && Math.abs(p.z) > 4.6 ? 0.2 : 0);
-const DROP_KEYS = new Set(['fastdrop', 'slowdrop', 'slicedrop']);
+const DROP_KEYS = new Set(['fastdrop', 'slowdrop', 'slicedrop']), NET3 = new Set(['net', 'spin', 'cross']);
 function hit(a, key, o) {
   const spec = SHOTS[key];
   const inTumble = !!shuttle.tumble; // 來球在翻滾（對手放網）：撲的話用刷的
@@ -516,7 +516,7 @@ function hit(a, key, o) {
   const mine = a === me && !spec.serve, perf = o.quality === 'perfect';
   shuttle.stun = false; if (a === me) { me.dash = false; if (mine) qiAdd(SK.QI.hit + (perf ? SK.QI.perfect : 0)); skStamina(); }
   const skPow = mine && perf && ['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(key) && fire('pow');
-  const skTec = mine && perf && (DROP_KEYS.has(key) || key === 'net' || key === 'spin') && fire('tec');
+  const skTec = mine && ((perf && DROP_KEYS.has(key)) || ((perf || o.near) && NET3.has(key))) && fire('tec'); // 網前球站到位也只有「不錯」（要伸拍跨步，搆的距離本來就遠），所以看有沒有跑到位 near
   const skJmp = mine && key === 'jumpsmash' && fire('jmp');
   const gTec = clamp(gv(a, 'tec'), -2, 2), edge = 0.3 - 0.08 * gTec; // 技巧：角度刁不刁（最貼邊線幾公尺、斜線多斜、殺球和小球多淺、劈球弧度）
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
@@ -914,7 +914,7 @@ function humanTryHit(sw) {
   if (!fancy && sw.k0 === 'kill' && r.y >= 1.3 && sw.g.dir === 'up') key = 'kill'; // 滑的那一刻球比網高＝撲球（不因為晚 0.05 秒變挑球）
   if (fancy) key = sw.g.dir === 'down' || sw.g.type === 'tap' ? (r.y < 1.0 ? 'net' : 'block') : 'lift'; // 花式只能救回去：放小球或挑高
   hit(me, key, { aimX: sw.g.aimX, tap: sw.g.type === 'tap', depthFrac: sw.g.depthFrac, power: sw.g.power, quality, hold: sw.g.hold,
-                 curve: sw.g.curve, y: r.y, backhand: stroke[0] === 'b', rth: stroke === 'rth', fancy });
+                 curve: sw.g.curve, y: r.y, backhand: stroke[0] === 'b', rth: stroke === 'rth', fancy, near: !fancy && q < 0.7 });
 }
 
 const flight = []; // 鷹眼重播用：最近 1.5 秒的球路
@@ -2445,7 +2445,7 @@ function fxPlay(k, lv, at) {
 function fxHit(key, sim) { // 自己打到球的特效（15 點就有；20 點大）
   if (window.__recording && !window.__skShow) return;
   if (['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(key) && fxLv('pow')) { fxPlay('pow', fxLv('pow'), shuttle.p); if (fxLv('pow') === 2) { trail.material.color.set(0x5aa8ff); waveAt = { x: sim.land.x, z: sim.land.z, h: me }; } }
-  if ((DROP_KEYS.has(key) || key === 'net' || key === 'spin') && fxLv('tec')) fxPlay('tec', fxLv('tec'), shuttle.p);
+  if ((DROP_KEYS.has(key) || NET3.has(key)) && fxLv('tec')) fxPlay('tec', fxLv('tec'), shuttle.p);
   if (key === 'jumpsmash' && fxLv('jmp')) fxPlay('jmp', fxLv('jmp'));
 }
 function waveFx(x, z) { ringFx(x, 0.03, z, 0x5aa8ff, 1.9, 0.7); ringFx(x, 0.03, z, 0xffffff, 1.2, 0.6, 0, 0.1); boltFx(x, 0.05, z, 4, 0.7, 0, true); for (let i = 0; i < 18; i++) emit(x, 0.1, z, rand(-2, 2), rand(0.8, 3), rand(-2, 2), rand(0.4, 0.8), i % 3 ? 0x2f6fd8 : 0xd8ebff, 5); }
