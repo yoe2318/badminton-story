@@ -1,13 +1,13 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1150';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1150';
-import { attachGesture, chargeOf } from './gesture.js?v=1150';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1150';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1150';
-import { buildArena } from './arena.js?v=1150';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1150';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1150';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1151';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1151';
+import { attachGesture, chargeOf } from './gesture.js?v=1151';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1151';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1151';
+import { buildArena } from './arena.js?v=1151';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1151';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1151';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -531,6 +531,14 @@ function hit(a, key, o) {
         k *= 0.88; x *= 0.9;
         res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [spec.speed[0] * k, spec.speed[1] * k] }, clamp(power, 0, 1));
       }
+    }
+  }
+  if (key === 'kill' && !auto(a)) { // 玩家撲球：球只比網高一點，用全力會直直飛出界 → 自動收力輕壓，收到剛好落在界內為止（球夠高就照樣全力）；方向照滑的
+    const out = r => Math.abs(r.sim.land.x) > halfW() - 0.05 || Math.abs(r.sim.land.z) > COURT.halfL - 0.1;
+    let k = 1, x = tx;
+    for (let i = 0; i < 26 && out(res); i++) {
+      k *= 0.94; x *= 0.985;
+      res = planShot({ ...shuttle.p }, x, -a.side * depth, { ...sp2, speed: [spec.speed[0] * k, spec.speed[1] * k] }, clamp(power, 0, 1));
     }
   }
   if (spec.tight && !spec.serve && shuttle.p.y < 1.5) { // 網前小球：從很低、很貼網的地方放，算出來會變成高球 → 落點縮短，最高不超過 2.4 m（頭頂的吊球不適用）
