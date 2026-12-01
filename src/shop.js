@@ -2,7 +2,7 @@
 // 裝備效果 fx 跟能力值同一把尺：1＝能力值 10 點的差（力量 7.5%、反應 40 毫秒…），每一件都有好有壞
 // 遊戲幣不另外存：賺到的＝從比賽經驗、生涯星星、成就、錦標賽名次算出來；餘額＝賺到的－買過的。兩支手機不會多算或少算
 const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
-export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色']];
+export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色'], ['land', '落地特效'], ['bg', '場館背景']];
 export const ITEMS = [
   racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),
   racket('rhm', '烈風', [0xb3261e, 0x2a2a2a, 0x1c1c1c], 500, { pow: 1.0, rea: -0.3 }, '頭重・中管，殺球重、揮拍慢'),
@@ -50,9 +50,27 @@ export const ITEMS = [
   { id: 't3', kind: 'trail', t: '萊姆', col: 0xb6f04a, price: 300, d: '只有外觀' },
   { id: 't4', kind: 'trail', t: '紫', col: 0xb58bff, price: 300, d: '只有外觀' },
   { id: 't5', kind: 'trail', t: '金', col: 0xffc93c, price: 500, d: '只有外觀', need: '1-6' },
+
+  // 落地特效：你打的球落在對面地上時出現（fx 名稱在 main.js 的 landFx）
+  { id: 'l0', kind: 'land', t: '沒有', price: 0, d: '標準' },
+  { id: 'l1', kind: 'land', t: '漣漪', eff: 'ripple', col: 0x5cc8ff, price: 200, d: '一圈一圈往外擴' },
+  { id: 'l2', kind: 'land', t: '星星', eff: 'star', col: 0xffd24a, price: 300, d: '彈出一把星星' },
+  { id: 'l3', kind: 'land', t: '花瓣', eff: 'petal', col: 0xff9ec4, price: 350, d: '花瓣飛起來慢慢飄落' },
+  { id: 'l4', kind: 'land', t: '水花', eff: 'splash', col: 0x7fd8ff, price: 400, d: '水柱和水珠' },
+  { id: 'l5', kind: 'land', t: '火焰', eff: 'fire', col: 0xff7a2b, price: 500, d: '燒起一團火' },
+  { id: 'l6', kind: 'land', t: '煙火', eff: 'firework', col: 0xb58bff, price: 600, d: '升空炸開三種顏色' },
+  { id: 'l7', kind: 'land', t: '金幣雨', eff: 'coin', col: 0xffc93c, price: 800, d: '噴出一地金幣', need: '1-6' },
+
+  { id: 'b0', kind: 'bg', t: '體育館', theme: 'gym', sw: ['#3b4a66', '#2f5d8a', '#3f9e74'], price: 0, d: '標準' },
+  { id: 'b1', kind: 'bg', t: '藍色球館', theme: 'blue', sw: ['#2a4a7a', '#23667a', '#3478b8'], price: 400, d: '藍色場地和看台' },
+  { id: 'b2', kind: 'bg', t: '木造球館', theme: 'wood', sw: ['#8a6242', '#7a4f34', '#a8583f'], price: 400, d: '木牆、暖光、紅土色場地' },
+  { id: 'b3', kind: 'bg', t: '霓虹夜場', theme: 'neon', sw: ['#271848', '#4a2f86', '#3d3478'], price: 600, d: '深紫場館、紫色燈' },
+  { id: 'b4', kind: 'bg', t: '櫻花公園', theme: 'sakura', sw: ['#a9d6f5', '#f5b3cd', '#46a077'], price: 900, d: '戶外，櫻花樹和飄落的花瓣' },
+  { id: 'b5', kind: 'bg', t: '黃昏海邊', theme: 'beach', sw: ['#f08a5a', '#d9b283', '#3f87a8'], price: 900, d: '戶外，夕陽、海面、椰子樹' },
+  { id: 'b6', kind: 'bg', t: '城市星空', theme: 'city', sw: ['#101a3a', '#ffd98a', '#2f5f8f'], price: 1200, d: '戶外，大樓夜景和星星', need: '1-6' },
 ];
 export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0' };
+export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0', land: 'l0', bg: 'b0' };
 export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
 export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
 export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
@@ -78,6 +96,8 @@ export const fxList = fx => Object.entries(fx || {}).filter(([, g]) => g).sort((
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 export function thumb(it, L) { // L＝現在球拍的顏色（拍框、拍線的小圖畫在你現在的拍子上）
   if (it.kind === 'face') return `<svg class="th" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="14" ry="17" fill="#3d7a5c"/><path d="M10 8v24M15 4v32M20 3v34M25 4v32M30 8v24M7 12h26M6 17h28M6 22h28M8 27h24M12 32h16M12 7h16" stroke="${hex(it.col)}" stroke-width="1.1"/><ellipse cx="20" cy="20" rx="14" ry="17" fill="none" stroke="${hex(L.col[0])}" stroke-width="3"/></svg>`;
+  if (it.kind === 'bg') return `<svg class="th" viewBox="0 0 40 40"><rect width="40" height="17" fill="${it.sw[0]}"/><rect y="13" width="40" height="9" fill="${it.sw[1]}"/><path d="M8 22h24l8 18H0z" fill="${it.sw[2]}"/><path d="M11 22L4 40M29 22l7 18M20 22v18M5 33h30" stroke="#fff" stroke-width="1" opacity=".8"/></svg>`;
+  if (it.kind === 'land') return `<svg class="th" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="8" fill="#2f6b4d"/>${it.eff ? `<ellipse cx="20" cy="28" rx="12" ry="5" fill="none" stroke="${hex(it.col)}" stroke-width="2"/><g fill="${hex(it.col)}"><circle cx="20" cy="12" r="2.4"/><circle cx="12" cy="16" r="2"/><circle cx="28" cy="16" r="2"/><circle cx="16" cy="21" r="1.6"/><circle cx="25" cy="21" r="1.6"/></g>` : ''}<circle cx="20" cy="28" r="2.5" fill="#fff"/></svg>`;
   if (it.kind === 'paint') it = { kind: 'racket', col: it.col || L.base };
   if (it.kind === 'racket') return `<svg class="th" viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><ellipse cx="20" cy="11" rx="7" ry="9" fill="#f4f7fb" stroke="${hex(it.col[0])}" stroke-width="2.2"/><path d="M15 8h10M14 12h12M16 16h8M18 3v16M22 3v16" stroke="#c6cfda" stroke-width=".8"/><path d="M20 20v9" stroke="${hex(it.col[1])}" stroke-width="1.8"/><path d="M20 29v9" stroke="${hex(it.col[2])}" stroke-width="3.4" stroke-linecap="round"/><path d="M20 29v9" stroke="#0002" stroke-width="3.4" stroke-linecap="round"/></g></svg>`;
   if (it.kind === 'string') { const n = { s1: 3, s0: 4, s2: 5, s3: 7 }[it.id], p = []; for (let i = 0; i < n; i++) { const v = (8 + 24 * i / (n - 1)).toFixed(1); p.push(`M${v} 6V34M6 ${v}H34`); } return `<svg class="th" viewBox="0 0 40 40"><path d="${p.join('')}" stroke="#6b7c91" stroke-width="1.3" fill="none"/></svg>`; }

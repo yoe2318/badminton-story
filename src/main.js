@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1240';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1240';
-import { attachGesture, chargeOf } from './gesture.js?v=1240';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1240';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1240';
-import { buildArena } from './arena.js?v=1240';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1240';
-import * as TN from './tourney.js?v=1240';
-import { drawBracket, matchAt } from './bracket.js?v=1240';
-import * as GR from './growth.js?v=1240';
-import * as CR from './career.js?v=1240';
-import * as AC from './achieve.js?v=1240';
-import * as SH from './shop.js?v=1240';
-import * as SK from './skill.js?v=1240';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1240';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1250';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1250';
+import { attachGesture, chargeOf } from './gesture.js?v=1250';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1250';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1250';
+import { buildArena } from './arena.js?v=1250';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1250';
+import * as TN from './tourney.js?v=1250';
+import { drawBracket, matchAt } from './bracket.js?v=1250';
+import * as GR from './growth.js?v=1250';
+import * as CR from './career.js?v=1250';
+import * as AC from './achieve.js?v=1250';
+import * as SH from './shop.js?v=1250';
+import * as SK from './skill.js?v=1250';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1250';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -119,7 +119,8 @@ const G3 = grad([0.35, 0.7, 1]);
 const toon = c => new THREE.MeshToonMaterial({ color: c, gradientMap: G3 });
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 
-scene.add(new THREE.HemisphereLight(0xffffff, 0x806040, 1.3));
+const hemi = new THREE.HemisphereLight(0xffffff, 0x806040, 1.3); scene.add(hemi);
+let courtMat = null;
 const sun = new THREE.DirectionalLight(0xffffff, 1.6);
 sun.position.set(4, 12, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
 Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 9, bottom: -9, near: 1, far: 30 });
@@ -127,6 +128,7 @@ scene.add(sun);
 
 (function buildCourt() {
   const court = new THREE.Mesh(new THREE.PlaneGeometry(7.1, 14.6), noOutline(toon(0x3f9e74)));
+  courtMat = court.material;
   court.rotation.x = -Math.PI / 2; court.position.y = 0.005; court.receiveShadow = true; scene.add(court);
   // 線貼著地板畫（高 6 mm，原本 1 cm 會蓋住躺在線上的羽毛球球頭，看起來球被線吃掉）；polygonOffset 避免和地板閃爍
   const lm = noOutline(new THREE.MeshBasicMaterial({ color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 })), W = 0.04; // 線寬 4 公分
@@ -156,6 +158,8 @@ scene.add(sun);
   tape.position.set(0, NET_H - 0.02, 0); scene.add(tape);
 })();
 const arena = buildArena(scene, toon);
+function applyTheme(key) { if (arena.theme === key) return; const T = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
+const applyBg = () => applyTheme(SH.equipped(shop, career, 'bg').theme);
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
 
 // 球拍（真實尺寸，整支再乘 0.9）：握把約 2.6 cm 粗、拍桿 7 mm、拍框寬 8 mm、拍面 22×28 cm、看得到拍線
@@ -941,6 +945,7 @@ const flight = []; // 鷹眼重播用：最近 1.5 秒的球路
 function resolveLanding() {
   const s = shuttle, h = s.lastHitter;
   if (!h) return;
+  if (h === me && !s.netFault && s.p.z < 0 && !window.__recording) landFx(SH.equipped(shop, career, 'land').eff, s.p.x, s.p.z);
 
   if (lesson) { if (lesson.L) machineLanded(); else lessonLanded(); return; }
   const landSide = s.p.z >= 0 ? 1 : -1;
@@ -2418,7 +2423,22 @@ function pool(n, size, map, add) {
     },
   };
 }
-const fxDots = pool(150, 0.17, dotTex, true), fxFeathers = pool(30, 0.4, featherTex, false);
+const starTex = tex(g => { g.translate(32, 33); g.fillStyle = '#fff'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 12 : 29, a = i * Math.PI / 5 - Math.PI / 2; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.fill(); });
+const coinTex = tex(g => { g.fillStyle = '#fff'; g.beginPath(); g.arc(32, 32, 28, 0, 7); g.fill(); g.strokeStyle = '#9a6a10'; g.lineWidth = 4; g.stroke(); g.beginPath(); g.arc(32, 32, 18, 0, 7); g.stroke(); });
+const petalTex = tex(g => { g.translate(32, 32); g.rotate(0.5); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 24); g.bezierCurveTo(-26, 6, -16, -26, 0, -16); g.bezierCurveTo(16, -26, 26, 6, 0, 24); g.fill(); });
+const fxDots = pool(150, 0.17, dotTex, true), fxFeathers = pool(30, 0.4, featherTex, false), fxStars = pool(40, 0.3, starTex, false), fxCoins = pool(40, 0.24, coinTex, false), fxPetals = pool(70, 0.24, petalTex, false), fxFlame = pool(70, 0.42, dotTex, true);
+// 落地特效（商店）：你打的球落在對面地上
+const landLater = [];
+function landFx(eff, x, z) {
+  if (!eff) return;
+  if (eff === 'ripple') for (let i = 0; i < 3; i++) ringFx(x, 0.03, z, i === 1 ? 0xffffff : 0x5cc8ff, 1.1 + i * 0.35, 0.7, 0, i * 0.16);
+  else if (eff === 'star') { for (let i = 0; i < 18; i++) fxStars.emit(x, 0.15, z, rand(-1.8, 1.8), rand(1.5, 4.2), rand(-1.8, 1.8), rand(0.7, 1.2), [0xffd24a, 0xfff0a8, 0xffa93a][i % 3], 6); ringFx(x, 0.03, z, 0xffd24a, 0.9, 0.4); }
+  else if (eff === 'petal') for (let i = 0; i < 24; i++) fxPetals.emit(x + rand(-0.2, 0.2), 0.1, z + rand(-0.2, 0.2), rand(-1.1, 1.1), rand(1, 3), rand(-1.1, 1.1), rand(1.4, 2.4), [0xff9ec4, 0xffc4da, 0xff7fb0][i % 3], 2.2, 1);
+  else if (eff === 'splash') { for (let i = 0; i < 36; i++) { const a = Math.random() * 6.28, r = rand(0.3, 1.5); emit(x, 0.08, z, Math.cos(a) * r, rand(2, 4.6), Math.sin(a) * r, rand(0.6, 1), i % 3 ? 0x2f8fd0 : 0xd8f2ff, 9); } for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; streak([x + Math.cos(a) * 0.2, 0.03, z + Math.sin(a) * 0.2], [x + Math.cos(a) * 0.55, rand(0.5, 1), z + Math.sin(a) * 0.55], 0.06, 0x3f9fd8, 0.35); } ringFx(x, 0.03, z, 0x9fe0ff, 1.2, 0.6); ringFx(x, 0.03, z, 0xffffff, 0.8, 0.5, 0, 0.12); }
+  else if (eff === 'fire') { for (let k = 0; k < 8; k++) landLater.push([k * 0.07, () => { for (let i = 0; i < 6; i++) fxFlame.emit(x + rand(-0.28, 0.28), rand(0, 0.15), z + rand(-0.28, 0.28), rand(-0.25, 0.25), rand(1, 2.4), rand(-0.25, 0.25), rand(0.35, 0.65), [0xff5a10, 0xff8a1a, 0xc43008][i % 3]); }]); ringFx(x, 0.03, z, 0xff7a2b, 1.1, 0.5); }
+  else if (eff === 'firework') { const top = 2.6; for (let i = 0; i < 6; i++) streak([x, i * top / 6, z], [x, (i + 1) * top / 6, z], 0.05, 0xffe2a8, 0.25, i * 0.04); [[0.28, 0, 0, 0x5aa8ff], [0.5, -0.8, 0.4, 0xff6a9a], [0.7, 0.8, -0.2, 0xffd24a]].forEach(([t, dx, dy, c]) => landLater.push([t, () => { for (let i = 0; i < 26; i++) { const a = Math.random() * 6.28, b = Math.acos(rand(-1, 1)), v = rand(1.4, 2.2); emit(x + dx, top + dy, z, Math.sin(b) * Math.cos(a) * v, Math.cos(b) * v, Math.sin(b) * Math.sin(a) * v, rand(0.6, 1), i % 4 ? c : 0xffffff, 1.2); } }])); }
+  else if (eff === 'coin') { for (let i = 0; i < 24; i++) fxCoins.emit(x, 0.15, z, rand(-1.6, 1.6), rand(2, 5), rand(-1.6, 1.6), rand(0.9, 1.5), i % 3 ? 0xffc93c : 0xffe9a0, 8); ringFx(x, 0.03, z, 0xffc93c, 1, 0.5); }
+}
 const emit = (...a) => fxDots.emit(...a);
 const QN = 200, qPos = new Float32Array(QN * 12).fill(-99), qCol = new Float32Array(QN * 12), qGeo = new THREE.BufferGeometry(), qList = Array.from({ length: QN }, () => ({ l: 0 })); let qI = 0;
 qGeo.setAttribute('position', new THREE.BufferAttribute(qPos, 3)); qGeo.setAttribute('color', new THREE.BufferAttribute(qCol, 3));
@@ -2520,7 +2540,9 @@ function fxTick(dt) {
     }
   }
   stFx(dt);
-  fxDots.tick(dt); fxFeathers.tick(dt); streakTick(dt);
+  for (let i = landLater.length - 1; i >= 0; i--) if ((landLater[i][0] -= dt) <= 0) landLater.splice(i, 1)[0][1]();
+  if (arena.theme === 'sakura' && rate(dt, 5)) fxPetals.emit(rand(-6, 6), rand(4, 6.5), rand(-10, 5), rand(-0.4, 0.4), -0.4, rand(-0.2, 0.2), rand(5, 8), Math.random() < 0.5 ? 0xffc4da : 0xffa8c8, 0.4, 1);
+  for (const P of [fxDots, fxFeathers, fxStars, fxCoins, fxPetals, fxFlame]) P.tick(dt); streakTick(dt);
   for (const m of fxRings) { if (!m.visible) continue; const d = m.userData; d.t += dt; if (d.t < 0) continue; const u = d.t / d.dur; if (u >= 1) { m.visible = false; continue; } m.scale.setScalar(d.size * (d.rise ? 1 : 0.15 + 0.85 * Math.sqrt(u))); m.position.y = d.y + d.rise * u; m.material.opacity = (1 - u) * 0.95; }
   if (pillarT > 0) { pillarT -= dt; pillar.visible = pillarT > 0; pillar.material.opacity = Math.max(0, Math.min(1, pillarT * 1.6)) * 0.16; }
   if (eyeT > 0) eyeT = Math.max(0, eyeT - dt * 1.2);
@@ -2546,8 +2568,19 @@ function preview(k) {
   if (k === 'spd') { me.st = { gale: 1 }; me.spdK = spdK(me); me.fw = planRecover(me, { x: 1.9, z: 1.9 }, simT + 0.35, false, undefined, 0.75); shuttle.p = { x: 1.9, y: 0.6, z: 1.2 }; }
   skUI(true);
 }
+function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效＝球掉下來三次
+  preview('shop'); Object.assign(skPrev, { it, cam: it.kind === 'land' ? { pos: [0, 2.6, 2.6], at: [0, 0.7, -3.2] } : null, speed: 1, n: 0 });
+  me.pos = { x: 0.4, z: 4.2 }; shuttle.p = { x: 0, y: 2.4, z: -3.2 }; if (it.kind === 'bg') applyTheme(it.theme);
+}
 function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
   const P = skPrev; moveActors();
+  if (P.k === 'shop') {
+    if (P.it.kind !== 'land') return;
+    const t = simT - P.t0 - 0.4, n = Math.floor(t / 1.35), u = t - n * 1.35, x = [0, -1.1, 1.1][n % 3] || 0, z = -3.2 - 0.5 * (n % 2);
+    shuttle.v = { x: 0, y: -3, z: 0 }; shuttle.p = { x, y: t < 0 ? 2.4 : Math.max(0.02, 2.4 - 8 * u * u), z };
+    if (t >= 0 && n < 3 && P.n === n && u > 0.54) { P.n = n + 1; landFx(P.it.eff, x, z); }
+    return;
+  }
   if (P.k === 'spd' || P.k === 'sta') { if (!P.hit && simT > P.t0 + 0.4) { P.hit = true; showName(P.k); cpu.st = P.k === 'sta' ? { panic: 1 } : { rattle: 1 }; if (P.k === 'sta') { fxPlay('sta', 2); me.st = { iron: 3 }; } } return; }
   if (simT < P.tc) { const u = (simT - P.t0) / (P.tc - P.t0); shuttle.p = { x: P.A.x + (P.C.x - P.A.x) * u, y: P.A.y + (P.C.y - P.A.y) * u + Math.sin(Math.PI * u) * 2.2, z: P.A.z + (P.C.z - P.A.z) * u }; return; }
   if (!P.hit) {
@@ -2561,10 +2594,10 @@ function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
   if (n < pts.length) { const a = pts[n], b = pts[Math.min(n + 1, pts.length - 1)]; shuttle.p = { x: a.x, y: Math.max(0.02, a.y), z: a.z }; shuttle.v = { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT, z: (b.z - a.z) / DT }; }
   else if (!P.landed) { P.landed = true; if (P.k === 'pow') waveFx(P.out.land.x, P.out.land.z); }
 }
-function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw && simT < me.fw.end) galeT = 0.2; if (P.t > (P.k === 'rea' ? 4.2 : 4)) prevEnd(); }
+function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw && simT < me.fw.end) galeT = 0.2; if (P.t > (P.k === 'shop' ? 5 : P.k === 'rea' ? 4.2 : 4)) prevEnd(); }
 function prevEnd() {
   if (!skPrev) return;
-  skPrev = null; prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
+  skPrev = null; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
   for (const a of actors) a.swingT = -9;
   restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
@@ -2617,12 +2650,12 @@ function buildShop() {
     const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
     const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
     const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
-    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${btn}` : ''}</div>`;
+    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${it.eff || (it.theme && it.kind === 'bg') ? '<button class="btn sub" data-s="try">試看</button>' : ''}${btn}` : ''}</div>`;
   };
   const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
   const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
   $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${c.toLocaleString()}</b></div><div class="mseg shk">${SH.KINDS.map(([k, t]) => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${t}</button>`).join('')}</div><div class="list shl">${SH.ITEMS.filter(i => i.kind === shopKind).map(row).join('')}</div>
-    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。拍框、拍線、球路的顏色到處都看得到。</p></div>
+    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。外觀類到處都看得到。</p></div>
     <p class="dim" style="margin:12px 2px">遊戲幣從比賽、生涯星星、成就、錦標賽名次來，以前打的也算。</p>`;
 }
 $('#shop-tab').addEventListener('click', e => {
@@ -2630,6 +2663,7 @@ $('#shop-tab').addEventListener('click', e => {
   if (k) { shopKind = k.dataset.kind; shopSel = shopAsk = null; buildShop(); return; }
   if (!r) return;
   const it = SH.BY[r.dataset.id];
+  if (b && b.dataset.s === 'try') { tryOn(it); return; }
   if (b) {
     if (b.dataset.s === 'buy') {
       if (shopAsk !== it.id) { shopAsk = it.id; buildShop(); return; }
@@ -2639,12 +2673,13 @@ $('#shop-tab').addEventListener('click', e => {
     }
     shop.eq[it.kind] = it.id; saveShop(); buildShop();
     if (['racket', 'paint', 'face'].includes(it.kind)) loadMe();
+    if (it.kind === 'bg') applyBg();
     return;
   }
   if (e.target.closest('button')) return;
   shopSel = shopSel === it.id ? null : it.id; shopAsk = null; buildShop();
 });
-window.__shop = { SH, data: shop, coins, earnedCoins, build: () => buildShop() }; // 測試用
+window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins, build: () => buildShop() }; // 測試用
 
 // ---------------- 成就（內容和規則在 achieve.js） ----------------
 try { const a = JSON.parse(localStorage.getItem('bm-ach') || '{}'); ach.got = a.got || {}; ach.n = a.n || {}; } catch (e) {}
@@ -3112,6 +3147,7 @@ $('#acctbtn').onclick = async () => {
   try { if (I.signedIn) await signOut(); else await signIn(); }
   catch (e) { console.warn(e); $('#acctstatus').textContent = '登入沒有成功，可以再按一次'; }
 };
+applyBg();
 setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 initAccount({
   getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop }),
@@ -3126,7 +3162,7 @@ initAccount({
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
-    if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); if (!$('#shop-tab').hidden) buildShop(); }
+    if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); applyBg(); if (!$('#shop-tab').hidden) buildShop(); }
     if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
     if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; grow.sk = R.grow.sk || []; growEdit = skEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
@@ -3138,7 +3174,7 @@ initAccount({
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), { v: 2, oppLv: 5, opp2Lv: 5, mateLv: 5, mc: { preset: 'corners', shots: ['clear', 'net'], cells: [0, 2, 6, 8], iv: 1.5, sp: 1, n: 20 } }, R.settings || {}, { demo: 0 });
     shop.own = (R.shop && R.shop.own) || {}; shop.eq = (R.shop && R.shop.eq) || {}; saveShopLocal();
     ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
-    career = R.career || {}; saveCareerLocal(); carNow = null; closeDlg(); taskUI();
+    career = R.career || {}; saveCareerLocal(); carNow = null; applyBg(); closeDlg(); taskUI();
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
     grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; grow.sk = (R.grow && R.grow.sk) || []; growEdit = skEdit = null; saveGrowLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);

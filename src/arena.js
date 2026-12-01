@@ -58,14 +58,15 @@ export function buildArena(scene, toon) {
 
   // 牆、天花板
   const wallM = noOutline(toon(0x3b4a66)), lowM = noOutline(toon(0x24324d)), ceilM = noOutline(toon(0x2a303c));
-  const wall = (w, h, x, y, z, ry, m) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); };
+  const indoor = []; // 戶外場景要收起來的：牆、天花板、燈
+  const wall = (w, h, x, y, z, ry, m) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.y = ry; group.add(p); indoor.push(p); };
   wall(30, 12, 0, 6, -17, 0, wallM); wall(30, 12, 0, 6, 21, Math.PI, wallM);
   wall(40, 12, -14.5, 6, 2, Math.PI / 2, wallM); wall(40, 12, 14.5, 6, 2, -Math.PI / 2, wallM);
-  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(30, 40), ceilM); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 12, 2); group.add(ceil);
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(30, 40), ceilM); ceil.rotation.x = Math.PI / 2; ceil.position.set(0, 12, 2); group.add(ceil); indoor.push(ceil);
   // 天花板燈：一排排亮白的燈
   const lampM = noOutline(new THREE.MeshBasicMaterial({ color: 0xfff8e8 }));
   const lampG = new THREE.BoxGeometry(1.6, 0.12, 0.5);
-  for (const x of [-6, -2, 2, 6]) for (let z = -12; z <= 16; z += 4) { const l = new THREE.Mesh(lampG, lampM); l.position.set(x, 11.8, z); group.add(l); }
+  for (const x of [-6, -2, 2, 6]) for (let z = -12; z <= 16; z += 4) { const l = new THREE.Mesh(lampG, lampM); l.position.set(x, 11.8, z); group.add(l); indoor.push(l); }
 
   // 看台：遠端（對手身後）7 排、左右兩側 6 排，一階一階往上
   const seatA = noOutline(toon(0x2f5d8a)), seatB = noOutline(toon(0x3d72a6));
@@ -158,8 +159,77 @@ export function buildArena(scene, toon) {
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), toon(0x2a2220)); hair.position.copy(head.position); chair.add(hair);
   chair.position.set(4.1, 0, 0); group.add(chair);
 
+  // ---------------- 場景（商店賣的背景）----------------
+  const woodM = floor.material, plainM = noOutline(toon(0x888888));
+  const skyCache = {}, extraCache = {};
+  const skyMesh = new THREE.Mesh(new THREE.SphereGeometry(70, 24, 16), noOutline(new THREE.MeshBasicMaterial({ side: THREE.BackSide, fog: false, depthWrite: false }))); skyMesh.visible = false; skyMesh.renderOrder = -1; group.add(skyMesh);
+  const sky = (key, stops, deco) => (skyCache[key] ||= canvasTex(1024, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); stops.forEach(([p, col]) => g.addColorStop(p, col)); c.fillStyle = g; c.fillRect(0, 0, w, h); if (deco) deco(c, w, h); }));
+  const put = (g, geo, mat2, list) => { // 一種東西擺很多個：只畫一次
+    const im = new THREE.InstancedMesh(geo, mat2, list.length), q = new THREE.Object3D();
+    list.forEach(([x, y, z, sx = 1, sy = sx, sz = sx, ry = 0], i) => { q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.rotation.set(0, ry, 0); q.updateMatrix(); im.setMatrixAt(i, q.matrix); });
+    im.frustumCulled = false; g.add(im); return im;
+  };
+  const rnd = (a, b) => a + Math.random() * (b - a), lam = c => noOutline(new THREE.MeshLambertMaterial({ color: c })), bas = c => noOutline(new THREE.MeshBasicMaterial({ color: c }));
+  const EXTRA = {
+    sakura(g) {
+      const spots = []; for (let x = -24; x <= 24; x += 5.2) spots.push([x + rnd(-1, 1), -20 + rnd(-2, 1.5)]); for (const s of [-1, 1]) for (let z = -15; z < 14; z += 5.5) spots.push([s * (17 + rnd(0, 2)), z]);
+      put(g, new THREE.CylinderGeometry(0.22, 0.38, 5, 7), lam(0x5b3d30), spots.map(([x, z]) => [x, 2.5, z]));
+      const puffs = [], puffs2 = []; for (const [x, z] of spots) for (let i = 0; i < 7; i++) (i % 2 ? puffs : puffs2).push([x + rnd(-1.8, 1.8), rnd(4.6, 7.6), z + rnd(-1.4, 1.4), rnd(1, 1.7)]);
+      put(g, new THREE.IcosahedronGeometry(1, 1), lam(0xf5b3cd), puffs); put(g, new THREE.IcosahedronGeometry(1, 1), lam(0xffd3e2), puffs2);
+    },
+    beach(g) {
+      const sea = new THREE.Mesh(new THREE.PlaneGeometry(160, 46), noOutline(new THREE.MeshBasicMaterial({ color: 0x2f7fa0, fog: false }))); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0.35, -42); g.add(sea);
+      const glow = new THREE.Mesh(new THREE.PlaneGeometry(7, 40), noOutline(new THREE.MeshBasicMaterial({ color: 0xffc27a, transparent: true, opacity: 0.55, fog: false }))); glow.rotation.x = -Math.PI / 2; glow.position.set(5.5, 0.4, -42); g.add(glow);
+      const spots = [[-4.2, -20], [-8.6, -19], [-13, -20], [9, -19.5], [4.4, -21], [14, -18], [-18, -8], [18, -9]];
+      put(g, new THREE.CylinderGeometry(0.16, 0.3, 8, 7), lam(0x7a5a3c), spots.map(([x, z]) => [x, 4, z]));
+      const leaf = new THREE.ConeGeometry(0.42, 3.4, 4); leaf.rotateZ(Math.PI / 2 + 0.35); leaf.translate(1.6, -0.35, 0); leaf.scale(1, 1, 0.45);
+      const lv = []; for (const [x, z] of spots) for (let i = 0; i < 8; i++) lv.push([x, 8.1, z, 1, 1, 1, i / 8 * 6.28]);
+      put(g, leaf, lam(0x3f7d4a), lv);
+    },
+    city(g) {
+      const tx = canvasTex(128, 256, (c, w, h) => { c.fillStyle = '#141a2c'; c.fillRect(0, 0, w, h); for (let y = 8; y < h - 8; y += 16) for (let x = 8; x < w - 8; x += 16) { c.fillStyle = Math.random() < 0.45 ? ['#ffd98a', '#ffe9c2', '#9fd0ff'][Math.floor(Math.random() * 3)] : '#1d2640'; c.fillRect(x, y, 9, 9); } });
+      const m = noOutline(new THREE.MeshBasicMaterial({ map: tx, fog: false })), L = [];
+      for (let x = -46; x <= 46; x += 5) L.push([x + rnd(-1, 1), 0, -40 + rnd(-6, 6), rnd(3.2, 5), rnd(6, 15), 4]);
+      for (const s of [-1, 1]) for (let z = -34; z < 20; z += 6) L.push([s * (34 + rnd(0, 6)), 0, z, 4, rnd(6, 13), 4]);
+      const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0); put(g, box, m, L.map(([x, , z, sx, sy, sz]) => [x, 0, z, sx, sy, sz]));
+    },
+  };
+  // 每個場景：天空或室內、牆、看台、地板、地墊；court＝球場、hemi/sun＝燈光（main.js 用）
+  const THEMES = {
+    gym: { bg: 0x2b3447, wall: 0x3b4a66, low: 0x24324d, ceil: 0x2a303c, lamp: 0xfff8e8, seat: [0x2f5d8a, 0x3d72a6], mat: 0x2f7357, court: 0x3f9e74, hemi: [0xffffff, 0x806040, 1.3], sun: [0xffffff, 1.6] },
+    blue: { bg: 0x1d2a44, wall: 0x2a4a7a, low: 0x1a2f55, ceil: 0x1b2438, lamp: 0xf2f8ff, seat: [0x23667a, 0x2f8296], mat: 0x1f4f86, court: 0x3478b8, hemi: [0xffffff, 0x506080, 1.3], sun: [0xffffff, 1.6] },
+    neon: { bg: 0x120c22, wall: 0x271848, low: 0x1a1030, ceil: 0x120c1e, lamp: 0xd07bff, seat: [0x3a2468, 0x4a2f86], mat: 0x221a44, court: 0x3d3478, floor: 0x1a1430, hemi: [0xd8c8ff, 0x40205a, 1.25], sun: [0xe8d8ff, 1.3] },
+    wood: { bg: 0x3a2a1e, wall: 0x8a6242, low: 0x5a3d28, ceil: 0x4a3424, lamp: 0xffe2b0, seat: [0x7a4f34, 0x8d6042], mat: 0x6b3f30, court: 0xa8583f, hemi: [0xfff2dc, 0x805030, 1.35], sun: [0xfff0d8, 1.6] },
+    sakura: { out: 1, bg: 0xcfe6f7, seat: [0x5f86a8, 0x7299b8], mat: 0x3d7f5c, court: 0x46a077, floor: 0x7fae6a, extra: 'sakura', sky: [[0, '#6fb4ea'], [0.35, '#a9d6f5'], [0.5, '#fbe3ee'], [1, '#fbe3ee']], hemi: [0xffffff, 0x90a080, 1.45], sun: [0xfff6ea, 1.7] },
+    beach: { out: 1, bg: 0xf2a877, seat: [0x8a5a52, 0xa06a5c], mat: 0x3a86a8, court: 0x4fa8d0, floor: 0xe0bc8c, extra: 'beach', sky: [[0, '#4a3f7a'], [0.22, '#a8577f'], [0.38, '#f08a5a'], [0.5, '#ffd08a'], [1, '#ffd08a']], sunDisc: 1, hemi: [0xffe2c8, 0x806050, 1.3], sun: [0xffd0a0, 1.6] },
+    city: { out: 1, bg: 0x0d1226, seat: [0x2b3558, 0x36426c], mat: 0x1d3350, court: 0x2f5f8f, floor: 0x2a2f3c, extra: 'city', sky: [[0, '#050814'], [0.35, '#101a3a'], [0.5, '#34305e'], [1, '#34305e']], stars: 1, hemi: [0xd8e2ff, 0x303a58, 1.25], sun: [0xe6ecff, 1.4] },
+  };
+  let themeKey = 'gym';
+  function setTheme(key) {
+    const T = THEMES[key] || THEMES.gym; themeKey = THEMES[key] ? key : 'gym';
+    scene.background.set(T.bg); scene.fog.color.set(T.bg);
+    for (const o of indoor) o.visible = !T.out;
+    if (!T.out) { wallM.color.set(T.wall); lowM.color.set(T.low); ceilM.color.set(T.ceil); lampM.color.set(T.lamp); } else lowM.color.set(0x24324d);
+    seatA.color.set(T.seat[0]); seatB.color.set(T.seat[1]); mat.material.color.set(T.mat);
+    if (T.floor) { plainM.color.set(T.floor); floor.material = plainM; } else floor.material = woodM;
+    floor.scale.setScalar(T.out ? 2.2 : 1);
+    skyMesh.visible = !!T.out;
+    if (T.out) {
+      skyMesh.material.map = sky(key, T.sky, (c, w, h) => {
+        if (T.stars) for (let i = 0; i < 420; i++) { c.fillStyle = `rgba(255,255,255,${Math.random()})`; const r = Math.random() * 1.4 + 0.3; c.fillRect(Math.random() * w, Math.random() * h * 0.46, r, r); }
+        if (T.stars) { c.fillStyle = '#fff6d8'; c.beginPath(); c.arc(w * 0.83, h * 0.27, 11, 0, 7); c.fill(); }
+        if (T.sunDisc) { const g = c.createRadialGradient(w * 0.775, h * 0.43, 2, w * 0.775, h * 0.43, 34); g.addColorStop(0, '#fffbe0'); g.addColorStop(0.28, '#fff0b8'); g.addColorStop(0.32, '#ffd98a88'); g.addColorStop(1, '#ffd98a00'); c.fillStyle = g; c.fillRect(0, 0, w, h); }
+        if (key === 'sakura') for (let i = 0; i < 16; i++) { c.fillStyle = 'rgba(255,255,255,.55)'; const x = Math.random() * w, y = h * (0.2 + Math.random() * 0.22); for (let k = 0; k < 5; k++) { c.beginPath(); c.ellipse(x + k * 14, y + Math.random() * 6, 20, 8, 0, 0, 7); c.fill(); } }
+      });
+      skyMesh.material.needsUpdate = true;
+    }
+    for (const k in extraCache) extraCache[k].visible = false;
+    if (T.extra) { if (!extraCache[T.extra]) { const g = extraCache[T.extra] = new THREE.Group(); EXTRA[T.extra](g); group.add(g); } extraCache[T.extra].visible = true; }
+    return T;
+  }
+
   return {
-    group, setScore,
+    group, setScore, setTheme, get theme() { return themeKey; },
     setCrowdVisible(v) { bodies.visible = heads.visible = v; },
     update(t, cheer) { placePeople(t, cheer); },
   };
