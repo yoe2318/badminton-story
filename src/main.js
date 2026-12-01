@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1200';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1200';
-import { attachGesture, chargeOf } from './gesture.js?v=1200';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1200';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1200';
-import { buildArena } from './arena.js?v=1200';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1200';
-import * as TN from './tourney.js?v=1200';
-import { drawBracket, matchAt } from './bracket.js?v=1200';
-import * as GR from './growth.js?v=1200';
-import * as CR from './career.js?v=1200';
-import * as AC from './achieve.js?v=1200';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1200';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1210';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1210';
+import { attachGesture, chargeOf } from './gesture.js?v=1210';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1210';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1210';
+import { buildArena } from './arena.js?v=1210';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1210';
+import * as TN from './tourney.js?v=1210';
+import { drawBracket, matchAt } from './bracket.js?v=1210';
+import * as GR from './growth.js?v=1210';
+import * as CR from './career.js?v=1210';
+import * as AC from './achieve.js?v=1210';
+import * as SH from './shop.js?v=1210';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1210';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -69,7 +70,7 @@ const HUMAN = { speed: 4.2, react: 0.18 }; // 你的球員：對手擊球後先�
 const grow = { xp: {}, pts: {} }; // xp＝每台裝置各自的累計經驗；pts＝六項各加幾點
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => !!growTest || (!settings.demo && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
-const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 : 0); // −1（0 點）～ 0（10 點）～ +1（20 點）
+const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
 const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea');
 const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
@@ -156,8 +157,8 @@ const arena = buildArena(scene, toon);
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
 
 // 球拍（真實尺寸，整支再乘 0.9）：握把約 2.6 cm 粗、拍桿 7 mm、拍框寬 8 mm、拍面 22×28 cm、看得到拍線
-function makeRacket(kind = 0) { // kind 1＝隊長的球拍（深藍拍框、金色拍桿、白握把）
-  const g = new THREE.Group(), cGrip = kind ? 0xf2f2f2 : 0x8a2c2c, cFr = kind ? 0x1f4fa8 : 0x1c1c1c, cSh = kind ? 0xd8a53a : 0x1c1c1c;
+function makeRacket([cFr, cSh, cGrip] = [0x1c1c1c, 0x1c1c1c, 0x8a2c2c]) { // 拍框、拍桿、握把的顏色（商品在 shop.js）
+  const g = new THREE.Group();
   const mat = c => noOutline(toon(c)); // 不加描邊（描邊會讓細的拍框看起來很粗）
   const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0135, 0.2, 10), mat(cGrip)); grip.position.y = 0.1; g.add(grip);
   const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 10), mat(0x1c1c1c)); cap.position.y = 0.006; g.add(cap);
@@ -271,7 +272,8 @@ let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const racketOf = a => (a === me ? (settings.racket && CR.beat(career, '1-6') ? 1 : 0) : a === cpu ? (carNow && carNow.m.boss ? 1 : 0) : a === mate && settings.mateWho ? 1 : 0);
+const racketOf = a => (a === me ? SH.equipped(shop, career, 'racket') : (a === cpu && carNow && carNow.m.boss) || (a === mate && settings.mateWho) ? SH.BY.cap : SH.BY.r0).col;
+var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
 async function putRig(a, url) {
@@ -635,6 +637,7 @@ function hit(a, key, o) {
   const feel = feelOf(key);
   sfx(key, a, kmh, o.quality); hitFlash(shuttle.p, feel); rallyHits++; if (window.__ptLog) (window.__keys ||= [{}, {}])[a.side === me.side ? 0 : 1][key] = ((window.__keys[a.side === me.side ? 0 : 1][key]) || 0) + 1; // 測試用
   if (a === me) achHit(key, o, kmh);
+  trail.material.color.set(a === me ? SH.equipped(shop, career, 'trail').col : 0xffffff);
   if (o.fancy === 'dive') squeak(a, 0.3, 1.1); // 魚躍：撲出去落地滑一下
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
   else if (a.lunge) squeak(a, 0, 0.9); // 跨步：前腳腳跟煞住
@@ -1843,7 +1846,7 @@ function syncSettingsUI() {
     const k = seg.dataset.k;
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v));
   });
-  document.querySelectorAll('.seg[data-k="racket"] button, .seg[data-k="mateWho"] button').forEach(b => { if (b.dataset.v === '1') b.disabled = !CR.beat(career, '1-6'); });
+  document.querySelectorAll('.seg[data-k="mateWho"] button').forEach(b => { if (b.dataset.v === '1') b.disabled = !CR.beat(career, '1-6'); });
   // 收起來時，右邊顯示目前的值（先看再改）
   const rule = `${segText('mode')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}${settings.growQ ? '・能力值' : ''}`;
   document.querySelectorAll('input.lv').forEach(r => { r.value = settings[r.dataset.k]; const o = r.parentElement.querySelector('output'); if (o) o.textContent = lvText(r.dataset.k); });
@@ -1866,7 +1869,6 @@ document.addEventListener('click', e => {
   settings[k] = v; saveSettings(); syncSettingsUI(); updateScore(); setHint();
   if (k === 'pers') { pickPers(); $('#ailabel').textContent = persLabel(); }
   if (k === 'opp') { loadOpponent(); if (dbl()) loadDoublesRigs(); }
-  if (k === 'racket') loadMe();
   if (k === 'mateWho' && dbl()) { mate.rigURL = ''; loadDoublesRigs(); }
   if (k === 'me') { loadMe(); if (dbl()) loadDoublesRigs(); }
   if ((changedTarget || k === 'games' || k === 'mode') && homeEl.classList.contains('hidden')) restart(); // 主選單裡改的話，按「開始比賽」才重開
@@ -1892,6 +1894,7 @@ function showTab(tab) {
   if (tab === 'tour') buildTour();
   if (tab === 'career') buildCareer();
   if (tab === 'ach') buildAch();
+  if (tab === 'shop') { shopSel = shopAsk = null; buildShop(); }
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
   if (tab === 'mine') { growEdit = null; buildGrow(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
@@ -2238,14 +2241,14 @@ const saveGrowLocal = () => { try { localStorage.setItem('bm-grow', JSON.stringi
 function saveGrow(pts) { saveGrowLocal(); acctTouch(pts ? 'grow' : 'growXp'); } // 點數比最後修改時間、經驗逐台取大的
 const oppLvNow = () => (dbl() ? (settings.oppLv + settings.opp2Lv) / 2 : settings.oppLv);
 var mRec = null; // 這一場：對手最低的級數（打到一半調高不算）、有沒有開過自動示範
-function xpWatch() { if (lesson) return; mRec ||= { lv: 10, demo: false }; mRec.lv = Math.min(mRec.lv, oppLvNow()); if (settings.demo || window.__recording) mRec.demo = true; }
+function xpWatch() { if (lesson) return; mRec ||= { lv: 10, demo: false, coin: earnedCoins() }; mRec.lv = Math.min(mRec.lv, oppLvNow()); if (settings.demo || window.__recording) mRec.demo = true; }
 function xpFinish(won, bonus = 0) { const bName = carNow ? '新的星星' : '名次獎勵'; // 回傳賽後畫面要多寫的字
   const M = mRec; mRec = null;
   if (!M || M.demo || lesson) return '';
   const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, gw: games[0], gl: games[1], quick: !tourKeep });
   const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n + bonus; const b = growLv(); saveGrow(false); achCheck();
   const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
-  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・${bName} ${bonus}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
+  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・${bName} ${bonus}</small>` : ''}${earnedCoins() > M.coin ? `<small class="dim coinline">${COIN}+${earnedCoins() - M.coin}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
 }
 let growEdit = null; // 編輯中的點數（null＝閱讀畫面）
 function growDot() { const b = homeEl.querySelector('#nav [data-tab="mine"]'), L = growLv(); if (b) b.classList.toggle('dot', GR.pointsOf(L.lv) > GR.used(GR.cleanPts(grow.pts, L.lv))); }
@@ -2274,6 +2277,54 @@ $('#growbox').addEventListener('click', e => {
   buildGrow();
 });
 window.__grow = { data: grow, GR, dev: DEV, test: p => { growTest = p; }, build: () => buildGrow(), xpFinish, xpWatch }; // 測試用
+// ---------------- 商店（企劃 §13.7，商品和規則在 shop.js） ----------------
+try { const s = JSON.parse(localStorage.getItem('bm-shop') || '{}'); shop.own = s.own || {}; shop.eq = s.eq || {}; } catch (e) {}
+const saveShopLocal = () => { try { localStorage.setItem('bm-shop', JSON.stringify(shop)); } catch (e) {} };
+const saveShop = () => { saveShopLocal(); acctTouch('shop'); };
+if (settings.racket === 1 && !shop.eq.racket) { shop.eq.racket = 'cap'; saveShopLocal(); } // 舊設定「隊長的球拍」搬到裝備
+const COIN = '<svg class="coin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.5"/><path d="M10 5.2v9.6M7 7.4c2-1.2 4-1.2 6 0M7 12.6c2 1.2 4 1.2 6 0"/></svg>';
+const earnedCoins = () => SH.earned({
+  matchXp: GR.total(grow), achXp: AC.xpOf(ach.got), stars: CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0),
+  tour: tour.hist.reduce((s, h) => s + SH.tourCoin((GR.TOUR_BASE[h.n] || {})[h.place] || 0, GR.lvK(TN.topLv(h.diff))), 0),
+});
+const coins = () => Math.max(0, earnedCoins() - SH.spent(shop.own));
+let shopKind = 'racket', shopSel = null, shopAsk = null;
+function buildShop() {
+  const eq = SH.equipped(shop, career, shopKind), c = coins();
+  const row = it => {
+    const own = SH.owns(shop.own, career, it), on = it === eq, open = SH.beat(career, it), sel = shopSel === it.id;
+    const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
+    const fx = SH.fxList(it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
+    const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
+    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${right}</div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${btn}` : ''}</div>`;
+  };
+  const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k) * 100) / 100;
+  const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
+  $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${c.toLocaleString()}</b></div><div class="mseg shk">${SH.KINDS.map(([k, t]) => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${t}</button>`).join('')}</div><div class="list shl">${SH.ITEMS.filter(i => i.kind === shopKind).map(row).join('')}</div>
+    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。球路顏色到處都有。</p></div>
+    <p class="dim" style="margin:12px 2px">遊戲幣從比賽、生涯星星、成就、錦標賽名次來，以前打的也算。</p>`;
+}
+$('#shop-tab').addEventListener('click', e => {
+  const k = e.target.closest('[data-kind]'), b = e.target.closest('[data-s]'), r = e.target.closest('.si');
+  if (k) { shopKind = k.dataset.kind; shopSel = shopAsk = null; buildShop(); return; }
+  if (!r) return;
+  const it = SH.BY[r.dataset.id];
+  if (b) {
+    if (b.dataset.s === 'buy') {
+      if (shopAsk !== it.id) { shopAsk = it.id; buildShop(); return; }
+      shopAsk = null;
+      if (SH.owns(shop.own, career, it) || !SH.beat(career, it) || coins() < it.price) { buildShop(); return; }
+      shop.own[it.id] = Date.now(); popup('買到了', it.t, '#2f8fe8');
+    }
+    shop.eq[it.kind] = it.id; saveShop(); buildShop();
+    if (it.kind === 'racket') loadMe();
+    return;
+  }
+  if (e.target.closest('button')) return;
+  shopSel = shopSel === it.id ? null : it.id; shopAsk = null; buildShop();
+});
+window.__shop = { SH, data: shop, coins, earnedCoins, build: () => buildShop() }; // 測試用
+
 // ---------------- 成就（內容和規則在 achieve.js） ----------------
 try { const a = JSON.parse(localStorage.getItem('bm-ach') || '{}'); ach.got = a.got || {}; ach.n = a.n || {}; } catch (e) {}
 const saveAchLocal = () => { try { localStorage.setItem('bm-ach', JSON.stringify(ach)); } catch (e) {} };
@@ -2738,7 +2789,7 @@ $('#acctbtn').onclick = async () => {
 };
 setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV } }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
@@ -2750,6 +2801,7 @@ initAccount({
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
+    if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); if (!$('#shop-tab').hidden) buildShop(); }
     if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
     if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; growEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
@@ -2759,6 +2811,7 @@ initAccount({
   replaceLocal: R => { // 換了別的帳號：這支手機的設定和進度換成那個人的（沒有就回到預設）
     for (const k of Object.keys(settings)) delete settings[k];
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), { v: 2, oppLv: 5, opp2Lv: 5, mateLv: 5, mc: { preset: 'corners', shots: ['clear', 'net'], cells: [0, 2, 6, 8], iv: 1.5, sp: 1, n: 20 } }, R.settings || {}, { demo: 0 });
+    shop.own = (R.shop && R.shop.own) || {}; shop.eq = (R.shop && R.shop.eq) || {}; saveShopLocal();
     ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
     career = R.career || {}; saveCareerLocal(); carNow = null; closeDlg(); taskUI();
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();

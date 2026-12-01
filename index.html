@@ -166,6 +166,14 @@
   .ac { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); } .ac:last-child { border-bottom:0; } .ac .grow { flex:1; min-width:0; } .ac b { display:block; color:var(--ink); font-size:15px; } .ac small { font-size:12px; color:var(--dim); } .ac > span { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; white-space:nowrap; } .ac.off b { color:var(--dim); }
   #toast { position:absolute; z-index:20; top:108px; left:0; right:0; margin:0 auto; width:max-content; max-width:84%; display:flex; align-items:center; gap:10px; padding:8px 18px 8px 12px; border-radius:999px; background:#ffffffee; color:var(--ink); box-shadow:0 4px 16px #0003; pointer-events:none; opacity:0; } #toast .medal { width:30px; height:30px; } #toast b { display:block; font-size:15px; } #toast small { display:block; font-size:11.5px; color:#1b2430a0; }
   #toast.show { animation:toast 2.8s ease-out forwards; } @keyframes toast { 0%{opacity:0; transform:translateY(-16px)} 10%{opacity:1; transform:none} 88%{opacity:1} 100%{opacity:0} }
+  .coin { width:18px; height:18px; vertical-align:-3px; margin-right:4px; } .coin circle { fill:#f7c948; stroke:#c98a12; stroke-width:1.4; } .coin path { fill:none; stroke:#8a5d08; stroke-width:1.4; stroke-linecap:round; }
+  .wallet { display:flex; align-items:center; gap:4px; font-size:22px; margin:2px 0 12px; } .wallet b { font-variant-numeric:tabular-nums; color:var(--ink); } .wallet .coin { width:26px; height:26px; }
+  .shk { justify-content:stretch; margin-bottom:10px; } .shk button { flex:1; padding:9px 2px; font-size:14px; }
+  .si { padding:10px 14px; border-bottom:1px solid var(--line); cursor:pointer; } .si:last-child { border-bottom:0; } .si.sel { background:#2f8fe80d; } .si.lock .th, .si.lock .grow { opacity:.5; }
+  .si .sh { display:flex; align-items:center; gap:12px; } .si .grow { flex:1; min-width:0; } .si b { display:block; font-size:15px; color:var(--ink); } .si small { font-size:12px; color:var(--dim); } .th { width:44px; height:44px; flex:none; }
+  .pr { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; } .pr.no { color:var(--dim); } .tag { font-size:12px; color:var(--dim); white-space:nowrap; } .tag.on { color:var(--accent); font-weight:700; }
+  .fx { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0 0; } .growbox .fx { margin:0; } .fx i { font-style:normal; font-size:13px; padding:3px 10px; border-radius:999px; } .fx .up { background:#24a46b1c; color:#15804f; } .fx .dn { background:#e4503f14; color:#c23a2a; }
+  .si .btn { margin:10px 0 2px; } .si .btn:disabled { opacity:.45; } .coinline { display:block; margin-top:4px; }
   .brwrap { margin-top:14px; padding:12px 0 0; border-radius:14px; background:var(--panel); border:1px solid var(--line); overflow:hidden; }
   .bracket { display:block; width:100%; height:auto; -webkit-tap-highlight-color:transparent; }
   .bracket text { fill:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; }
@@ -301,7 +309,6 @@
         </details>
         <details><summary><span>我的角色</span><span class="val" id="v-me"></span></summary>
           <div class="row"><div class="seg" data-k="me"><button data-v="0">貓耳浴衣</button><button data-v="1">渋</button><button data-v="2">ビビ</button><button data-v="3">ヴィータ</button><button data-v="4">ヴィクトリア</button><button data-v="5">貓耳運動服</button></div></div>
-          <div class="row"><span>球拍<small>打贏生涯第 1 章的隊長拿到；只有外觀不同</small></span><div class="seg" data-k="racket"><button data-v="0">標準</button><button data-v="1">隊長的球拍</button></div></div>
         </details>
         <details><summary><span>對手</span><span class="val" id="v-opp"></span></summary>
           <div class="row"><span>角色</span><div class="seg" data-k="opp"><button data-v="0">渋</button><button data-v="1">ビビ</button><button data-v="2">ヴィータ</button><button data-v="3">ヴィクトリア</button></div></div>
@@ -367,17 +374,14 @@
       <div id="tbody"></div>
     </section>
 
-    <section class="tab" data-tab="shop" hidden>
+    <section class="tab" data-tab="shop" id="shop-tab" hidden>
       <div class="tabtitle">商店</div>
-      <div class="list">
-        <div class="item off"><span>球拍、穿線、球鞋<small>每項都是取捨，例如頭重拍殺球快、揮拍慢</small></span><span class="val">即將推出</span></div>
-        <div class="item off"><span>外觀與角色<small>球衣配色、頭帶、勝利動作，全部用遊戲幣買、不抽獎</small></span><span class="val">即將推出</span></div>
-      </div>
+      <div id="shopbody"></div>
     </section>
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.20.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.21.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
@@ -440,7 +444,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1200"></script>
+<script type="module" src="src/main.js?v=1210"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

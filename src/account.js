@@ -56,7 +56,7 @@ function adopt(u) {
     const L = hooks.getLocal();
     let back = null;
     try {
-      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, career: L.career, ach: L.ach, t: meta.t, dirty: !!meta.dirty }));
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, career: L.career, ach: L.ach, shop: L.shop, t: meta.t, dirty: !!meta.dirty }));
       back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
     } catch (e) {}
     meta = { t: (back && back.t) || {}, s: {}, dirty: !!(back && back.dirty), uid: u.uid };
@@ -68,7 +68,7 @@ function adopt(u) {
 async function push() {
   if (!user || !fb) return;
   if (pulledGen !== gen) { pull(); return; } // 先看過雲端再上傳（pull 完會自己傳）
-  const { db, fns } = fb, g = gen, sent = { settings: meta.t.settings || 0, tour: meta.t.tour || 0, grow: meta.t.grow || 0 };
+  const { db, fns } = fb, g = gen, sent = { settings: meta.t.settings || 0, tour: meta.t.tour || 0, grow: meta.t.grow || 0, shop: meta.t.shop || 0 };
   const L = hooks.getLocal();
   const data = {
     ...(mineNewer('settings') ? { settings: cleanSettings(L.settings || {}), settingsT: sent.settings } : {}),
@@ -79,6 +79,8 @@ async function push() {
     ...(L.grow ? { growXp: { [L.grow.dev]: L.grow.xp[L.grow.dev] || 0 }, ...(mineNewer('grow') ? { growPts: L.grow.pts || {}, growT: sent.grow } : {}) } : {}),
     ...(Object.keys(L.career || {}).length ? { career: L.career } : {}), // 空的不傳（Firestore 會把空的 map 當成整個換掉）； 生涯的星星只會增加：雲端照每一顆星合起來
     ...(L.ach && Object.keys(L.ach.got).length ? { achGot: L.ach.got } : {}), ...(L.ach && L.ach.n[L.ach.dev] ? { achN: { [L.ach.dev]: L.ach.n[L.ach.dev] } } : {}), // 成就：達成的合起來；次數只寫這台的
+    // 商店：買過的合起來，裝備中的比最後修改時間
+    ...(L.shop && Object.keys(L.shop.own).length ? { shopOwn: L.shop.own } : {}), ...(L.shop && Object.keys(L.shop.eq).length && mineNewer('shop') ? { shopEq: L.shop.eq, shopT: sent.shop } : {}),
     name: user.displayName || '', updatedAt: Date.now(),
   };
   setStatus('syncing');
@@ -107,7 +109,7 @@ async function pull() {
     if (g !== gen) return;
     const R = snap.exists() ? snap.data() : null;
     pulledGen = gen;
-    if (R) for (const f of ['settings', 'tour', 'grow']) if (R[f + 'T'] !== undefined) meta.s[f] = R[f + 'T'];
+    if (R) for (const f of ['settings', 'tour', 'grow', 'shop']) if (R[f + 'T'] !== undefined) meta.s[f] = R[f + 'T'];
     const L = hooks.getLocal();
     let changed = false, needPush = !R || !!meta.dirty;
     const out = {};
@@ -136,6 +138,11 @@ async function pull() {
       for (const v in rn) for (const k in rn[v]) if ((rn[v][k] || 0) > ((n[v] || {})[k] || 0)) { (n[v] ||= {})[k] = rn[v][k]; up = true; }
       if (up) { out.ach = { got: g, n }; changed = true; }
       if (Object.keys(g).some(k => !rg[k]) || Object.keys(n[d] || {}).some(k => n[d][k] > ((rn[d] || {})[k] || 0))) needPush = true;
+    }
+    if (L.shop) {
+      const own = { ...((R && R.shopOwn) || {}), ...L.shop.own }, n = o => Object.keys(o || {}).length, newer = R && R.shopEq && (R.shopT || 0) > (meta.t.shop || 0);
+      if (n(own) > n(L.shop.own) || newer) { out.shop = { own }; if (newer) { out.shop.eq = { ...R.shopEq }; meta.t.shop = R.shopT; } changed = true; }
+      if (n(own) > n(R && R.shopOwn) || (meta.t.shop || 0) > ((R && R.shopT) || 0)) needPush = true;
     }
     if (L.career) {
       const size = o => Object.values(o || {}).reduce((s, x) => s + Object.keys(x).length, 0), o = {};

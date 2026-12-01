@@ -1,0 +1,62 @@
+// 商店（企劃 §13.7）：商品和遊戲幣的規則，不碰畫面
+// 裝備效果 fx 跟能力值同一把尺：1＝能力值 10 點的差（力量 7.5%、反應 40 毫秒…），每一件都有好有壞
+// 遊戲幣不另外存：賺到的＝從比賽經驗、生涯星星、成就、錦標賽名次算出來；餘額＝賺到的－買過的。兩支手機不會多算或少算
+const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
+export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['trail', '球路顏色']];
+export const ITEMS = [
+  racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),
+  racket('rhm', '烈風', [0xb3261e, 0x2a2a2a, 0x1c1c1c], 500, { pow: 1.0, rea: -0.3 }, '頭重・中管，殺球重、揮拍慢'),
+  racket('rlm', '飛燕', [0x2fa6c9, 0xe6eef2, 0x1f4f63], 500, { pow: -0.8, rea: 0.4 }, '頭輕・中管，反應快、殺球輕'),
+  racket('rms', '快劍', [0x6b7280, 0x1c1c1c, 0xf0f0f0], 500, { pow: 0.4, tec: -0.4 }, '平衡・硬管，球速直接、難控制'),
+  racket('rmf', '柳枝', [0x3f9b5b, 0xd8e8dc, 0x2c5a3a], 500, { pow: -0.4, tec: 0.5 }, '平衡・軟管，好控制、力量少一點'),
+  racket('rhf', '長弓', [0x8a4fc9, 0x2a2a2a, 0xe8d8f5], 900, { pow: 0.6, tec: 0.5, rea: -0.5 }, '頭重・軟管，靠彈性，但轉拍慢'),
+  racket('rlf', '羽扇', [0xf28fb1, 0xffffff, 0xf7d7e2], 900, { pow: -1.1, tec: 0.5, rea: 0.3 }, '頭輕・軟管，網前和防守用，殺不重'),
+  racket('rhs', '重錘', [0x151515, 0xd8a53a, 0x151515], 1200, { pow: 1.2, tec: -0.4, rea: -0.3 }, '頭重・硬管，殺球最重，其他都要付代價', { need: '1-6' }),
+  racket('rls', '銀針', [0xdfe5ec, 0x9aa7b8, 0x2f4a75], 1200, { pow: -0.5, tec: -0.4, rea: 0.6 }, '頭輕・硬管，平抽快打用', { need: '1-6' }),
+  racket('cap', '隊長的球拍', [0x1f4fa8, 0xd8a53a, 0xf2f2f2], 0, { pow: 0.4, tec: 0.3, rea: -0.3 }, '凜用了三年的球拍，攻守都順手，稍微沉一點', { need: '1-6', gift: true }),
+
+  { id: 's0', kind: 'string', t: '中磅', price: 0, fx: {}, d: '沒有偏向' },
+  { id: 's1', kind: 'string', t: '低磅', price: 200, fx: { pow: 0.5, tec: -0.4 }, d: '線比較軟，彈得出去、落點散' },
+  { id: 's2', kind: 'string', t: '高磅', price: 200, fx: { pow: -0.4, tec: 0.5 }, d: '線比較緊，落點準、要自己出力' },
+  { id: 's3', kind: 'string', t: '超高磅', price: 300, fx: { pow: -0.8, tec: 0.9 }, d: '非常緊，控制最好、力量最少', need: '1-6' },
+
+  { id: 'h0', kind: 'shoes', t: '標準鞋', price: 0, fx: {}, d: '沒有偏向' },
+  { id: 'h1', kind: 'shoes', t: '抓地型', price: 600, fx: { spd: 0.6, sta: -0.5 }, d: '起步快，比較耗體力' },
+  { id: 'h2', kind: 'shoes', t: '輕量型', price: 600, fx: { sta: 0.6, jmp: -0.4 }, d: '省體力，支撐少、跳得低一點' },
+  { id: 'h3', kind: 'shoes', t: '彈力型', price: 600, fx: { jmp: 0.7, spd: -0.4 }, d: '跳得高，橫向移動慢一點' },
+
+  { id: 't0', kind: 'trail', t: '白', col: 0xffffff, price: 0, d: '標準' },
+  { id: 't1', kind: 'trail', t: '天藍', col: 0x5cc8ff, price: 300, d: '只有外觀' },
+  { id: 't2', kind: 'trail', t: '櫻粉', col: 0xff9ec4, price: 300, d: '只有外觀' },
+  { id: 't3', kind: 'trail', t: '萊姆', col: 0xb6f04a, price: 300, d: '只有外觀' },
+  { id: 't4', kind: 'trail', t: '紫', col: 0xb58bff, price: 300, d: '只有外觀' },
+  { id: 't5', kind: 'trail', t: '金', col: 0xffc93c, price: 500, d: '只有外觀', need: '1-6' },
+];
+export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
+export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0' };
+export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
+export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
+export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
+export const gear = (S, career, k) => ['racket', 'string', 'shoes'].reduce((s, kind) => s + ((equipped(S, career, kind).fx || {})[k] || 0), 0);
+export const spent = own => Object.keys(own || {}).reduce((s, id) => s + (BY[id] ? BY[id].price : 0), 0);
+export const XP_PER_COIN = 4, STAR_COIN = 30;
+export const tourCoin = (base, k) => Math.round(base * k / 2); // 名次獎勵的基本值 × 決賽對手強度 ÷ 2
+export const earned = c => Math.floor(c.matchXp / XP_PER_COIN) + c.stars * STAR_COIN + c.achXp + c.tour;
+
+const sg = (v, t) => `${v > 0 ? '+' : '−'}${t}`;
+const TXT = {
+  pow: g => `力量 ${sg(g, Math.abs(g * 7.5).toFixed(1) + '%')}`,
+  tec: g => `技巧 ${sg(g, Math.abs(g * 8 / 0.55).toFixed(1) + '%')}`,
+  rea: g => `反應${g > 0 ? '快' : '慢'} ${Math.round(Math.abs(g) * 40)} 毫秒`,
+  spd: g => `速度 ${sg(g, Math.abs(g * 7.5).toFixed(1) + '%')}`,
+  sta: g => `體力 ${sg(g, Math.round(Math.abs(g) * 20))}`,
+  jmp: g => `彈跳 ${sg(g, Math.abs(g * 7.5).toFixed(1) + ' 公分')}`,
+};
+export const fxList = fx => Object.entries(fx || {}).filter(([, g]) => g).sort((a, b) => b[1] - a[1]).map(([k, g]) => ({ t: TXT[k](g), good: g > 0 }));
+const hex = c => '#' + c.toString(16).padStart(6, '0');
+export function thumb(it) {
+  if (it.kind === 'racket') return `<svg class="th" viewBox="0 0 40 40"><g transform="rotate(38 20 20)"><ellipse cx="20" cy="11" rx="7" ry="9" fill="#f4f7fb" stroke="${hex(it.col[0])}" stroke-width="2.2"/><path d="M15 8h10M14 12h12M16 16h8M18 3v16M22 3v16" stroke="#c6cfda" stroke-width=".8"/><path d="M20 20v9" stroke="${hex(it.col[1])}" stroke-width="1.8"/><path d="M20 29v9" stroke="${hex(it.col[2])}" stroke-width="3.4" stroke-linecap="round"/><path d="M20 29v9" stroke="#0002" stroke-width="3.4" stroke-linecap="round"/></g></svg>`;
+  if (it.kind === 'string') { const n = { s1: 3, s0: 4, s2: 5, s3: 7 }[it.id], p = []; for (let i = 0; i < n; i++) { const v = (8 + 24 * i / (n - 1)).toFixed(1); p.push(`M${v} 6V34M6 ${v}H34`); } return `<svg class="th" viewBox="0 0 40 40"><path d="${p.join('')}" stroke="#6b7c91" stroke-width="1.3" fill="none"/></svg>`; }
+  if (it.kind === 'shoes') return `<svg class="th" viewBox="0 0 40 40"><path d="M5 14c3 2 6 2 9-1l4 1c3 5 7 8 15 9 2 .5 2 3 2 5H5z" fill="${{ h0: '#c9d1db', h1: '#e4503f', h2: '#7cc5ee', h3: '#f2b632' }[it.id]}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M4 28h31v3H4z" fill="#4b5a6b"/></svg>`;
+  return `<svg class="th" viewBox="0 0 40 40"><rect x="2" y="2" width="36" height="36" rx="8" fill="#2f6b4d"/><path d="M6 31C13 10 24 8 34 18" fill="none" stroke="${hex(it.col)}" stroke-width="3" stroke-linecap="round"/><circle cx="34" cy="18" r="3" fill="#fff"/></svg>`;
+}
