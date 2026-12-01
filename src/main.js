@@ -1,17 +1,18 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1190';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1190';
-import { attachGesture, chargeOf } from './gesture.js?v=1190';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1190';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1190';
-import { buildArena } from './arena.js?v=1190';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1190';
-import * as TN from './tourney.js?v=1190';
-import { drawBracket, matchAt } from './bracket.js?v=1190';
-import * as GR from './growth.js?v=1190';
-import * as CR from './career.js?v=1190';
-import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1190';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1200';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1200';
+import { attachGesture, chargeOf } from './gesture.js?v=1200';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1200';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1200';
+import { buildArena } from './arena.js?v=1200';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1200';
+import * as TN from './tourney.js?v=1200';
+import { drawBracket, matchAt } from './bracket.js?v=1200';
+import * as GR from './growth.js?v=1200';
+import * as CR from './career.js?v=1200';
+import * as AC from './achieve.js?v=1200';
+import { initAccount, touch as acctTouch, signIn, signOut, info as acctInfo } from './account.js?v=1200';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -271,6 +272,7 @@ let playerURL = 'models/player.vrm';
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
 const racketOf = a => (a === me ? (settings.racket && CR.beat(career, '1-6') ? 1 : 0) : a === cpu ? (carNow && carNow.m.boss ? 1 : 0) : a === mate && settings.mateWho ? 1 : 0);
+var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
 async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
@@ -632,6 +634,7 @@ function hit(a, key, o) {
   const kmh = Math.round(Math.hypot(res.v.x, res.v.y, res.v.z) * 3.6);
   const feel = feelOf(key);
   sfx(key, a, kmh, o.quality); hitFlash(shuttle.p, feel); rallyHits++; if (window.__ptLog) (window.__keys ||= [{}, {}])[a.side === me.side ? 0 : 1][key] = ((window.__keys[a.side === me.side ? 0 : 1][key]) || 0) + 1; // 測試用
+  if (a === me) achHit(key, o, kmh);
   if (o.fancy === 'dive') squeak(a, 0.3, 1.1); // 魚躍：撲出去落地滑一下
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
   else if (a.lunge) squeak(a, 0, 0.9); // 跨步：前腳腳跟煞住
@@ -1102,7 +1105,7 @@ function point(w, reason) {
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
   scores[i]++;
-  xpWatch();
+  xpWatch(); achPoint(i, w, reason);
   const prevServer = server;
   if (dbl()) { // 雙打發球輪轉
     if (serverActor.side === w.side) rightCourt[w.side] = rightCourt[w.side] === serverActor ? mateOf(serverActor) : serverActor; // 發球方得分：發球員換區、繼續發
@@ -1119,7 +1122,7 @@ function point(w, reason) {
   $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : '電腦得分'}・${reason}`;
   $('#banner').style.color = i === 0 ? '#ff8a7a' : '#9fd0ff';
   const need = settings.games === 3 ? 2 : 1;
-  if (gameWon) { games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
+  if (gameWon) { achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
   const won = gameWon && games[i] >= need;
   if (gameWon && !won) { // 這局結束、比賽還沒結束：換場、勝方下一局先發
     const n = games[0] + games[1];
@@ -1147,6 +1150,7 @@ function point(w, reason) {
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
     phase = 'over';
+    achMatch(i === 0);
     const gain = xpFinish(i === 0, carNow ? carFinish(i === 0) : tourKeep ? tourFinish(i === 0) : 0);
     const wasTour = tourOver, C = carNow;
     $('#again').textContent = C ? (i === 0 ? '回地圖' : '再打一次') : wasTour ? '看籤表' : '再來一局';
@@ -1476,6 +1480,7 @@ function updateScore() {
 }
 let popTimer;
 function popup(main, sub, color) {
+  if (main === '揮空') achWhiff();
   const el = $('#popup');
   el.innerHTML = `${main}<small>${sub}</small>`; el.style.color = color;
   el.classList.remove('show'); void el.offsetWidth; el.classList.add('show');
@@ -1869,7 +1874,7 @@ document.addEventListener('click', e => {
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   const wasTour = tourKeep; leaveTourMatch(); closeDlg();
@@ -1882,13 +1887,14 @@ function openHome(tab = 'match') {
 }
 function showTab(tab) {
   homeEl.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
-  homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'machine' ? 'practice' : tab === 'tour' || tab === 'career' ? 'events' : tab)));
+  homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'machine' ? 'practice' : tab === 'tour' || tab === 'career' ? 'events' : tab === 'ach' ? 'mine' : tab)));
   if (tab === 'machine') buildMachineUI();
   if (tab === 'tour') buildTour();
   if (tab === 'career') buildCareer();
+  if (tab === 'ach') buildAch();
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') { growEdit = null; buildGrow(); buildTrophies(); }
+  if (tab === 'mine') { growEdit = null; buildGrow(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
   growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
@@ -1972,7 +1978,7 @@ const FEEDS = {
 let lesson = null;
 const doneSet = (() => { try { return new Set(JSON.parse(localStorage.getItem('bm-lessons') || '[]')); } catch (e) { return new Set(); } })();
 const saveDoneLocal = () => { try { localStorage.setItem('bm-lessons', JSON.stringify([...doneSet])); } catch (e) {} };
-const saveDone = () => { saveDoneLocal(); acctTouch('lessons'); };
+const saveDone = () => { saveDoneLocal(); acctTouch('lessons'); achCheck(); };
 
 function lessonBar() {
   const L = LESSONS[lesson.i];
@@ -2210,7 +2216,7 @@ function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束�
   let bonus = 0;
   if (T.done && !tour.hist.some(x => x.id === T.id)) bonus = GR.tourBonus({ n: T.n, place: T.place, topLv: TN.topLv(T.diff), target: T.target }), tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
   tourOver = T.done ? (T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`) : `晉級${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}！`;
-  saveTour();
+  saveTour(); achCheck();
   return bonus;
 }
 function leaveTourMatch() { // 比賽設定換回自己的
@@ -2227,7 +2233,7 @@ function buildTrophies() {
 // ---------------- 能力值與等級（企劃 §13.6，規則在 growth.js） ----------------
 try { const g = JSON.parse(localStorage.getItem('bm-grow') || '{}'); grow.xp = g.xp || {}; grow.pts = g.pts || {}; } catch (e) {}
 const DEV = (() => { try { let d = localStorage.getItem('bm-dev'); if (!d) localStorage.setItem('bm-dev', d = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36)); return d; } catch (e) { return 'd0'; } })(); // 這台裝置的代號（隨機，經驗要分裝置記）
-const growLv = () => GR.levelOf(GR.total(grow));
+const growLv = () => GR.levelOf(GR.total(grow) + AC.xpOf(ach.got)); // 比賽經驗＋成就的經驗
 const saveGrowLocal = () => { try { localStorage.setItem('bm-grow', JSON.stringify(grow)); } catch (e) {} };
 function saveGrow(pts) { saveGrowLocal(); acctTouch(pts ? 'grow' : 'growXp'); } // 點數比最後修改時間、經驗逐台取大的
 const oppLvNow = () => (dbl() ? (settings.oppLv + settings.opp2Lv) / 2 : settings.oppLv);
@@ -2237,7 +2243,7 @@ function xpFinish(won, bonus = 0) { const bName = carNow ? '新的星星' : '名
   const M = mRec; mRec = null;
   if (!M || M.demo || lesson) return '';
   const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, gw: games[0], gl: games[1], quick: !tourKeep });
-  const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n + bonus; const b = growLv(); saveGrow(false);
+  const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n + bonus; const b = growLv(); saveGrow(false); achCheck();
   const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
   return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・${bName} ${bonus}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
 }
@@ -2268,12 +2274,94 @@ $('#growbox').addEventListener('click', e => {
   buildGrow();
 });
 window.__grow = { data: grow, GR, dev: DEV, test: p => { growTest = p; }, build: () => buildGrow(), xpFinish, xpWatch }; // 測試用
+// ---------------- 成就（內容和規則在 achieve.js） ----------------
+try { const a = JSON.parse(localStorage.getItem('bm-ach') || '{}'); ach.got = a.got || {}; ach.n = a.n || {}; } catch (e) {}
+const saveAchLocal = () => { try { localStorage.setItem('bm-ach', JSON.stringify(ach)); } catch (e) {} };
+const toastEl = document.createElement('div'); toastEl.id = 'toast'; frame.appendChild(toastEl);
+const toastQ = []; let toastT = 0;
+function toastNext() {
+  if (toastT || !toastQ.length) return;
+  toastEl.innerHTML = toastQ.shift(); toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
+  toastT = setTimeout(() => { toastT = 0; toastEl.classList.remove('show'); toastNext(); }, 2800);
+}
+const MEDAL = (tier, on = true) => `<svg class="medal t${tier}${on ? '' : ' off'}" viewBox="0 0 24 24"><path d="M8 2h8l-2 6h-4z"/><circle cx="12" cy="15" r="7"/><path class="in" d="M12 11.2l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4z"/></svg>`;
+function achUnlock(...ids) { // 已經有的不會重複
+  const fresh = [...new Set(ids)].filter(id => AC.BY[id] && !ach.got[id]);
+  if (!fresh.length) return;
+  for (const id of fresh) ach.got[id] = Date.now();
+  saveAchLocal(); acctTouch('ach'); growDot();
+  if (fresh.length > 3) toastQ.push(`${MEDAL(1)}<div><b>達成 ${fresh.length} 個成就</b><small>到「我」分頁看</small></div>`); // 一次補很多個：合成一則
+  else for (const id of fresh) { const a = AC.BY[id]; toastQ.push(`${MEDAL(a.tier)}<div><small>成就達成・+${AC.TIER_XP[a.tier]} 經驗</small><b>${a.t}</b></div>`); }
+  toastNext();
+  if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
+}
+function achCheck() {
+  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist };
+  for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
+}
+function achAdd(key, d = 1) { const me_ = ach.n[DEV] ||= {}; me_[key] = (Number(me_[key]) || 0) + d; saveAchLocal(); acctTouch('achN'); achCheck(); }
+const achOff = () => !!lesson || !!drill || settings.demo || window.__recording; // 這些時候不算
+const achRec = () => (mA ||= { sm: 0, perf: 0, own: 0, fan: new Set(), back: 0, fpt: false, miss: 0, part: !!(scores[0] + scores[1] + games[0] + games[1] > 0), bad: false });
+function achHit(key, o, kmh) {
+  if (achOff()) { if (mA) mA.bad = true; return; }
+  const M = achRec();
+  if (o.quality === 'perfect') { M.perf++; if (M.perf === 20) achUnlock('perf20'); }
+  if (kmh >= 300) achUnlock('v300', ...(kmh >= 335 ? ['v335'] : []));
+  if (o.fancy) { M.fan.add(o.fancy); M.fpt = true; achUnlock(o.fancy, ...(M.fan.size === 3 ? ['f3'] : [])); }
+}
+function achWhiff() { if (achOff()) return; if (++achRec().miss === 3) achUnlock('whiff'); }
+function achPoint(i, w, reason) { // scores 已經加了這一分
+  if (achOff()) { (mA || achRec()).bad = true; return; }
+  if (!mA) { achRec(); mA.part = scores[0] + scores[1] + games[0] + games[1] > 1; }
+  const M = mA, k = me.lastKey, win = w === me && reason === '落地得分';
+  if (rallyHits >= 12) achUnlock('r12', ...(rallyHits >= 30 ? ['r30'] : []));
+  if (win) {
+    if (['smash', 'stick', 'slicesmash', 'jumpsmash'].includes(k)) { M.sm++; achAdd('smash'); if (M.sm === 8) achUnlock('sm8'); }
+    if (k === 'jumpsmash') achUnlock('jump');
+    if (k === 'net' || k === 'spin') achUnlock('net');
+    if (k === 'slicedrop' || k === 'slicesmash') achUnlock('slice');
+    if (k === 'kill') achUnlock('kill');
+    if (Math.min(COURT.halfW - Math.abs(shuttle.p.x), COURT.halfL - Math.abs(shuttle.p.z)) < 0.15) achAdd('line');
+  }
+  if (i === 0 && M.fpt) achUnlock('fpt');
+  if (i === 1 && shuttle.lastHitter === me) M.own++; // 自己打出界、掛網
+  M.fpt = false; M.miss = 0; M.back = Math.max(M.back, scores[1] - scores[0]);
+  if (style.total >= 6000) achUnlock('sty');
+}
+function achGame(i, cap) {
+  if (achOff() || !mA || mA.bad) return;
+  if (i === 0 && scores[1] === 0) achUnlock('zero');
+  if (i === 0 && mA.back >= 5) achUnlock('back5');
+  if (i === 1 && scores[0] === 0 && mRec && mRec.lv >= 10) achUnlock('z10');
+  if (scores[i] >= cap) achUnlock('cap1');
+  mA.back = 0;
+}
+function achMatch(won) {
+  const M = mA, lv = mRec ? mRec.lv : 0; mA = null;
+  if (achOff() || !M || M.bad || !won) return;
+  achAdd('win');
+  if (dbl()) achUnlock('dbl');
+  if (lv >= 10) achUnlock('w10');
+  if (!M.part && M.own === 0 && lv >= 3 && !dbl()) achUnlock('clean');
+}
+function buildAch() {
+  const n = Object.keys(ach.got).filter(k => AC.BY[k]).length;
+  const row = a => {
+    const on = !!ach.got[a.id], hide = a.hid && !on, pr = a.key && a.n > 1 && !on ? `${Math.min(a.n, AC.count(ach.n, a.key))} / ${a.n}` : on ? new Date(ach.got[a.id]).toLocaleDateString('sv') : '';
+    return `<div class="ac ${on ? '' : 'off'}">${MEDAL(a.tier, on)}<div class="grow"><b>${hide ? '？？？' : a.t}</b><small>${hide ? '達成才知道' : a.d}</small></div><span>${pr}</span></div>`;
+  };
+  $('#achbody').innerHTML = `<div class="dim">達成 ${n} / ${AC.LIST.length}・銅 +20、銀 +50、金 +150 經驗</div>` + AC.CATS.map((t, c) => { const L = AC.LIST.filter(a => a.cat === c); return `<div class="glabel">${t}　${L.filter(a => ach.got[a.id]).length} / ${L.length}</div><div class="list">${L.map(row).join('')}</div>`; }).join('');
+}
+$('#achopen').onclick = () => showTab('ach');
+$('#achback').onclick = () => showTab('mine');
+window.__ach = { AC, data: ach, unlock: achUnlock, check: achCheck, get m() { return mA; }, achPoint, achGame, achMatch, achHit, achWhiff }; // 測試用
+
 // ---------------- 生涯（企劃 §13.5，內容和規則在 career.js） ----------------
 try { career = JSON.parse(localStorage.getItem('bm-career') || '{}') || {}; } catch (e) {}
 const saveCareerLocal = () => { try { localStorage.setItem('bm-career', JSON.stringify(career)); } catch (e) {} };
 let carPick = null; // 地圖上點到的那一場
 const STAR = on => `<svg class="star${on ? ' on' : ''}" viewBox="0 0 24 24"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/></svg>`;
-const taskEl = document.createElement('div'); taskEl.id = 'ctask'; taskEl.className = 'layer'; frame.appendChild(taskEl);
+const taskEl = document.createElement('div'); taskEl.id = 'ctask'; taskEl.className = 'layer'; taskEl.style.display = 'none'; frame.appendChild(taskEl);
 function taskUI() {
   taskEl.style.display = carNow ? '' : 'none'; if (!carNow) return;
   const { m, c } = carNow, t = m.task, n = t.kind === 'streak' ? c.streak || 0 : Math.min(t.n, c[t.kind] || 0);
@@ -2296,7 +2384,7 @@ function carFinish(won) { // 記星星，回傳新拿到的星星給的經驗
   C.res = CR.result(C.m, won, C.c, scores);
   const old = career[C.m.id] || {}; C.first = won && !old.w;
   const add = ['w', 'm', 't'].filter(k => C.res[k] && !old[k]).length;
-  if (add) { career = CR.merge(career, { [C.m.id]: C.res }); saveCareerLocal(); acctTouch('career'); }
+  if (add) { career = CR.merge(career, { [C.m.id]: C.res }); saveCareerLocal(); acctTouch('career'); achCheck(); }
   C.add = add; return add * 20;
 }
 function starRow(C) {
@@ -2474,6 +2562,7 @@ function finishMachine() {
     const p = c.ok / c.n;
     return `<div style="background:hsl(${Math.round(p * 130)},62%,48%)">${Math.round(p * 100)}%<small>${c.ok}/${c.n}</small></div>`;
   }).join('');
+  if (m.k >= 20 && m.ok / m.k >= 0.8) achUnlock('mach');
   endLesson(); hideOverlays();
   $('#mstats').classList.remove('hidden');
 }
@@ -2647,8 +2736,9 @@ $('#acctbtn').onclick = async () => {
   try { if (I.signedIn) await signOut(); else await signIn(); }
   catch (e) { console.warn(e); $('#acctstatus').textContent = '登入沒有成功，可以再按一次'; }
 };
+setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV }, career }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV } }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
@@ -2660,13 +2750,16 @@ initAccount({
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
+    if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
     if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; growEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
+    setTimeout(() => { achCheck(); growDot(); }, 0);
     if (R.lessons) { for (const i of R.lessons) doneSet.add(i); saveDoneLocal(); buildPracticeLists(); $('#firsttip').style.display = doneSet.size ? 'none' : ''; }
   },
   replaceLocal: R => { // 換了別的帳號：這支手機的設定和進度換成那個人的（沒有就回到預設）
     for (const k of Object.keys(settings)) delete settings[k];
     Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), { v: 2, oppLv: 5, opp2Lv: 5, mateLv: 5, mc: { preset: 'corners', shots: ['clear', 'net'], cells: [0, 2, 6, 8], iv: 1.5, sp: 1, n: 20 } }, R.settings || {}, { demo: 0 });
+    ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
     career = R.career || {}; saveCareerLocal(); carNow = null; closeDlg(); taskUI();
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
     grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; growEdit = null; saveGrowLocal();

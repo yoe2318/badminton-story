@@ -162,6 +162,10 @@
   #dlg { position:absolute; inset:0; z-index:12; background:#0f172a66; display:flex; align-items:flex-end; } #dlg.hidden { display:none; }
   #dlg .box { margin:0 14px calc(90px + env(safe-area-inset-bottom)); flex:1; background:var(--panel); color:var(--ink); border-radius:14px; padding:14px 16px; box-shadow:0 6px 24px #0003; } #dlg .box b { color:var(--accent); font-size:15px; } #dlg .box p { margin:6px 0 8px; font-size:17px; line-height:1.6; min-height:54px; } #dlg .box .dim { display:block; text-align:right; font-size:12px; }
   #dlg button { position:absolute; right:14px; top:calc(14px + env(safe-area-inset-top)); font:inherit; font-size:14px; padding:8px 16px; border:0; border-radius:999px; background:var(--panel); color:var(--ink); }
+  .medal { width:34px; height:34px; flex:none; } .medal path { fill:#7f96b5; } .medal circle { fill:#c98a55; stroke:#9c6234; stroke-width:1.2; } .medal.t1 circle { fill:#c3cad3; stroke:#8d98a6; } .medal.t2 circle { fill:#f2b632; stroke:#c98a12; } .medal .in { fill:#ffffffc0; } .medal.off path, .medal.off circle { fill:#e4e9ef; stroke:#cfd7e0; } .medal.off .in { fill:#fff; }
+  .ac { display:flex; align-items:center; gap:10px; padding:10px 14px; border-bottom:1px solid var(--line); } .ac:last-child { border-bottom:0; } .ac .grow { flex:1; min-width:0; } .ac b { display:block; color:var(--ink); font-size:15px; } .ac small { font-size:12px; color:var(--dim); } .ac > span { font-size:12px; color:var(--dim); font-variant-numeric:tabular-nums; white-space:nowrap; } .ac.off b { color:var(--dim); }
+  #toast { position:absolute; z-index:20; top:108px; left:0; right:0; margin:0 auto; width:max-content; max-width:84%; display:flex; align-items:center; gap:10px; padding:8px 18px 8px 12px; border-radius:999px; background:#ffffffee; color:var(--ink); box-shadow:0 4px 16px #0003; pointer-events:none; opacity:0; } #toast .medal { width:30px; height:30px; } #toast b { display:block; font-size:15px; } #toast small { display:block; font-size:11.5px; color:#1b2430a0; }
+  #toast.show { animation:toast 2.8s ease-out forwards; } @keyframes toast { 0%{opacity:0; transform:translateY(-16px)} 10%{opacity:1; transform:none} 88%{opacity:1} 100%{opacity:0} }
   .brwrap { margin-top:14px; padding:12px 0 0; border-radius:14px; background:var(--panel); border:1px solid var(--line); overflow:hidden; }
   .bracket { display:block; width:100%; height:auto; -webkit-tap-highlight-color:transparent; }
   .bracket text { fill:var(--ink); font-weight:500; font-variant-numeric:tabular-nums; }
@@ -373,17 +377,25 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.19.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.20.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
       <div class="growbox" id="growbox"></div>
       <div class="glabel">獎盃</div>
       <div class="list" id="trophies"></div>
+      <div class="glabel">成就</div>
+      <div class="list"><button class="item" id="achopen"><span>成就<small>達成就有，會給經驗</small></span><span class="val" id="achval">›</span></button></div>
       <div class="glabel">設定</div>
       <div class="list setgroups"></div>
       <div class="glabel">其他</div>
       <div class="list"><button class="item" id="install"><span>安裝到主畫面<small>從桌面打開是全螢幕，沒網路也能玩</small></span><span class="val">›</span></button><button class="item" id="showhelp"><span>操作說明</span><span class="val">›</span></button></div>
+    </section>
+
+    <section class="tab" data-tab="ach" id="ach-tab" hidden>
+      <button class="back" id="achback"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>我</button>
+      <div class="tabtitle">成就</div>
+      <div id="achbody"></div>
     </section>
 
     <nav id="nav">
@@ -428,7 +440,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1190"></script>
+<script type="module" src="src/main.js?v=1200"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
