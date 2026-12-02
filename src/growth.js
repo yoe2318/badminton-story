@@ -11,7 +11,7 @@ export const ABIL = [
 function pct(v) { return `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(1)}%`; }
 export const MAX = 20, MAX_LV = 50;
 export const need = lv => 100 + 10 * lv;                         // 從 lv 升到 lv+1
-export const pointsOf = lv => lv - 1 + 3 * Math.floor(lv / 5) + Math.floor(lv / 10) + (lv >= 50 ? 1 : 0); // 到這一級總共有幾點：每級 1，5 的倍數再 3、10 的倍數再 4、50 級再 5（滿級 85，2026-12-01 使用者要求）
+export const pointsOf = lv => lv - 1 + 4 * Math.floor(lv / 5) + Math.floor(lv / 10) + (lv >= 50 ? 6 : 0); // 到這一級總共有幾點：每級 1，5 的倍數再 4、10 的倍數再 5、50 級再 11（滿級 100；2026-12-02 使用者要求，原本 85）
 export const total = G => Object.values(G.xp).reduce((a, x) => a + (Number(x) || 0), 0);
 export function levelOf(xp) {
   let lv = 1;

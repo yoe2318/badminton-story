@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1260';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1260';
-import { attachGesture, chargeOf } from './gesture.js?v=1260';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1260';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1260';
-import { buildArena } from './arena.js?v=1260';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1260';
-import * as TN from './tourney.js?v=1260';
-import { drawBracket, matchAt } from './bracket.js?v=1260';
-import * as GR from './growth.js?v=1260';
-import * as CR from './career.js?v=1260';
-import * as AC from './achieve.js?v=1260';
-import * as SH from './shop.js?v=1260';
-import * as SK from './skill.js?v=1260';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1260';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1270';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1270';
+import { attachGesture, chargeOf } from './gesture.js?v=1270';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1270';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1270';
+import { buildArena } from './arena.js?v=1270';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1270';
+import * as TN from './tourney.js?v=1270';
+import { drawBracket, matchAt } from './bracket.js?v=1270';
+import * as GR from './growth.js?v=1270';
+import * as CR from './career.js?v=1270';
+import * as AC from './achieve.js?v=1270';
+import * as SH from './shop.js?v=1270';
+import * as SK from './skill.js?v=1270';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1270';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -75,7 +75,7 @@ const grow = { xp: {}, pts: {}, sk: [] }; // sk＝帶上場的絕招； // xp＝
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => !!growTest || (!settings.demo && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
 const gv = (a, k) => (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k, grow.pts.pow)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
-const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea') - (st(a).eye ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0);
+const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea') - (st(a).eye || st(a).kagami ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0) - (st(a).shinko ? 0.1 : 0) + (st(a).blind ? 0.1 : 0);
 const st = a => (a.st ||= {}); // 身上的狀態（絕招的加成和削減）
 const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
@@ -352,7 +352,7 @@ function relOf(a, p) { return { lat: (p.x - a.pos.x) * a.side, fwd: (a.pos.z - p
 // 打得到的距離跟高度有關：頭上要站到球下面；腰部手伸出去；低球可以跨步
 function reachR(y) { return y >= 2.2 ? 0.95 : y >= 1.0 ? 1.25 : 1.6; }
 function reachOf(a, p) {
-  const pr = st(a).press ? 0.82 : 1; // 壓制：伸拍短一成
+  const pr = (st(a).press ? 0.82 : 1) * (st(a).swallow ? 1.25 : 1) * (st(a).shinko ? 1.3 : 1); // 壓制：伸拍短；飛燕、神行：搆得遠
   const fast = Math.hypot(shuttle.v.x, shuttle.v.y, shuttle.v.z) > 15 && p.y < 2.2; // 接殺：重心壓低、跨一步伸拍，左右搆得比較遠
   const killable = !fast && p.y > 1.55 && p.y < 3.0 && Math.abs(p.z) < 2.3; // 網前比網高：右腳往前跨一步撲，搆得比較遠
   const d = Math.hypot(p.x - a.pos.x, p.z - a.pos.z), R = (reachR(p.y) + (fast ? 0.45 : 0) + (killable ? 0.5 : 0)) * pr, r = relOf(a, p);
@@ -519,20 +519,37 @@ const RECOVER_PACE = { clear: 1.4, lift: 1.4, lserve: 1.4, aclear: 1.1, net: 0.8
 const rearScissor = p => (p.y >= 2.3 && Math.abs(p.z) > 4.6 ? 0.2 : 0);
 const DROP_KEYS = new Set(['fastdrop', 'slowdrop', 'slicedrop']), NET3 = new Set(['net', 'spin', 'cross']);
 function hit(a, key, o) {
+  if (st(a).jinrai && !SHOTS[key].serve && !SMASHES.has(key) && key !== 'kill') key = 'drive'; // 迅雷：救起來直接平抽
+  const cnt = st(a).counter, kag = st(a).kagami2;
+  { const s = st(a); if (s.counter || (s.hawkeye && SMASHES.has(key)) || (s.kagami2 && (NET3.has(key) || DROP_KEYS.has(key)))) o = { ...o, quality: 'perfect' }; } // 反雷、鷹眼、鏡花：必定完美
   const spec = SHOTS[key];
   const inTumble = !!shuttle.tumble; // 來球在翻滾（對手放網）：撲的話用刷的
   let opp = other(a);
   const mine = !spec.serve && !!skS(a), perf = o.quality === 'perfect', foeS = oppsOf(a), SM = SMASHES.has(key);
   shuttle.stun = false; if (mine) qiAdd(a, SK.QI.hit + (perf ? SK.QI.perfect : 0)); skStamina(a);
-  const eyeBy = SM && !lesson ? foeS.find(b => skS(b) && fire(b, 'rea')) : null; // 心眼：對手殺球
+  let comboDelay = 0, cOpp = null; // 對手接這一拍時的聯合技
+  if (!lesson && !spec.serve) for (const b of foeS) {
+    if (!skS(b)) continue;
+    const ck = (SM && (fireCombo(b, 'oppSmash') || fireCombo(b, 'oppAtk'))) || (DROP_KEYS.has(key) && fireCombo(b, 'oppAtk')) || (['clear', 'aclear', 'lift', 'push'].includes(key) && fireCombo(b, 'oppHigh'));
+    if (!ck) continue; cOpp = b; const s = st(b);
+    if (ck === 'pow+rea') s.counter = 1; if (ck === 'tec+rea') { s.kagami = 1; s.kagami2 = 1; } if (ck === 'spd+rea') s.shinko = 1; if (ck === 'spd+jmp') s.swallow = 1;
+    if (ck === 'rea+jmp') { s.hawkeye = 1; if (b === me) fancySlowUntil = Math.max(fancySlowUntil, performance.now() + 400); }
+    break;
+  }
+  const eyeBy = SM && !lesson && !cOpp ? foeS.find(b => skS(b) && fire(b, 'rea')) : null; // 心眼：對手殺球
   if (eyeBy) st(eyeBy).eye = 1;
   if (st(a).gale === 2) { for (const b of foeS) st(b).rattle = 1; st(a).gale = 1; } // 疾風救到遠球：對手下一拍亂
   const errSt = (st(a).phantom ? 0.5 : 1) * (st(a).rattle ? 1.4 : 1);
   if (st(a).confuse && o.hold) o = { ...o, hold: false }; // 迷惑：打不出停頓假動作
   hitStates(a);
-  const skPow = mine && perf && SM && fire(a, 'pow');
+  const tenrai = st(a).tenrai; st(a).tenrai = 0; st(a).tenraiNow = tenrai;
+  const ckHit = mine && ((perf && SM && fireCombo(a, 'smash')) || (key === 'jumpsmash' && comboOf(a) === 'tec+jmp' && fireCombo(a, 'jump')));
+  if (kag && (NET3.has(key) || DROP_KEYS.has(key))) comboDelay += 0.25;
+  if (ckHit === 'pow+tec') { shuttle.vanish = simT + (a === me ? 0.35 : 0.2); comboDelay += a === me ? 0.35 : 0.2; for (const b of foeS) st(b).numb = 3; }
+  if (ckHit === 'tec+jmp') { comboDelay += 0.25; for (const b of foeS) st(b).fakeX = -Math.sign(o.aimX || 0.5); }
+  const skPow = mine && perf && SM && !ckHit && fire(a, 'pow');
   const skTec = mine && perf && (DROP_KEYS.has(key) || NET3.has(key)) && fire(a, 'tec');
-  const skJmp = mine && key === 'jumpsmash' && fire(a, 'jmp');
+  const skJmp = mine && key === 'jumpsmash' && !ckHit && !tenrai && fire(a, 'jmp');
   const gTec = clamp(gv(a, 'tec'), -2, 2), edge = 0.3 - 0.08 * gTec; // 技巧：角度刁不刁（最貼邊線幾公尺、斜線多斜、殺球和小球多淺、劈球弧度）
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
   let tx = o.tx ?? clamp(o.aimX ?? 0, -1, 1) * 2.2;
@@ -570,7 +587,9 @@ function hit(a, key, o) {
     sp2 = { ...spec, angle: ang };
   }
   if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
-  if ((skPow || eyeBy) && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v * (skPow ? 1.08 : 1) * (eyeBy ? 0.88 : 1)) }; // 雷霆更快、被看穿變慢
+  { const k = (skPow ? 1.08 : 1) * (eyeBy ? 0.88 : 1) * (tenrai ? 1.1 : 1) * (ckHit === 'pow+tec' ? 1.08 : 1) * (cnt ? 1.2 : 1) * (st(a).armor && SM ? 1.1 : 1); if (k !== 1 && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v * k) }; }
+  if (cnt) for (const b of foeS) st(b).numb = 3;
+  if (st(a).jinrai) { for (const b of foeS) { st(b).numb = 3; st(b).numbHard = 1; } st(a).jinrai = 0; } // 雷霆更快、被看穿變慢
   if ((gTec > 0 || skJmp) && spec.big && key !== 'kill') sp2 = { ...sp2, step: 0.12 }; // 技巧高：過不了網時一點一點拉深，留在最陡的角度
   if (window.__ptLog) a.lastAim = [+tx.toFixed(2), +depth.toFixed(2), o.quality, +shuttle.p.y.toFixed(1)]; // 測試用
   let res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1));
@@ -617,7 +636,7 @@ function hit(a, key, o) {
   if (skPow) { shuttle.stun = true; for (const b of foeS) st(b).numb = 3; }
   if (skTec) { st(a).phantom = 2; for (const b of foeS) st(b).confuse = 1; }
   if (skJmp) { st(a).hang = 1; for (const b of foeS) st(b).press = 1; }
-  a.jumpHang = skJmp ? 0.1 : 0;
+  a.jumpHang = tenrai ? 0.15 : skJmp ? 0.1 : 0;
   if (carNow && a === me && shuttle.lastHitter === cpu && CR.KEYS.smash.has(cpu.lastKey)) carCount('ret'); // 生涯任務：接起殺球
   Object.assign(shuttle, { held: false, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
@@ -653,18 +672,19 @@ function hit(a, key, o) {
   opp.letGo = false;
   opp.stand = standFor(opp, opp.plan); if (simT - (opp.splitT ?? -9) > 0.4) opp.splitT = simT; // 已經提早墊步就不再跳一次
   staminaHit(a, key, o);
-  if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold && eyeBy !== opp ? 0.15 : 0) + 0.1 * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
+  if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold && eyeBy !== opp ? 0.15 : 0) + (st(opp).calm ? 0 : 0.1) * tiredOf(opp); // 對手停頓假動作：慢一拍；累了也慢
   if (lesson && opp === cpu) { opp.plan = null; opp.letGo = true; }
   else if (auto(opp)) {
     const D = dOf(opp);
-    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + 0.1 * tiredOf(opp);
+    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + (st(opp).calm ? 0 : 0.1) * tiredOf(opp) + comboDelay;
     const out = !inBounds(res.sim.land.x, res.sim.land.z, opp.side, spec.serve, a.pos.x);
     opp.letGo = out && Math.random() < D.readOut;
     if (!opp.letGo) { opp.swingT = opp.plan.t; opp.low = opp.plan.kind !== 'high'; opp.jumpT = opp.plan.t; opp.jumpRise = 0.275; opp.swingKind = strokeOf({ pos: opp.stand, side: opp.side }, opp.plan); aiPreChoose(opp); opp.contactP = { x: opp.plan.x, y: opp.plan.y, z: opp.plan.z }; opp.lungeAt = relOf({ pos: opp.stand, side: opp.side }, opp.plan); opp.lunge = opp.plan.y < 2.2 && Math.hypot(opp.plan.x - opp.stand.x, opp.plan.z - opp.stand.z) > 0.8; }
   }
   if (eyeBy) { if (eyeBy === me) fancySlowUntil = Math.max(fancySlowUntil, performance.now() + 200); fxPlay('rea', fxOf(eyeBy, 'rea'), null, eyeBy); } else if (SM && opp === me && fxOf(me, 'rea') === 1) fxPlay('rea', 1);
   skGale(opp);
-  if (opp.plan && !opp.letGo) planFootwork(opp);
+  if (st(opp).fakeX && opp.plan && !opp.letGo) { const fx0 = st(opp).fakeX; st(opp).fakeX = 0; opp.fw = planRecover(opp, { x: clamp(opp.pos.x + fx0 * 1.2, -2.8, 2.8), z: opp.pos.z }, simT + 0.05, false, undefined, 0.8); } // 月影：先往反方向
+  else if (opp.plan && !opp.letGo) planFootwork(opp);
   if (dbl()) doublesPositions(a, key, opp);
   phase = 'rally';
   const kmh = Math.round(Math.hypot(res.v.x, res.v.y, res.v.z) * 3.6);
@@ -800,7 +820,8 @@ function aiPreChoose(a) {
   try { let t = !lesson && Math.random() < D.tactic ? aiTactic(a, D) : { key: aiChoose(a) }; if (!lesson) t = personalize(a, t); if (!lesson && D.atk) t = attackBias(a, t, D.atk); a.preT = t; a.preKey = t.key; }
   finally { Object.assign(shuttle.p, saved); a.pos.x = savedPos.x; a.pos.z = savedPos.z; }
   if (Math.abs(c.z) < 0.6 && c.y < 0.9 && (a.preKey === 'lift' || a.preKey === 'push')) a.preKey = 'net'; // 貼網低球：放網
-  a.jumpH = a.preKey === 'jumpsmash' ? 0.6 : Math.max(ATTACK_KEYS.has(a.preKey) ? clamp((c.y - 2.6) * 0.8, 0, 0.4) : 0, rearScissor(c));
+  if (a.preKey === 'jumpsmash' && skS(a) && SK.COMBOS[comboOf(a)]?.on === 'jump' && comboOf(a) === 'pow+jmp' && fireCombo(a, 'jump')) st(a).tenrai = 1;
+  a.jumpH = a.preKey === 'jumpsmash' ? 0.6 + (st(a).tenrai ? 0.3 : 0) : Math.max(ATTACK_KEYS.has(a.preKey) ? clamp((c.y - 2.6) * 0.8, 0, 0.4) : 0, rearScissor(c));
   a.jumpH *= 1 - 0.25 * tiredOf(a); // 累了跳不高
   if (a.jumpH > 0 && growTest) a.jumpH = Math.max(0.04, a.jumpH + 0.075 * gv(a, 'jmp'));
   if (a.preKey === 'lift' && ['net', 'bnet', 'under', 'bunder', 'side', 'bside'].includes(a.swingKind)) a.swingKind = a.swingKind[0] === 'b' ? 'blift' : 'lift';
@@ -834,7 +855,7 @@ function aiTryHit(a) {
       quality = 'poor'; slip = true;                                              // 打到框：勉強、亂飛
     }
   }
-  const opp = oppView(a);
+  const opp0 = oppView(a), dc = st(a).decoy, opp = dc ? { ...opp0, pos: { x: dc.x, z: dc.z } } : opp0; // 分身：以為你在殘影那裡
   const smart = Math.random() < D.tactic; // 打空檔的機率照級數（以前 4 級以上每球都打空檔）
   let aimX = smart ? -Math.sign(opp.pos.x || rand(-1, 1)) * rand(0.45, 1) : rand(-0.6, 0.6);
   if (Math.random() < D.backhand) aimX = -opp.side * rand(0.7, 1); // 打對手的反手邊
@@ -846,6 +867,7 @@ function aiTryHit(a) {
   if (pk && (SHOTS[pk].big && pk !== 'kill' ? shuttle.p.y >= 2.0 : true) && !(pk === 'kill' && shuttle.p.y < 1.0)) {
     t = { ...(pt && pt.key === pk ? pt : {}), key: pk, aimX, depthFrac: SHORT_KEYS.has(pk) ? rand(0, 0.45) : smart ? rand(0.55, 1) : rand(0.1, 1) };
   }
+  if (dc) { const spec2 = SHOTS[t.key]; t = { ...t, aimX: clamp(dc.x / 2.2, -1, 1), depthFrac: spec2 ? clamp((Math.abs(dc.z) - spec2.depth[0]) / Math.max(0.1, spec2.depth[1] - spec2.depth[0]), 0, 1) : t.depthFrac }; }
   if (!lesson && !pk) t = personalize(a, t);
   if (!lesson && !pk && D.atk) t = attackBias(a, t, D.atk);
   if (tightLow && (t.key === 'lift' || t.key === 'push')) t = { ...t, key: Math.random() < 0.3 ? 'spin' : 'net', depthFrac: rand(0, 0.4) };
@@ -893,6 +915,7 @@ function humanSwing(g) {
   me.jumpH *= 1 - 0.25 * tiredOf(me); // 累了跳不高
   if (killJump) me.jumpH = clamp(me.aimP.y - 2.15, 0.12, 0.45);
   if (me.jumpH > 0) me.jumpH = Math.max(0.04, me.jumpH + 0.075 * gv(me, 'jmp')); // 彈跳能力
+  if (k0 === 'jumpsmash' && fireCombo(me, 'jump') === 'pow+jmp') { me.jumpH += 0.3; st(me).tenrai = 1; } // 天雷
   const rise = killJump ? Math.max(0.15, waitKill) : me.jumpH > 0 ? (k0 === 'jumpsmash' ? 0.18 : 0.1) : 0.05;
   me.jumpRise = Math.max(0.05, rise); me.jumpT = simT + rise; me.swingT = simT + Math.max(rise, waitKill);
   pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0 };
@@ -1170,7 +1193,7 @@ function point(w, reason) {
   $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : '電腦得分'}・${reason}`;
   $('#banner').style.color = i === 0 ? '#ff8a7a' : '#9fd0ff';
   const need = settings.games === 3 ? 2 : 1;
-  if (gameWon) { mSk.sta = cSk.sta = false; achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
+  if (gameWon) { mSk.sta = cSk.sta = false; for (const a of actors) { const s = st(a); s.light = s.march = s.calm = 0; } achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
   const won = gameWon && games[i] >= need;
   if (gameWon && !won) { // 這局結束、比賽還沒結束：換場、勝方下一局先發
     const n = games[0] + games[1];
@@ -1229,12 +1252,13 @@ function tiredOf(a) { return settings.stamina ? clamp((50 - (a.stam ?? 100)) / 5
 function staminaHit(a, key, o) {
   if (!stamOn()) return;
   const L = a.lungeAt, deep = a.lunge && L ? clamp(Math.hypot(L.lat, L.fwd) - 0.6, 0.3, 1.2) : 0; // 跨多深
-  stamAdd(a, -(STAM_COST[key] ?? STAM.base) - Math.min(0.8, a.jumpH || 0) * STAM.jump - deep * STAM.lunge - (o.fancy === 'dive' ? STAM.dive : o.fancy ? STAM.fancy : 0));
+  if (st(a).armor || st(a).tenraiNow) return; // 雷甲、天雷：這拍不扣
+  stamAdd(a, -(STAM_COST[key] ?? STAM.base) - (st(a).light ? 0 : Math.min(0.8, a.jumpH || 0) * STAM.jump) - deep * STAM.lunge - (o.fancy === 'dive' ? STAM.dive : o.fancy ? STAM.fancy : 0));
 }
 function staminaMove(a, dist) { // 每公尺扣的跟速度平方成正比
   if (!stamOn()) return;
   const v = dist / DT / Math.max(0.8, a.spdK || 1); // 跑得快的人（強度高）體能也好：照自己的速度比
-  stamAdd(a, v < 0.5 ? STAM.rest * DT : -dist * (STAM.mv0 + STAM.mv2 * v * v));
+  stamAdd(a, v < 0.5 ? STAM.rest * DT : -dist * (STAM.mv0 + STAM.mv2 * v * v) * (st(a).march ? 0.5 : 1));
 }
 function staminaPoint() { if (stamOn()) for (const a of actors) stamAdd(a, STAM.point + STAM.hit * Math.min(rallyHits, 40) + STAM.long * clamp(rallyHits - 8, 0, 25) + STAM.pk * (stamCap(a) - (a.stam ?? 100))); } // 越累回得越多
 
@@ -1367,7 +1391,7 @@ function planFootwork(a) {
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
 
-const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? 0.88 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
+const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a);
@@ -2351,23 +2375,47 @@ function fire(a, k) { // 條件已經到了：看有沒有帶、氣夠不夠（�
   if (!window.__recording || window.__skShow) showName(k, a !== me);
   skUI(); return true;
 }
+const comboOf = a => (window.__noCombo ? null : a === me ? (growOn() ? SK.comboKey(skSel().filter(k => SK.awake(skPts(), k))) : null) : a === cpu ? SK.comboKey(bossSk) : null);
+function fireCombo(a, on) { // 條件到了：看這組是不是這種條件、氣有沒有滿（手按要先按「合」）
+  const S = skS(a), key = comboOf(a); if (!S || !key || SK.COMBOS[key].on !== on || S.qi < SK.COMBO_COST) return null;
+  if (a === me && skManual() && !S.armed.has('combo')) return null;
+  S.qi = 0; S.armed.delete('combo'); S.combo = (S.combo || 0) + 1;
+  const [k1, k2] = key.split('+'), C = SK.COMBOS[key];
+  if (!window.__recording || window.__skShow) {
+    skName.innerHTML = `${a !== me ? '對手・' : ''}<span style="color:${SK.SKILLS[k1].col}">${C.t[0]}</span><span style="color:${SK.SKILLS[k2].col}">${C.t[1]}</span><small>聯合技</small>`;
+    skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show');
+    if (settings.skFx ?? 2) { ringFx(a.pos.x, 0.03, a.pos.z, SK.SKILLS[k1].col, 1.8, 0.7); ringFx(a.pos.x, 0.03, a.pos.z, SK.SKILLS[k2].col, 1.3, 0.7, 0, 0.12); for (let i = 0; i < 26; i++) { const an = Math.random() * 6.28; emit(a.pos.x + Math.cos(an) * 0.6, rand(0.1, 1.8), a.pos.z + Math.sin(an) * 0.6, Math.cos(an) * 1.2, rand(0.5, 1.5), Math.sin(an) * 1.2, rand(0.5, 0.9), i % 2 ? SK.SKILLS[k1].col : SK.SKILLS[k2].col); } }
+    if (a === me) fancySlowUntil = Math.max(fancySlowUntil, performance.now() + 260);
+  }
+  skUI(true); return key;
+}
 function skStamina(a) { // 不倒：體力低於 20（手按預備後一樣等到低於 20）
+  const S0 = skS(a);
+  if (S0 && stamOn() && !S0.sta && (a.stam ?? 100) < 20) { // 聯合技先
+    const ck = fireCombo(a, 'tired');
+    if (ck) { S0.sta = true; const heal = { 'pow+sta': 40, 'sta+jmp': 35 }[ck] || 30; a.stam = Math.min(stamCap(a), a.stam + heal); const s = st(a); if (ck === 'pow+sta') s.armor = 1; if (ck === 'sta+jmp') s.light = 1; if (ck === 'spd+sta') s.march = 1; if (ck === 'sta+rea') s.calm = 1; if (ck === 'tec+sta') for (const b of oppsOf(a)) st(b).blind = 3; fxPlay('sta', 2, null, a); return true; }
+  }
   const S = skS(a); if (!S || !stamOn() || S.sta || !skHas(a, 'sta') || (a.stam ?? 100) >= 20 || !fire(a, 'sta')) return false;
   S.sta = true; a.stam = Math.min(stamCap(a), a.stam + 25); st(a).iron = 3; for (const b of oppsOf(a)) st(b).panic = 1;
   fxPlay('sta', fxOf(a, 'sta'), null, a); return true;
 }
 function skGale(a) { // 疾風：這一球要跑很遠（先記 2，救到才擾亂對手）
   if (!skS(a) || !a.plan || a.letGo || !a.stand || st(a).gale) return;
-  if (Math.hypot(a.stand.x - a.pos.x, a.stand.z - a.pos.z) < 2.5 || !fire(a, 'spd')) return;
+  if (Math.hypot(a.stand.x - a.pos.x, a.stand.z - a.pos.z) < 2.5) return;
+  const ck = fireCombo(a, 'run');
+  if (ck === 'spd+pow') st(a).jinrai = 1;
+  if (ck === 'spd+tec') { for (const b of oppsOf(a)) st(b).decoy = { ...a.stand }; decoyFx(a); }
+  if (!ck && !fire(a, 'spd')) return;
   st(a).gale = 2; a.spdK = spdK(a);
 }
 // 狀態：照「自己打幾拍」或「幾分」消掉
 function hitStates(a) { // 這個人打了一拍
-  const s = st(a); s.confuse = s.rattle = s.press = 0;
-  if (s.numb) s.numb--; if (s.phantom) s.phantom--;
+  const s = st(a); s.confuse = s.rattle = s.press = s.decoy = s.swallow = s.shinko = s.counter = s.hawkeye = s.kagami2 = 0;
+  if (s.numb) s.numb--; else s.numbHard = 0; if (s.phantom) s.phantom--; if (s.blind) s.blind--;
+  if (!s.decoy) decoyMesh.visible = false;
   for (const b of oppsOf(a)) st(b).hang = 0; // 跳殺被接起來：滯空的加成結束
 }
-function pointStates() { for (const a of actors) { const s = st(a); a.st = { iron: Math.max(0, (s.iron || 0) - 1), panic: s.panic === 1 ? 2 : 0, numb: 0 }; } } // panic：觸發的那一分剩下＋下一分
+function pointStates() { for (const a of actors) { const s = st(a); a.st = { iron: Math.max(0, (s.iron || 0) - 1), panic: s.panic === 1 ? 2 : 0, numb: 0, light: s.light, march: s.march, calm: s.calm }; } decoyMesh.visible = false; shuttle.vanish = 0; } // panic：觸發的那一分剩下＋下一分
 const ST_TXT = { gale: ['疾風', 1], phantom: ['幻影', 1], iron: ['不倒', 1], eye: ['心眼', 1], hang: ['滯空', 1], numb: ['麻痺', 0], confuse: ['迷惑', 0], rattle: ['擾亂', 0], panic: ['焦躁', 0], press: ['壓制', 0] };
 const stChips = a => Object.entries(ST_TXT).filter(([k]) => st(a)[k]).map(([k, [t, g]]) => `<i class="${g ? 'up' : 'dn'}">${t}${k === 'numb' || k === 'phantom' ? ' ' + st(a)[k] : ''}</i>`).join('');
 let stSig = '';
@@ -2384,16 +2432,18 @@ let skSig = '';
 function skUI(force) {
   if (!mSk) return;
   const on = growOn() && !lesson && !drill && homeEl.classList.contains('hidden') ? skSel().filter(k => SK.awake(skPts(), k)) : [], man = skManual();
-  const sig = on.map(k => `${k}${mSk.armed.has(k) ? 1 : 0}${mSk.qi >= SK.SKILLS[k].cost ? 1 : 0}`).join() + Math.round(mSk.qi) + man;
+  const sig = (mSk.armed.has('combo') ? 'C' : '') + on.map(k => `${k}${mSk.armed.has(k) ? 1 : 0}${mSk.qi >= SK.SKILLS[k].cost ? 1 : 0}`).join() + Math.round(mSk.qi) + man;
   if (!force && sig === skSig) return; skSig = sig;
   skBar.style.display = on.length ? '' : 'none'; skBar.querySelector('i').style.width = mSk.qi + '%';
   skBtns.style.display = on.length && man ? '' : 'none';
-  if (on.length && man) skBtns.innerHTML = on.map(k => { const S = SK.SKILLS[k], u = Math.min(1, mSk.qi / S.cost); return `<button data-k="${k}" class="${mSk.armed.has(k) ? 'on' : ''}" ${u < 1 && !mSk.armed.has(k) ? 'disabled' : ''} style="--c:${S.col};--u:${Math.round(u * 360)}deg"><span>${S.t}</span></button>`; }).join('');
+  const ck = comboOf(me), cu = Math.min(1, mSk.qi / SK.COMBO_COST);
+  if (on.length && man) skBtns.innerHTML = (ck ? `<button data-k="combo" class="cb ${mSk.armed.has('combo') ? 'on' : ''}" ${cu < 1 && !mSk.armed.has('combo') ? 'disabled' : ''} style="--c:#ffcf5a;--u:${Math.round(cu * 360)}deg"><span>合</span></button>` : '') + on.map(k => { const S = SK.SKILLS[k], u = Math.min(1, mSk.qi / S.cost); return `<button data-k="${k}" class="${mSk.armed.has(k) ? 'on' : ''}" ${u < 1 && !mSk.armed.has(k) ? 'disabled' : ''} style="--c:${S.col};--u:${Math.round(u * 360)}deg"><span>${S.t}</span></button>`; }).join('');
 }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) skBtns.addEventListener(ev, e => e.stopPropagation());
 skBtns.addEventListener('click', e => {
   e.stopPropagation(); const b = e.target.closest('button'); if (!b || b.disabled) return;
-  const k = b.dataset.k; if (mSk.armed.has(k)) mSk.armed.delete(k); else if (mSk.qi >= SK.SKILLS[k].cost) mSk.armed.add(k);
+  const k = b.dataset.k, cost = k === 'combo' ? SK.COMBO_COST : SK.SKILLS[k].cost; if (mSk.armed.has(k)) mSk.armed.delete(k); else if (mSk.qi >= cost) mSk.armed.add(k);
+  if (k === 'combo') skStamina(me);
   if (k === 'sta') skStamina(me);
   skUI(true);
 });
@@ -2485,6 +2535,8 @@ function boltFx(x, y, z, n, size, delay = 0, up = false) { // 幾道鋸齒閃電
 }
 const rate = (dt, n) => { const v = dt * n; return Math.floor(v) + (Math.random() < v % 1 ? 1 : 0); }; // 每秒 n 個（跟螢幕更新率無關）
 function flashFx(p, col, k) { flash.position.set(p.x, p.y, p.z); flash.visible = true; flashT = 0; flashMax = k; flashMat.color.set(col); }
+const decoyMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.1, 4, 10), noOutline(new THREE.MeshBasicMaterial({ color: 0xc79bff, transparent: true, opacity: 0.35, depthWrite: false }))); decoyMesh.visible = false; scene.add(decoyMesh);
+function decoyFx(a) { decoyMesh.position.set(a.stand.x, 0.85, a.stand.z); decoyMesh.visible = (settings.skFx ?? 2) > 0; for (let i = 0; i < 16; i++) emit(a.pos.x, rand(0.2, 1.6), a.pos.z, rand(-0.6, 0.6), rand(0, 0.6), rand(-0.6, 0.6), 0.6, 0xc79bff); }
 const eyeEl = document.createElement('div'); eyeEl.id = 'eyefx'; frame.appendChild(eyeEl);
 function fxPlay(k, lv, at, who = me) {
   if (!lv) return;
@@ -2633,7 +2685,7 @@ function buildSk() {
     const S = SK.SKILLS[k], v = P[k] || 0, lv = SK.level(P, k), on = sel.includes(k), nm = GR.ABIL.find(a => a.k === k).t;
     const right = skEdit ? (lv === 2 ? `<button class="btn sub" data-sk="${k}" ${!on && sel.length >= SK.SLOTS ? 'disabled' : ''}>${on ? '取消' : '帶上'}</button>` : `<span class="tag">${v} / 20</span>`) : `<span class="tag ${on ? 'on' : ''}">${on ? '帶上場' : lv === 2 ? '已覺醒' : lv === 1 ? `小特效・${v} / 20` : `${v} / 20`}</span><button class="btn sub" data-try="${k}">試看</button>`;
     return `<div class="sk ${lv === 2 ? '' : 'off'}"><i style="background:${S.col}"></i><div class="grow"><b>${S.t}<small>${nm}・氣 ${S.cost}</small></b><small class="up">自己：${S.up}</small><small class="dn">對手：${S.dn}</small><small>${S.d}</small></div>${right}</div>`;
-  }).join('') + `<p class="dim">能力點到 15 有小特效，點滿 20 覺醒；裝備的加成不算。覺醒的選 2 個帶上場，氣從打球累積。</p>` + (skEdit ? '<div class="btnrow2"><button class="btn sub" data-sks="cancel">取消</button><button class="btn main" data-sks="save">儲存</button></div>' : any ? '<button class="btn sub" data-sks="edit" style="width:100%">編輯</button>' : '');
+  }).join('') + (() => { const ck = SK.comboKey(sel), C = ck && SK.COMBOS[ck], [c1, c2] = ck ? ck.split('+') : []; return `<div class="cbox">${C ? `<b><span style="color:${SK.SKILLS[c1].col}">${C.t[0]}</span><span style="color:${SK.SKILLS[c2].col}">${C.t[1]}</span>　聯合技</b><small>${SK.SKILLS[c1].t}＋${SK.SKILLS[c2].t}・氣 100・${C.when}</small><small>${C.d}</small>` : '<b>聯合技</b><small>帶上兩個絕招就有那一組的聯合技，氣要滿 100</small>'}<details><summary>15 組一覽</summary>${Object.entries(SK.COMBOS).map(([k, c]) => { const [x, y] = k.split('+'); return `<div class="crow"><b>${c.t}</b><span>${SK.SKILLS[x].t}＋${SK.SKILLS[y].t}・${c.when}</span><small>${c.d}</small></div>`; }).join('')}</details></div>`; })() + `<p class="dim">能力點到 15 有小特效，點滿 20 覺醒；裝備的加成不算。覺醒的選 2 個帶上場，氣從打球累積。</p>` + (skEdit ? '<div class="btnrow2"><button class="btn sub" data-sks="cancel">取消</button><button class="btn main" data-sks="save">儲存</button></div>' : any ? '<button class="btn sub" data-sks="edit" style="width:100%">編輯</button>' : '');
 }
 $('#skbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -2653,7 +2705,7 @@ function skNotice(old) { // 點數存檔時：到 15、20 的提示；覺醒了�
   toastNext();
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
 }
-window.__skill = { SK, fire: k => fire(me, k), get s() { return mSk; }, get c() { return cSk; }, st, boss: l => { bossSk = l; }, fxOf, fxPlay, fxLv, preview, skStamina: () => skStamina(me), skOn, skUI, fxTick, emitN: () => fxDots.list.filter(p => p.l > 0).length + fxFeathers.list.filter(p => p.l > 0).length }; // 測試用
+window.__skill = { comboOf, fireCombo, SK, fire: k => fire(me, k), get s() { return mSk; }, get c() { return cSk; }, st, boss: l => { bossSk = l; }, fxOf, fxPlay, fxLv, preview, skStamina: () => skStamina(me), skOn, skUI, fxTick, emitN: () => fxDots.list.filter(p => p.l > 0).length + fxFeathers.list.filter(p => p.l > 0).length }; // 測試用
 
 // ---------------- 商店（企劃 §13.7，商品和規則在 shop.js） ----------------
 try { const s = JSON.parse(localStorage.getItem('bm-shop') || '{}'); shop.own = s.own || {}; shop.eq = s.eq || {}; } catch (e) {}
@@ -3072,6 +3124,7 @@ function render(rdt) {
   }
   const p = shuttle.p;
   shuttleMesh.position.set(p.x, p.y, p.z);
+  const hidden = shuttle.vanish && simT < shuttle.vanish; shuttleMesh.visible = !hidden && !drill; trail.visible = !hidden; if (hidden && !shuttle.wasHidden && (settings.skFx ?? 2)) for (let i = 0; i < 18; i++) emit(p.x, p.y, p.z, rand(-1, 1), rand(-1, 1), rand(-1, 1), rand(0.3, 0.6), i % 2 ? 0xc79bff : 0x5aa8ff); shuttle.wasHidden = hidden;
   if (shuttle.restT && !shuttle.held) { // 側躺：球頭朝前、往下壓到地，羽毛尾端翹起約 15°（球頭半徑 2 cm、羽毛尾端碰地）
     const d = shuttle.lieDir || { x: 0, z: -1 }, k = Math.min(1, (simT - shuttle.restT) / 0.22), tilt = 0.27;
     shuttleMesh.position.y = 0.022;
@@ -3099,6 +3152,7 @@ function render(rdt) {
   groundMark.visible = !!showAid;
   if (showAid) groundMark.position.set(me.plan.x, 0.02, me.plan.z);
   if (skPrev) { groundMark.visible = !!skPrev.mark; if (skPrev.mark) groundMark.position.set(skPrev.mark.x, 0.02, skPrev.mark.z); }
+  if (shuttle.vanish && simT < shuttle.vanish) groundMark.visible = false;
   groundMark.scale.setScalar(1 + eyeT * 0.9);
   innerRing.visible = false;
   const reach = settings.demo ? null : reachInfo();
