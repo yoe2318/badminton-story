@@ -3,6 +3,10 @@
 // 遊戲幣不另外存：賺到的＝從比賽經驗、生涯星星、成就、錦標賽名次算出來；餘額＝賺到的－買過的。兩支手機不會多算或少算
 const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
 export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色'], ['land', '落地特效'], ['bg', '場館背景']];
+export const GROUPS = [
+  { id: 'gear', t: '裝備', d: '會改變能力', kinds: ['racket', 'string', 'shoes'] },
+  { id: 'look', t: '外觀', d: '只有樣子', kinds: ['paint', 'face', 'trail', 'land', 'bg'] },
+];
 export const ITEMS = [
   racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),
   racket('rhm', '烈風', [0xb3261e, 0x2a2a2a, 0x1c1c1c], 500, { pow: 1.0, rea: -0.3 }, '頭重・中管，殺球重、揮拍慢'),
