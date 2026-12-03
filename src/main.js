@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1270';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1270';
-import { attachGesture, chargeOf } from './gesture.js?v=1270';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1270';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1270';
-import { buildArena } from './arena.js?v=1270';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1270';
-import * as TN from './tourney.js?v=1270';
-import { drawBracket, matchAt } from './bracket.js?v=1270';
-import * as GR from './growth.js?v=1270';
-import * as CR from './career.js?v=1270';
-import * as AC from './achieve.js?v=1270';
-import * as SH from './shop.js?v=1270';
-import * as SK from './skill.js?v=1270';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1270';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1280';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1280';
+import { attachGesture, chargeOf } from './gesture.js?v=1280';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1280';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1280';
+import { buildArena } from './arena.js?v=1280';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1280';
+import * as TN from './tourney.js?v=1280';
+import { drawBracket, matchAt } from './bracket.js?v=1280';
+import * as GR from './growth.js?v=1280';
+import * as CR from './career.js?v=1280';
+import * as AC from './achieve.js?v=1280';
+import * as SH from './shop.js?v=1280';
+import * as SK from './skill.js?v=1280';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1280';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -281,7 +281,7 @@ let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const racketOf = a => (a === me ? SH.look(shop, career) : (a === cpu && carNow && carNow.m.boss) || (a === mate && settings.mateWho) ? SH.BY.cap : SH.BY.r0).col;
+const racketOf = a => (a === me ? SH.look(shop, career) : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
@@ -637,7 +637,7 @@ function hit(a, key, o) {
   if (skTec) { st(a).phantom = 2; for (const b of foeS) st(b).confuse = 1; }
   if (skJmp) { st(a).hang = 1; for (const b of foeS) st(b).press = 1; }
   a.jumpHang = tenrai ? 0.15 : skJmp ? 0.1 : 0;
-  if (carNow && a === me && shuttle.lastHitter === cpu && CR.KEYS.smash.has(cpu.lastKey)) carCount('ret'); // 生涯任務：接起殺球
+  if (carNow && a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) carCount('ret'); // 生涯任務：接起殺球
   Object.assign(shuttle, { held: false, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
@@ -741,7 +741,7 @@ const PERS = [null,
   { name: '網前型', desc: '愛放網、搓球、吊網前' },
   { name: '花招型', desc: '假動作、勾對角、劈殺劈吊' },
 ];
-function pickPers() { cpu.pers = settings.pers > 0 ? settings.pers : 1 + Math.floor(Math.random() * 5); cpu2.pers = 1 + Math.floor(Math.random() * 5); mate.pers = 1; } // 雙打：第二個電腦隨機、隊友全能型
+function pickPers() { cpu.pers = settings.pers > 0 ? settings.pers : 1 + Math.floor(Math.random() * 5); cpu2.pers = (carNow && carNow.m.pers2) || 1 + Math.floor(Math.random() * 5); mate.pers = 1; } // 雙打：第二個電腦隨機、隊友全能型
 function persLabel() { const P = PERS[cpu.pers]; return P ? `對手：${P.name}${settings.stamina ? '' : `（${P.desc}）`}` : ''; } // 有體力條時只寫類型，免得疊到
 function personalize(a, t) {
   const p = a.pers || 1, y = shuttle.p.y, myD = Math.abs(a.pos.z), r = Math.random(), k = t.key;
@@ -2297,7 +2297,7 @@ function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束�
 }
 function leaveTourMatch() { // 比賽設定換回自己的
   if (!tourKeep) return;
-  Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow) acctTouch('tour'); carNow = null; taskUI(); updateScore();
+  const m0 = settings.mode; Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow) acctTouch('tour'); carNow = null; taskUI(); updateScore(); if (settings.mode !== m0) applyMode();
 }
 function buildTrophies() {
   const win = tour.hist.filter(x => x.place === '冠軍'), box = $('#trophies');
@@ -2359,16 +2359,17 @@ const skManual = () => !!settings.skMode && !settings.demo;
 const SMASHES = new Set(['smash', 'jumpsmash', 'stick', 'slicesmash']);
 const BOSS_OF = { 1: 'jmp', 2: 'pow', 3: 'sta', 4: 'tec', 5: 'rea' }; // 錦標賽決賽對手的個性 → 絕招
 function bossList() {
-  if (carNow) return carNow.m.skill ? [carNow.m.skill] : [];
+  if (carNow) return CR.skillsOf(carNow.m);
   if (tourKeep && tour.cur && !tour.cur.done) { const f = TN.myFoe(tour.cur); if (f && TN.isFinal(tour.cur) && f.lv >= 8) return [BOSS_OF[f.pers] || 'pow']; }
   return window.__bossTest || [];
 }
-function skReset() { mSk = newSk(); cSk = newSk(); bossSk = bossList(); for (const a of [me, cpu, mate, cpu2]) { a.st = {}; a.jumpHang = 0; } skUI(true); }
+function skReset() { mSk = newSk(); cSk = newSk(); bossSk = bossList(); if (SK.comboKey(bossSk)) cSk.qi = 50; /* 會聯合技的勁敵：一開場就有半條氣 */ for (const a of [me, cpu, mate, cpu2]) { a.st = {}; a.jumpHang = 0; } skUI(true); }
 const skS = a => (a === me ? (growOn() ? mSk : null) : a === cpu && bossSk.length ? cSk : null); // 這個人有沒有氣
 const skHas = (a, k) => (a === me ? skOn(k) : a === cpu && bossSk.includes(k));
 function qiAdd(a, d) { const S = skS(a); if (!S) return; S.qi = SK.addQi(S.qi, d); if (a === me) skUI(); }
 function fire(a, k) { // 條件已經到了：看有沒有帶、氣夠不夠（你選手按的話要先預備）
   const S = skS(a); if (!S || !skHas(a, k) || S.qi < SK.SKILLS[k].cost) return false;
+  if (a !== me && comboOf(a) && !S.combo) return false; // 會聯合技的勁敵：先存氣放聯合技，放過才用單一絕招
   if (a === me && skManual() && !S.armed.has(k)) return false;
   S.qi -= SK.SKILLS[k].cost; S.armed.delete(k); S.used.add(k); S.n[k] = (S.n[k] || 0) + 1;
   if (a === me && S.used.size >= 2 && !achOff()) achUnlock('twin');
@@ -2379,7 +2380,7 @@ const comboOf = a => (window.__noCombo ? null : a === me ? (growOn() ? SK.comboK
 function fireCombo(a, on) { // 條件到了：看這組是不是這種條件、氣有沒有滿（手按要先按「合」）
   const S = skS(a), key = comboOf(a); if (!S || !key || SK.COMBOS[key].on !== on || S.qi < SK.COMBO_COST) return null;
   if (a === me && skManual() && !S.armed.has('combo')) return null;
-  S.qi = 0; S.armed.delete('combo'); S.combo = (S.combo || 0) + 1;
+  S.qi = 0; S.armed.delete('combo'); S.combo = (S.combo || 0) + 1; if (a !== me) window.__cpuCombo = (window.__cpuCombo || 0) + 1; // 測試用
   const [k1, k2] = key.split('+'), C = SK.COMBOS[key];
   if (!window.__recording || window.__skShow) {
     skName.innerHTML = `${a !== me ? '對手・' : ''}<span style="color:${SK.SKILLS[k1].col}">${C.t[0]}</span><span style="color:${SK.SKILLS[k2].col}">${C.t[1]}</span><small>聯合技</small>`;
@@ -2733,9 +2734,9 @@ function buildShop() {
   const eq = SH.equipped(shop, career, shopKind), c = coins(), lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col };
   const row = it => {
     const own = SH.owns(shop.own, career, it), on = it === eq, open = SH.beat(career, it), sel = shopSel === it.id;
-    const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">打贏隊長</span>' : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
+    const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? `<span class="tag">${(CR.NEED_T[it.need] || ['', '打贏隊長'])[1]}</span>` : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
     const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
-    const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>打贏生涯第 1 章的隊長才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
+    const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>${(CR.NEED_T[it.need] || ['打贏生涯第 1 章的隊長'])[0]}才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
     return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div><div class="rt">${right}${canTry(it) ? '<button class="trybtn" data-s="try" aria-label="試看"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>試看</button>' : ''}</div></div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${gearDiff(it)}${btn}` : ''}</div>`;
   };
   const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
@@ -2792,7 +2793,7 @@ function achUnlock(...ids) { // 已經有的不會重複
   if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
 }
 function achCheck() {
-  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist };
+  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist };
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
   for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
 }
@@ -2887,7 +2888,7 @@ function carFinish(won) { // 記星星，回傳新拿到的星星給的經驗
 }
 function starRow(C) {
   const r = C.res || {}; if (!r.w) return '';
-  return `<div class="sr">${[['w', '贏球'], ['m', '贏 5 分以上'], ['t', C.m.task.t]].map(([k, t]) => `<span class="${r[k] ? '' : 'off'}">${STAR(r[k])}${t}</span>`).join('')}</div>${C.m.boss && C.first ? `<p class="dim">得到：${CR.CHAPTERS[0].reward.join('、')}</p>` : ''}`;
+  return `<div class="sr">${[['w', '贏球'], ['m', '贏 5 分以上'], ['t', C.m.task.t]].map(([k, t]) => `<span class="${r[k] ? '' : 'off'}">${STAR(r[k])}${t}</span>`).join('')}</div>${C.m.boss && C.first ? `<p class="dim">得到：${CR.chOf(C.m).reward.join('、')}</p>` : ''}`;
 }
 // 對話框：點一下下一句
 const dlgEl = document.createElement('div'); dlgEl.id = 'dlg'; dlgEl.className = 'hidden'; dlgEl.innerHTML = '<div class="box"><b></b><p></p><span class="dim">點一下繼續</span></div><button>跳過</button>'; frame.appendChild(dlgEl);
@@ -2903,38 +2904,50 @@ dlgEl.addEventListener('click', e => {
 });
 function startCareer(m) {
   ensureAudio(); hideOverlays(); stopDrill(); endLesson(); tourOver = false;
-  const ov = { mode: 1, target: CR.CHAPTERS.find(c => c.ms.includes(m)).target, games: 1, opp: m.opp, oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
-  if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; }
+  const ch = CR.chOf(m), ov = { mode: m.dbl ? 2 : 1, target: ch.target, games: 1, opp: m.opp, oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  if (m.dbl) Object.assign(ov, { opp2Lv: m.lv2 || m.lv, mateLv: m.mateLv || 5, mateWho: 1 });
+  if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k]; // 單打接雙打：多出來的設定也要收著
   carNow = { m, c: {}, st: 0, res: null };
-  Object.assign(settings, ov); diffCache.clear(); loadOpponent(); restart();
+  Object.assign(settings, ov); diffCache.clear(); loadOpponent(); applyMode(); if (m.dbl) { mate.rigURL = ''; loadDoublesRigs(); } restart();
   updateScore(); setHint(); syncSettingsUI();
-  $('#ailabel').textContent = `${m.boss ? '隊長戰' : `第 ${m.id.slice(2)} 場`}・${m.name}（${m.lv} 級）`;
+  $('#ailabel').textContent = `${m.boss ? `${ch.bossT || '隊長'}戰` : `第 ${m.id.slice(2)} 場`}・${m.name}${m.dbl ? '・隊友 凜' : `（${m.lv} 級）`}`;
 }
 function playCareer(m) { if (m.before && !CR.beat(career, m.id)) { hideOverlays(); sayLines(m.before, () => startCareer(m)); } else startCareer(m); }
+let carCh = null; // 正在看第幾章（null＝自動：還沒打完的那一章）
+const chOpen = i => i === 0 || CR.beat(career, CR.CHAPTERS[i - 1].ms[CR.CHAPTERS[i - 1].ms.length - 1].id);
+const chNow = () => { if (carCh !== null && chOpen(carCh)) return carCh; let i = 0; while (i + 1 < CR.CHAPTERS.length && chOpen(i + 1)) i++; return i; };
+const mapPos = n => { const r1 = Math.ceil(n / 2), r2 = n - r1, xs = k => Array.from({ length: k }, (_, j) => Math.round(60 + (k > 1 ? j * 240 / (r1 - 1) : 0))); const top = xs(r1), bot = xs(r2).map(x => x + (r1 - r2) * 240 / (r1 - 1)).reverse(); return [...top.map(x => [x, 50]), ...bot.map(x => [Math.round(x), 168])]; };
 function buildCareer() {
-  const ch = CR.CHAPTERS[0], next = CR.nextMatch(career, ch), sum = ch.ms.reduce((s, m) => s + CR.stars(career, m.id), 0);
+  const ci = chNow(), ch = CR.CHAPTERS[ci], next = CR.nextMatch(career, ch), sum = ch.ms.reduce((s, m) => s + CR.stars(career, m.id), 0), BT = ch.bossT || '隊長';
   const m = ch.ms.find(x => x.id === carPick) || next || ch.ms[ch.ms.length - 1], open = CR.unlocked(career, m.id), st = career[m.id] || {};
   const li = (k, t) => `<div class="cs ${st[k] ? '' : 'off'}">${STAR(st[k])}<span>${t}</span></div>`;
-  const card = `<div class="tnext"><b>${m.boss ? '隊長戰' : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.lv} 級・${TN.PERS_NAME[m.pers]}・${ch.target} 分一局${m.skill ? `・絕招「${SK.SKILLS[m.skill].t}」` : ''}</p><div class="cstars">${li('w', '贏球')}${li('m', '贏 5 分以上')}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
-  const P = ch.ms.map((x, i) => [[80, 180, 280, 280, 180, 80][i], [50, 50, 50, 168, 168, 168][i]]); // 兩排來回的路線
+  const sk = CR.skillsOf(m), ck = SK.comboKey(sk);
+  const skT = sk.length ? `・絕招「${sk.map(k => SK.SKILLS[k].t).join('」「')}」${ck ? `、聯合技「${SK.COMBOS[ck].t}」` : ''}` : '';
+  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 凜（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分一局${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', '贏 5 分以上')}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
+  const P = mapPos(ch.ms.length); // 兩排來回的路線
   const line = P.slice(1).map((p, i) => `<path class="w ${CR.beat(career, ch.ms[i].id) ? 'me' : ''}" d="M${P[i][0]} ${P[i][1] + (p[0] === P[i][0] ? 64 : 0)}L${p[0]} ${p[1] - (p[0] === P[i][0] ? 24 : 0)}"/>`).join('');
   const node = ch.ms.map((x, i) => {
     const [a, b] = P[i], n = CR.stars(career, x.id), op = CR.unlocked(career, x.id);
     const s = [0, 1, 2].map(k => `<path class="mst ${k < n ? 'on' : ''}" transform="translate(${a - 24 + k * 17},${b + 43}) scale(.62)" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/>`).join('');
-    return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x === m ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? '隊長' : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${x.name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 48}" y="${b - 30}" width="96" height="92"/></g>`;
+    return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x === m ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? BT : x.dbl ? '雙' + (i + 1) : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${x.name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 40}" y="${b - 30}" width="80" height="92"/></g>`;
   }).join('');
-  $('#cbody').innerHTML = `<div class="dim">第 1 章　${sum} / ${ch.ms.length * 3} 星</div>${card}<div class="brwrap"><svg class="bracket cmap" viewBox="0 0 360 240" role="img" aria-label="生涯地圖">${line}${node}</svg></div>${next ? '' : '<p class="dim" style="margin:12px 2px">校隊選拔通過！第 2 章「縣市賽」之後推出。沒拿滿的星星可以回來補。</p>'}`;
+  const tabs = `<div class="shg chtab">${CR.CHAPTERS.map((c, i) => `<button data-ch="${i}" class="${i === ci ? 'on' : ''}" ${chOpen(i) ? '' : 'disabled'}>第 ${i + 1} 章　${c.t}<small>${chOpen(i) ? `${c.ms.reduce((s, x) => s + CR.stars(career, x.id), 0)} / ${c.ms.length * 3} 星` : '打贏上一章才開放'}</small></button>`).join('')}</div>`;
+  const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">${ch.t}過關！第 ${ci + 2} 章「全國賽」之後推出。沒拿滿的星星可以回來補。</p>`;
+  $('#ctitle').textContent = `生涯・${ch.t}`;
+  $('#cbody').innerHTML = `${tabs}<div class="dim">第 ${ci + 1} 章　${sum} / ${ch.ms.length * 3} 星</div>${card}<div class="brwrap"><svg class="bracket cmap" viewBox="0 0 360 240" role="img" aria-label="生涯地圖">${line}${node}</svg></div>${end}`;
 }
 $('#career-tab').addEventListener('click', e => {
+  const t = e.target.closest('[data-ch]');
+  if (t) { carCh = +t.dataset.ch; carPick = null; buildCareer(); return; }
   const h = e.target.closest('.hit');
   if (h) { carPick = h.dataset.m; buildCareer(); return; }
   if (!e.target.closest('[data-c="play"]')) return;
-  const ch = CR.CHAPTERS[0], m = ch.ms.find(x => x.id === carPick) || CR.nextMatch(career, ch) || ch.ms[ch.ms.length - 1];
+  const ch = CR.CHAPTERS[chNow()], m = ch.ms.find(x => x.id === carPick) || CR.nextMatch(career, ch) || ch.ms[ch.ms.length - 1];
   if (CR.unlocked(career, m.id)) { carPick = null; playCareer(m); }
 });
-$('#copen').onclick = () => { carPick = null; showTab('career'); };
+$('#copen').onclick = () => { carPick = null; carCh = null; showTab('career'); };
 $('#cback').onclick = () => showTab('events');
-window.__career = { CR, get data() { return career; }, set data(v) { career = v; }, start: id => startCareer(CR.ALL.find(m => m.id === id)), get now() { return carNow; }, carCount, carPoint, carFinish }; // 測試用
+window.__career = { CR, get data() { return career; }, set data(v) { career = v; }, start: id => startCareer(CR.ALL.find(m => m.id === id)), get now() { return carNow; }, carCount, carPoint, carFinish, point: (w, r) => point(w, r) }; // 測試用
 const curL = () => lesson.L || LESSONS[lesson.i]; // 新手訓練的課，或發球機（lesson.L）
 
 // ---------------- 練習模式・發球機（企劃 §13.3） ----------------

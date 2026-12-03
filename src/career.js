@@ -22,7 +22,31 @@ export const CHAPTERS = [
     ],
     reward: ['隊長的球拍', '雙打可以選凜當隊友'],
   },
+  { // 第 2 章（2026-12-04）：15 分一局；雙打的場次凜當你的隊友（dbl：對手兩個人 lv／lv2、pers／pers2）
+    t: '縣市賽', target: 15, bossT: '冠軍',
+    ms: [
+      { id: '2-1', name: '健太', who: '他校新生・第一輪', lv: 4, pers: 2, opp: 1, task: { kind: 'smash', n: 3, t: '殺球得 3 分' },
+        before: [['凜', '縣市賽開始了。單打你自己上，雙打我陪你。'], ['凜', '第一輪的健太是進攻型，別一直被他壓著打。']] },
+      { id: '2-2', name: '葵・茜', who: '雙胞胎組合・雙打', dbl: true, mateLv: 5, lv: 4, lv2: 4, pers: 3, pers2: 4, opp: 2, task: { kind: 'net', n: 2, t: '網前得 2 分' },
+        before: [['凜', '雙打第一場。我顧後場，你負責搶網前。'], ['你', '交給我。']] },
+      { id: '2-3', name: '由紀', who: '第二輪', lv: 5, pers: 3, opp: 3, task: { kind: 'drop', n: 3, t: '吊球得 3 分' } },
+      { id: '2-4', name: '大和・蓮', who: '進攻組合・雙打', dbl: true, mateLv: 6, lv: 5, lv2: 5, pers: 2, pers2: 2, opp: 0, task: { kind: 'ret', n: 3, t: '接起 3 次殺球' },
+        before: [['凜', '這一組兩個人都只會殺球。'], ['凜', '接得起來，他們就沒招了。']] },
+      { id: '2-5', name: '詩織', who: '八強', lv: 5, pers: 5, opp: 1, task: { kind: 'keep', n: 9, t: '讓對手不到 9 分' } },
+      { id: '2-6', name: '翔', who: '去年亞軍・準決賽', lv: 5, pers: 1, opp: 2, skill: 'spd', task: { kind: 'streak', n: 4, t: '連得 4 分' },
+        before: [['翔', '你就是打贏凜的新人？'], ['翔', '我也會絕招。追得到的球，我一顆都不會放過。']] },
+      { id: '2-7', name: '雫', who: '縣市冠軍・決賽', lv: 6, pers: 4, opp: 3, boss: true, skill: ['tec', 'rea'], racket: 'cty', task: { kind: 'net', n: 3, t: '網前得 3 分' },
+        before: [['雫', '連翔都輸了啊。'], ['凜', '小心，她的放網像花一樣，看得到卻碰不到。'], ['雫', '網前是我的地盤。兩個絕招一起用，你看過嗎？'], ['你', '那就讓我看看。']],
+        win: [['雫', '……我的網前，被你看穿了。'], ['雫', '這支「花鏡」先給你。全國賽我會拿回來。'], ['凜', '縣市冠軍，恭喜。我們全國賽見。']],
+        lose: [['雫', '網前不是用力的地方。想好了再來。']] },
+    ],
+    reward: ['冠軍的球拍「花鏡」', '專屬塗裝「鏡花」'],
+  },
 ];
+// 打贏哪一場才開放（商店用）
+export const NEED_T = { '1-6': ['打贏生涯第 1 章的隊長', '打贏隊長'], '2-7': ['打贏生涯第 2 章的縣市冠軍', '打贏冠軍'] };
+export const chOf = m => CHAPTERS.find(c => c.ms.includes(m));
+export const skillsOf = m => (m.skill ? [].concat(m.skill) : []);
 export const ALL = CHAPTERS.flatMap(c => c.ms);
 export const stars = (S, id) => { const x = S[id] || {}; return (x.w ? 1 : 0) + (x.m ? 1 : 0) + (x.t ? 1 : 0); };
 export const unlocked = (S, id) => { const i = ALL.findIndex(m => m.id === id); return i === 0 || !!(S[ALL[i - 1].id] || {}).w; };

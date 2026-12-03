@@ -47,6 +47,8 @@ export const LIST = [
   A(5, 1, 'cap', '加入校隊', '生涯打贏隊長'),
   A(5, 1, 'tw', '冠軍', '錦標賽拿冠軍'),
   A(5, 2, 'c18', '校隊滿分', '生涯第 1 章拿滿 18 顆星'),
+  A(5, 1, 'cty', '縣市冠軍', '生涯打贏縣市冠軍'),
+  A(5, 2, 'c21', '縣市滿分', '生涯第 2 章拿滿 21 顆星'),
   A(5, 2, 't16', '最高領獎台', '高手難度、16 人錦標賽冠軍'),
 
   A(6, 0, 'z10', '當頭棒喝', '對 10 級，一局 0 分落敗', { hid: true }),
@@ -65,6 +67,8 @@ export function derived(c, n) {
   if (Object.values(c.career).some(x => x.w)) out.push('c1');
   if ((c.career['1-6'] || {}).w) out.push('cap');
   if (c.stars >= 18) out.push('c18');
+  if ((c.career['2-7'] || {}).w) out.push('cty');
+  if (c.stars2 >= 21) out.push('c21');
   if (c.hist.some(h => h.place === '冠軍' || h.place === '亞軍')) out.push('tf');
   if (c.hist.some(h => h.place === '冠軍')) out.push('tw');
   if (c.hist.some(h => h.place === '冠軍' && h.n === 16 && h.diff === 3)) out.push('t16');

@@ -18,6 +18,7 @@ export const ITEMS = [
   racket('rhs', '重錘', [0x151515, 0xd8a53a, 0x151515], 1200, { pow: 1.2, tec: -0.4, rea: -0.3 }, '頭重・硬管，殺球最重，其他都要付代價', { need: '1-6' }),
   racket('rls', '銀針', [0xdfe5ec, 0x9aa7b8, 0x2f4a75], 1200, { pow: -0.5, tec: -0.4, rea: 0.6 }, '頭輕・硬管，平抽快打用', { need: '1-6' }),
   racket('cap', '隊長的球拍', [0x1f4fa8, 0xd8a53a, 0xf2f2f2], 0, { pow: 0.4, tec: 0.3, rea: -0.3 }, '凜用了三年的球拍，攻守都順手，稍微沉一點', { need: '1-6', gift: true }),
+  racket('cty', '花鏡', [0xe9e4f7, 0x7a5cc9, 0xf2a9c9], 0, { tec: 0.6, rea: 0.4, pow: -0.5 }, '縣市冠軍雫的球拍，網前手感最細，殺球輕一點', { need: '2-7', gift: true }),
 
   { id: 's0', kind: 'string', t: '中磅', price: 0, fx: {}, d: '沒有偏向' },
   { id: 's1', kind: 'string', t: '低磅', price: 200, fx: { pow: 0.5, tec: -0.4 }, d: '線比較軟，彈得出去、落點散' },
@@ -38,6 +39,7 @@ export const ITEMS = [
   { id: 'p5', kind: 'paint', t: '紫羅蘭', col: [0x8757d6, 0x2a2140, 0xd8c8f5], price: 250, d: '只有外觀' },
   { id: 'p6', kind: 'paint', t: '火焰', col: [0xe8402a, 0xf2a628, 0x1c1c1c], price: 350, d: '紅框、橘桿' },
   { id: 'p7', kind: 'paint', t: '黑金', col: [0x161616, 0xd8a53a, 0xd8a53a], price: 500, d: '打贏隊長才開放', need: '1-6' },
+  { id: 'p8', kind: 'paint', t: '鏡花', col: [0xb9a6f0, 0xfbf7ff, 0x6a4fb3], price: 0, d: '縣市冠軍的專屬塗裝：淡紫框、珍珠白桿', need: '2-7', gift: true },
 
   { id: 'f0', kind: 'face', t: '白線', col: 0xe8e8e8, price: 0, d: '標準' },
   { id: 'f1', kind: 'face', t: '黑線', col: 0x1a1a1a, price: 150, d: '只有外觀' },
