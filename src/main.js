@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1290';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1290';
-import { attachGesture, chargeOf } from './gesture.js?v=1290';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1290';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1290';
-import { buildArena } from './arena.js?v=1290';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1290';
-import * as TN from './tourney.js?v=1290';
-import { drawBracket, matchAt } from './bracket.js?v=1290';
-import * as GR from './growth.js?v=1290';
-import * as CR from './career.js?v=1290';
-import * as AC from './achieve.js?v=1290';
-import * as SH from './shop.js?v=1290';
-import * as SK from './skill.js?v=1290';
-import * as DY from './daily.js?v=1290';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1290';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1300';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1300';
+import { attachGesture, chargeOf } from './gesture.js?v=1300';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1300';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1300';
+import { buildArena } from './arena.js?v=1300';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1300';
+import * as TN from './tourney.js?v=1300';
+import { drawBracket, matchAt } from './bracket.js?v=1300';
+import * as GR from './growth.js?v=1300';
+import * as CR from './career.js?v=1300';
+import * as AC from './achieve.js?v=1300';
+import * as SH from './shop.js?v=1300';
+import * as SK from './skill.js?v=1300';
+import * as DY from './daily.js?v=1300';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1300';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1896,6 +1896,7 @@ const SET_GROUPS = `
   <div class="row"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>慢動作<small>整場都放慢一半，練習用</small></span><div class="seg" data-k="slow"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>絕招發動<small>能力練到 20 點覺醒；手按＝按右邊的圓鈕</small></span><div class="seg" data-k="skMode"><button data-v="0">自動</button><button data-v="1">手按</button></div></div>
+  <div class="row"><span>新手引導<small>重新設定一次操作、試滑手勢</small></span><button class="onbre" data-onb="1">重新跑一次</button></div>
 </details>
 <details><summary><span>畫面</span><span class="val v-view"></span></summary>
   <div class="row"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div>
@@ -2872,6 +2873,66 @@ $('#achopen').onclick = () => showTab('ach');
 $('#achback').onclick = () => showTab('mine');
 window.__ach = { AC, data: ach, unlock: achUnlock, check: achCheck, get m() { return mA; }, achPoint, achGame, achMatch, achHit, achWhiff }; // 測試用
 
+// ---------------- 新手引導（企劃 §13.11，2026-12-04）：第一次開遊戲時，從下方一步一步把操作設好，最後接到新手訓練第 1 課 ----------------
+const onbEl = document.createElement('div'); onbEl.id = 'onb'; onbEl.className = 'hidden'; frame.appendChild(onbEl);
+let onbStep = 0, onbTry = {};
+const ONB_N = 5;
+const onbNeed = () => { try { if (localStorage.getItem('bm-onb')) return false; } catch (e) {} return !SBX && doneSet.size === 0 && GR.total(grow) === 0; };
+function onbStart() {
+  openHome('match'); homeEl.classList.add('hidden');
+  settings.demo = 1; restart(); updateScore(); setHint(); // 後面放電腦示範：換視角時看得到
+  onbStep = 0; onbTry = {}; onbEl.classList.remove('hidden'); onbShow();
+}
+function onbEnd(lessonNext) {
+  try { if (!SBX) localStorage.setItem('bm-onb', String(Date.now())); } catch (e) {}
+  onbEl.classList.add('hidden'); openHome(lessonNext ? 'practice' : 'match');
+  if (lessonNext) openLessonIntro(0);
+}
+const ARROW = { up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg>', down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg>', tap: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/></svg>' };
+const TRY = [['up', '往上滑', '高遠球、殺球、挑球'], ['down', '往下滑', '吊球、放網、擋網'], ['tap', '點一下', '平抽（腰部的快球）']];
+function onbShow() {
+  const dots = `<div class="odots">${Array.from({ length: ONB_N }, (_, i) => `<i class="${i === onbStep ? 'on' : i < onbStep ? 'done' : ''}"></i>`).join('')}</div>`;
+  const skip = onbStep > 0 && onbStep < ONB_N - 1 ? '<button class="oskip" data-o="skip">跳過引導</button>' : '';
+  let body = '';
+  if (onbStep === 0) body = `<h3>歡迎來到羽球物語</h3><p>這個遊戲用<b>一根手指滑動</b>來打球：角色會自己跑到球的位置，你只要決定什麼時候打、打哪一種球。</p><p>接下來大約 1 分鐘，幫你把操作設好、試滑幾下。</p><button class="btn main" data-o="next">開始</button><button class="btn" data-o="skip">我玩過了，跳過</button><p class="osm">已經有帳號：之後到「我」分頁登入，進度會合併過來。</p>`;
+  if (onbStep === 1) body = `<h3>打球輔助</h3><p>第一次玩建議兩個都開，熟了再到設定關掉。</p><div class="orow"><span>擊球提示圈<small>球進到打得到的範圍時，球旁邊亮一個圈</small></span><div class="seg" data-k="ring"><button data-v="0">關</button><button data-v="1">開</button></div></div><div class="orow"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div><button class="btn main" data-o="next">下一步</button>`;
+  if (onbStep === 2) body = `<h3>視角和聲音</h3><p>上面是電腦在示範，換視角馬上看得到。不確定就用「標準」。</p><div class="orow col"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div><div class="orow col"><span>音量</span><div class="seg" data-k="vol"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div><button class="btn main" data-o="next">下一步</button>`;
+  if (onbStep === 3) {
+    const n = TRY.filter(([k]) => onbTry[k]).length;
+    body = `<h3>試滑三種手勢</h3><p>在下面的灰色區域試試看。滑得越長、越快，力道越大；滑的方向斜一點，球就往那邊飛。</p><div class="otry">${TRY.map(([k, t, d]) => `<div class="${onbTry[k] ? 'ok' : ''}">${ARROW[k]}<b>${t}</b><small>${onbTry[k] ? onbTry[k] : d}</small></div>`).join('')}</div><div class="opad" id="opad"><span id="opadmsg">在這裡滑一下</span></div><button class="btn main" data-o="next" ${n >= 3 ? '' : 'disabled'}>${n >= 3 ? '下一步' : `還差 ${3 - n} 種`}</button>`;
+  }
+  if (onbStep === 4) body = `<h3>設好了！</h3><p>建議接著上<b>新手訓練</b>：18 堂短短的課，一堂只要打幾球，教你每一種球怎麼滑。</p><p class="osm">剛剛的設定之後都可以在「我」分頁 → 設定裡改，也可以從那裡重新跑一次引導。</p><button class="btn main" data-o="lesson">去上第 1 課：擊球範圍</button><button class="btn" data-o="home">先回主選單</button>`;
+  onbEl.innerHTML = `<div class="obox">${dots}${skip}${body}</div>`;
+  syncSettingsUI();
+  if (onbStep === 3) onbPad();
+}
+function onbPad() { // 自己判斷這一下是哪種手勢（跟遊戲的方向規則一樣：往上、往下、點一下）
+  const pad = $('#opad'); let p0 = null, path = [];
+  pad.addEventListener('pointerdown', e => { p0 = { x: e.clientX, y: e.clientY, t: performance.now() }; path = [p0]; pad.setPointerCapture(e.pointerId); });
+  pad.addEventListener('pointermove', e => { if (p0) path.push({ x: e.clientX, y: e.clientY }); });
+  pad.addEventListener('pointerup', e => {
+    if (!p0) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y, dist = Math.hypot(dx, dy), dt = performance.now() - p0.t; p0 = null;
+    const k = dist < 18 ? (dt < 350 ? 'tap' : null) : Math.abs(dy) >= Math.abs(dx) * 0.6 ? (dy < 0 ? 'up' : 'down') : null;
+    const msg = $('#opadmsg');
+    if (!k) { msg.textContent = dist < 18 ? '按太久了，點一下就放開' : '太橫了：往上或往下滑'; return; }
+    const pow = Math.min(100, Math.round((dist / Math.max(1, pad.clientHeight) * 0.7 + Math.min(1, dist / Math.max(60, dt) / 2.2) * 0.3) * 100));
+    const r = dx / Math.max(1, Math.abs(dy)), side = k === 'tap' ? '' : Math.abs(r) < 0.2 ? '・直直過去' : r > 0 ? '・往右斜' : '・往左斜';
+    const txt = k === 'tap' ? '收到：點一下' : `收到：${k === 'up' ? '往上滑' : '往下滑'}・力道 ${pow}%${side}`;
+    onbTry[k] = k === 'tap' ? '收到' : `力道 ${pow}%${side}`; if (settings.vib && navigator.vibrate) navigator.vibrate(15); onbShow(); $('#opadmsg').textContent = txt;
+  });
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) pad.addEventListener(ev, e => e.stopPropagation());
+}
+for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) onbEl.addEventListener(ev, e => e.stopPropagation());
+onbEl.addEventListener('click', e => {
+  const b = e.target.closest('[data-o]'); if (!b) return; // 不擋 click：裡面的 .seg 要靠全域的設定按鈕處理
+  const o = b.dataset.o; ensureAudio();
+  if (o === 'next') { onbStep = Math.min(ONB_N - 1, onbStep + 1); onbShow(); }
+  else if (o === 'skip' || o === 'home') onbEnd(false);
+  else if (o === 'lesson') onbEnd(true);
+});
+document.addEventListener('click', e => { if (e.target.closest('[data-onb]')) { hideOverlays(); onbStart(); } });
+window.__onb = { start: onbStart, end: onbEnd, need: onbNeed, get step() { return onbStep; }, set step(v) { onbStep = v; onbShow(); }, get tried() { return onbTry; } }; // 測試用
+
 // ---------------- 每日練習（企劃 §13.17，規則在 daily.js） ----------------
 try { daily.days = JSON.parse(localStorage.getItem('bm-daily') || '{}') || {}; } catch (e) {}
 try { dProg = JSON.parse(localStorage.getItem('bm-dprog') || 'null') || dProg; } catch (e) {}
@@ -3291,6 +3352,7 @@ applySound();
 updateScore();
 setupServe();
 openHome('match');
+if (onbNeed()) setTimeout(onbStart, 400); // 第一次開遊戲：新手引導
 
 // ---------------- 帳號與雲端存檔（§13.2） ----------------
 const STATUS_TXT = {

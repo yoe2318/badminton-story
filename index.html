@@ -80,6 +80,18 @@
   #lessonbar button { font:inherit; font-size:12px; padding:4px 10px; border-radius:999px; border:0; background:var(--hud); color:var(--hud-ink); }
   #lessonmsg { left:0; right:0; top:80px; text-align:center; font-size:15px; font-weight:700; text-shadow:0 1px 3px #000a; }
   .drillhead { margin:14px 0 4px; font-size:14px; font-weight:700; color:var(--hl); }
+  #onb { position:absolute; inset:0; z-index:13; display:flex; align-items:flex-end; background:linear-gradient(#0f172a00 30%, #0f172a55); } #onb.hidden { display:none; }
+  #onb .obox { position:relative; flex:1; margin:0 10px calc(10px + env(safe-area-inset-bottom)); background:var(--panel); color:var(--ink); border-radius:18px; padding:16px 16px 14px; box-shadow:0 8px 30px #0004; max-height:62%; overflow:auto; }
+  #onb h3 { margin:6px 0 6px; font-size:20px; } #onb p { margin:0 0 10px; font-size:15px; line-height:1.65; } #onb p b { color:var(--accent); } #onb .osm { font-size:12px; color:var(--dim); margin:10px 0 0; }
+  #onb .btn { width:100%; margin:6px 0 0; } #onb .btn[disabled] { opacity:.5; } #onb .btn:not(.main) { background:var(--panel); color:var(--ink); border:1px solid var(--line); box-shadow:none; font-weight:600; }
+  .odots { display:flex; gap:6px; } .odots i { width:18px; height:5px; border-radius:3px; background:#e3e8ef; } .odots i.on { background:var(--accent); width:28px; } .odots i.done { background:#9cc8f2; }
+  .oskip { position:absolute; right:12px; top:10px; font:inherit; font-size:13px; color:var(--dim); background:transparent; border:0; padding:4px 6px; }
+  .orow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; border-top:1px solid var(--line); } .orow > span { font-size:15px; font-weight:700; } .orow small { display:block; font-size:12px; font-weight:400; color:var(--dim); }
+  .orow.col { flex-direction:column; align-items:stretch; } .orow.col .seg { display:flex; } .orow.col .seg button { flex:1; }
+  .otry { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:8px; } .otry > div { border:1px solid var(--line); border-radius:12px; padding:8px 6px; text-align:center; } .otry .i { color:var(--dim); } .otry b { display:block; font-size:14px; } .otry small { display:block; font-size:11px; color:var(--dim); line-height:1.4; }
+  .otry > div.ok { border-color:var(--good); background:#eefaf3; } .otry > div.ok .i { color:var(--good); }
+  .opad { height:150px; border-radius:14px; background:repeating-linear-gradient(45deg,#eef2f6 0 10px,#e6ebf1 10px 20px); display:grid; place-items:center; touch-action:none; user-select:none; -webkit-user-select:none; } .opad span { font-size:14px; color:var(--dim); text-align:center; padding:0 10px; }
+  .onbre { font:inherit; font-size:13px; border:1px solid var(--line); background:var(--bg); color:var(--accent); border-radius:8px; padding:6px 10px; white-space:nowrap; }
   .dcard { display:flex; align-items:center; gap:12px; width:100%; font:inherit; text-align:left; border-radius:14px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 3px #1b24300d; }
   .dcard .i { color:var(--accent); } .dcard .grow { flex:1; } .dcard b { color:inherit; display:block; font-size:15px; } .dcard small { display:block; font-size:12px; color:var(--dim); }
   .dcard .dk { font-size:12px; font-weight:700; color:#b7791f; background:#fdf3dc; border-radius:999px; padding:3px 8px; white-space:nowrap; } .dcard .chev { color:var(--faint); font-size:18px; transition:transform .15s; } .dcard.open .chev { transform:rotate(90deg); }
@@ -430,7 +442,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.29.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.30.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
@@ -495,7 +507,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1290"></script>
+<script type="module" src="src/main.js?v=1300"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
