@@ -4,7 +4,7 @@
 // 合併規則：設定＝比「最後修改時間」，新的贏；新手訓練完成的課＝兩邊合起來（進度不會變少）。
 // Firebase 從 gstatic 載入；載不到（離線、私人版的網頁限制）就只存手機，不影響玩。
 
-import * as DY from './daily.js?v=1300';
+import * as DY from './daily.js?v=1301';
 const FB_VER = '10.12.2';
 const FB_CONFIG = {
   apiKey: 'AIzaSyDluqz3gmHc9qhNcRxQTxtefGAR0fm0rpA',

@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1300';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1300';
-import { attachGesture, chargeOf } from './gesture.js?v=1300';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1300';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1300';
-import { buildArena } from './arena.js?v=1300';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1300';
-import * as TN from './tourney.js?v=1300';
-import { drawBracket, matchAt } from './bracket.js?v=1300';
-import * as GR from './growth.js?v=1300';
-import * as CR from './career.js?v=1300';
-import * as AC from './achieve.js?v=1300';
-import * as SH from './shop.js?v=1300';
-import * as SK from './skill.js?v=1300';
-import * as DY from './daily.js?v=1300';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1300';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1301';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1301';
+import { attachGesture, chargeOf } from './gesture.js?v=1301';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1301';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1301';
+import { buildArena } from './arena.js?v=1301';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1301';
+import * as TN from './tourney.js?v=1301';
+import { drawBracket, matchAt } from './bracket.js?v=1301';
+import * as GR from './growth.js?v=1301';
+import * as CR from './career.js?v=1301';
+import * as AC from './achieve.js?v=1301';
+import * as SH from './shop.js?v=1301';
+import * as SK from './skill.js?v=1301';
+import * as DY from './daily.js?v=1301';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1301';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2336,7 +2336,7 @@ function xpFinish(won, bonus = 0) { if (SBX) { mRec = null; return '<p class="di
   const n = GR.matchXp({ won, oppLv: M.lv, target: settings.target, bo3: settings.games === 3, gw: games[0], gl: games[1], quick: !tourKeep });
   const a = growLv(); grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + n + bonus; const b = growLv(); saveGrow(false); achCheck();
   const pt = GR.pointsOf(b.lv) - GR.pointsOf(a.lv);
-  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・${bName} ${bonus}</small>` : ''}${earnedCoins() > M.coin ? `<small class="dim coinline">${COIN}+${earnedCoins() - M.coin}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「我」分頁加</p>` : ''}</div>`;
+  return `<div class="xpgain"><div class="lvrow"><b>${b.lv} 級</b><span>+${n + bonus} 經驗</span></div><div class="bar"><i style="width:${b.need ? b.into / b.need * 100 : 100}%"></i></div>${bonus ? `<small class="dim">這一場 ${n}・${bName} ${bonus}</small>` : ''}${earnedCoins() > M.coin ? `<small class="dim coinline">${COIN}+${earnedCoins() - M.coin}</small>` : ''}${pt ? `<p>升級！得到 ${pt} 點能力點，到「球員」分頁加</p>` : ''}</div>`;
 }
 let growEdit = null; // 編輯中的點數（null＝閱讀畫面）
 function growDot() { const b = homeEl.querySelector('#nav [data-tab="mine"]'), L = growLv(); if (b) b.classList.toggle('dot', GR.pointsOf(L.lv) > GR.used(GR.cleanPts(grow.pts, L.lv))); }
@@ -2694,7 +2694,7 @@ function prevEnd() {
   for (const a of actors) a.swingT = -9;
   restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
-// 「我」分頁
+// 「球員」分頁
 var skEdit = null;
 function buildSk() {
   const P = grow.pts, sel = skEdit || SK.clean(grow.sk, P), any = SK.IDS.some(k => SK.awake(P, k));
@@ -2803,7 +2803,7 @@ function achUnlock(...ids) { // 已經有的不會重複
   if (!fresh.length) return;
   for (const id of fresh) ach.got[id] = Date.now();
   saveAchLocal(); acctTouch('ach'); growDot();
-  if (fresh.length > 3) toastQ.push(`${MEDAL(1)}<div><b>達成 ${fresh.length} 個成就</b><small>到「我」分頁看</small></div>`); // 一次補很多個：合成一則
+  if (fresh.length > 3) toastQ.push(`${MEDAL(1)}<div><b>達成 ${fresh.length} 個成就</b><small>到「球員」分頁看</small></div>`); // 一次補很多個：合成一則
   else for (const id of fresh) { const a = AC.BY[id]; toastQ.push(`${MEDAL(a.tier)}<div><small>成就達成・+${AC.TIER_XP[a.tier]} 經驗</small><b>${a.t}</b></div>`); }
   toastNext();
   if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
@@ -2894,14 +2894,14 @@ function onbShow() {
   const dots = `<div class="odots">${Array.from({ length: ONB_N }, (_, i) => `<i class="${i === onbStep ? 'on' : i < onbStep ? 'done' : ''}"></i>`).join('')}</div>`;
   const skip = onbStep > 0 && onbStep < ONB_N - 1 ? '<button class="oskip" data-o="skip">跳過引導</button>' : '';
   let body = '';
-  if (onbStep === 0) body = `<h3>歡迎來到羽球物語</h3><p>這個遊戲用<b>一根手指滑動</b>來打球：角色會自己跑到球的位置，你只要決定什麼時候打、打哪一種球。</p><p>接下來大約 1 分鐘，幫你把操作設好、試滑幾下。</p><button class="btn main" data-o="next">開始</button><button class="btn" data-o="skip">我玩過了，跳過</button><p class="osm">已經有帳號：之後到「我」分頁登入，進度會合併過來。</p>`;
+  if (onbStep === 0) body = `<h3>歡迎來到羽球物語</h3><p>這個遊戲用<b>一根手指滑動</b>來打球：角色會自己跑到球的位置，你只要決定什麼時候打、打哪一種球。</p><p>接下來大約 1 分鐘，幫你把操作設好、試滑幾下。</p><button class="btn main" data-o="next">開始</button><button class="btn" data-o="skip">我玩過了，跳過</button><p class="osm">已經有帳號：之後到「球員」分頁登入，進度會合併過來。</p>`;
   if (onbStep === 1) body = `<h3>打球輔助</h3><p>第一次玩建議兩個都開，熟了再到設定關掉。</p><div class="orow"><span>擊球提示圈<small>球進到打得到的範圍時，球旁邊亮一個圈</small></span><div class="seg" data-k="ring"><button data-v="0">關</button><button data-v="1">開</button></div></div><div class="orow"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div><button class="btn main" data-o="next">下一步</button>`;
   if (onbStep === 2) body = `<h3>視角和聲音</h3><p>上面是電腦在示範，換視角馬上看得到。不確定就用「標準」。</p><div class="orow col"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div><div class="orow col"><span>音量</span><div class="seg" data-k="vol"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div><button class="btn main" data-o="next">下一步</button>`;
   if (onbStep === 3) {
     const n = TRY.filter(([k]) => onbTry[k]).length;
     body = `<h3>試滑三種手勢</h3><p>在下面的灰色區域試試看。滑得越長、越快，力道越大；滑的方向斜一點，球就往那邊飛。</p><div class="otry">${TRY.map(([k, t, d]) => `<div class="${onbTry[k] ? 'ok' : ''}">${ARROW[k]}<b>${t}</b><small>${onbTry[k] ? onbTry[k] : d}</small></div>`).join('')}</div><div class="opad" id="opad"><span id="opadmsg">在這裡滑一下</span></div><button class="btn main" data-o="next" ${n >= 3 ? '' : 'disabled'}>${n >= 3 ? '下一步' : `還差 ${3 - n} 種`}</button>`;
   }
-  if (onbStep === 4) body = `<h3>設好了！</h3><p>建議接著上<b>新手訓練</b>：18 堂短短的課，一堂只要打幾球，教你每一種球怎麼滑。</p><p class="osm">剛剛的設定之後都可以在「我」分頁 → 設定裡改，也可以從那裡重新跑一次引導。</p><button class="btn main" data-o="lesson">去上第 1 課：擊球範圍</button><button class="btn" data-o="home">先回主選單</button>`;
+  if (onbStep === 4) body = `<h3>設好了！</h3><p>建議接著上<b>新手訓練</b>：18 堂短短的課，一堂只要打幾球，教你每一種球怎麼滑。</p><p class="osm">剛剛的設定之後都可以在「球員」分頁 → 設定裡改，也可以從那裡重新跑一次引導。</p><button class="btn main" data-o="lesson">去上第 1 課：擊球範圍</button><button class="btn" data-o="home">先回主選單</button>`;
   onbEl.innerHTML = `<div class="obox">${dots}${skip}${body}</div>`;
   syncSettingsUI();
   if (onbStep === 3) onbPad();
