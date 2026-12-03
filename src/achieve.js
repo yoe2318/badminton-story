@@ -9,6 +9,8 @@ export const LIST = [
   A(0, 0, 'les1', '開始練球', '上完一堂新手訓練'),
   A(0, 0, 'lv2', '升級了', '升到 2 級'),
   A(0, 1, 'lesall', '畢業', '完成全部新手訓練'),
+  A(0, 0, 'day1', '每日一練', '每日練習三個任務都做完'),
+  A(0, 2, 'day7', '一週不間斷', '每日練習連續 7 天都做完'),
   A(0, 1, 'mach', '發球機熟手', '發球機打 20 球以上，成功率 80%'),
   A(0, 1, 'awake', '覺醒', '任何一項能力點滿 20 點'),
   A(0, 2, 'win100', '百勝', '累計贏 100 場', { key: 'win', n: 100 }),
@@ -67,6 +69,8 @@ export function derived(c, n) {
   if (Object.values(c.career).some(x => x.w)) out.push('c1');
   if ((c.career['1-6'] || {}).w) out.push('cap');
   if (c.stars >= 18) out.push('c18');
+  if (c.dFull >= 1) out.push('day1');
+  if (c.dBest >= 7) out.push('day7');
   if ((c.career['2-7'] || {}).w) out.push('cty');
   if (c.stars2 >= 21) out.push('c21');
   if (c.hist.some(h => h.place === '冠軍' || h.place === '亞軍')) out.push('tf');

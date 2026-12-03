@@ -4,6 +4,7 @@
 // 合併規則：設定＝比「最後修改時間」，新的贏；新手訓練完成的課＝兩邊合起來（進度不會變少）。
 // Firebase 從 gstatic 載入；載不到（離線、私人版的網頁限制）就只存手機，不影響玩。
 
+import * as DY from './daily.js?v=1290';
 const FB_VER = '10.12.2';
 const FB_CONFIG = {
   apiKey: 'AIzaSyDluqz3gmHc9qhNcRxQTxtefGAR0fm0rpA',
@@ -56,7 +57,7 @@ function adopt(u) {
     const L = hooks.getLocal();
     let back = null;
     try {
-      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, career: L.career, ach: L.ach, shop: L.shop, t: meta.t, dirty: !!meta.dirty }));
+      localStorage.setItem(stashKey(meta.uid), JSON.stringify({ settings: L.settings, lessons: L.lessons, tour: L.tour, grow: L.grow, career: L.career, ach: L.ach, shop: L.shop, daily: L.daily, t: meta.t, dirty: !!meta.dirty }));
       back = JSON.parse(localStorage.getItem(stashKey(u.uid)) || 'null');
     } catch (e) {}
     meta = { t: (back && back.t) || {}, s: {}, dirty: !!(back && back.dirty), uid: u.uid };
@@ -81,6 +82,7 @@ async function push() {
     ...(L.ach && Object.keys(L.ach.got).length ? { achGot: L.ach.got } : {}), ...(L.ach && L.ach.n[L.ach.dev] ? { achN: { [L.ach.dev]: L.ach.n[L.ach.dev] } } : {}), // 成就：達成的合起來；次數只寫這台的
     // 商店：買過的合起來，裝備中的比最後修改時間
     ...(L.shop && Object.keys(L.shop.own).length ? { shopOwn: L.shop.own } : {}), ...(L.shop && Object.keys(L.shop.eq).length && mineNewer('shop') ? { shopEq: L.shop.eq, shopT: sent.shop } : {}),
+    ...(L.daily && Object.keys(L.daily).length ? { daily: L.daily } : {}), // 每日練習：逐天、逐個任務合起來
     name: user.displayName || '', updatedAt: Date.now(),
   };
   setStatus('syncing');
@@ -149,6 +151,11 @@ async function pull() {
       for (const k of new Set([...Object.keys(L.career), ...Object.keys((R && R.career) || {})])) o[k] = { ...(L.career[k] || {}), ...(((R && R.career) || {})[k] || {}) };
       if (size(o) > size(L.career)) { out.career = o; changed = true; }
       if (size(o) > size(R && R.career)) needPush = true;
+    }
+    if (L.daily) {
+      const o = DY.merge((R && R.daily) || {}, L.daily); // 任務以雲端先有的為準（兩支手機看到同一組）
+      if (DY.sig(o) !== DY.sig(L.daily)) { out.daily = o; changed = true; }
+      if (DY.sig(o) !== DY.sig((R && R.daily) || {})) needPush = true;
     }
     if (L.grow) {
       const xp = { ...L.grow.xp }; let up = false;

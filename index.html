@@ -80,6 +80,17 @@
   #lessonbar button { font:inherit; font-size:12px; padding:4px 10px; border-radius:999px; border:0; background:var(--hud); color:var(--hud-ink); }
   #lessonmsg { left:0; right:0; top:80px; text-align:center; font-size:15px; font-weight:700; text-shadow:0 1px 3px #000a; }
   .drillhead { margin:14px 0 4px; font-size:14px; font-weight:700; color:var(--hl); }
+  .dcard { display:flex; align-items:center; gap:12px; width:100%; font:inherit; text-align:left; border-radius:14px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:12px 14px; margin-bottom:10px; box-shadow:0 1px 3px #1b24300d; }
+  .dcard .i { color:var(--accent); } .dcard .grow { flex:1; } .dcard b { color:inherit; display:block; font-size:15px; } .dcard small { display:block; font-size:12px; color:var(--dim); }
+  .dcard .dk { font-size:12px; font-weight:700; color:#b7791f; background:#fdf3dc; border-radius:999px; padding:3px 8px; white-space:nowrap; } .dcard .chev { color:var(--faint); font-size:18px; transition:transform .15s; } .dcard.open .chev { transform:rotate(90deg); }
+  .dcard.done .i { color:var(--good); } .dcard.open { border-radius:14px 14px 0 0; margin-bottom:0; }
+  .dlist { background:var(--panel); border:1px solid var(--line); border-top:0; border-radius:0 0 14px 14px; margin-bottom:10px; padding:2px 14px 10px; }
+  .drow { display:flex; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line); } .drow:first-child { border-top:0; }
+  .drow .dt { font-size:11px; color:var(--dim); border:1px solid var(--line); border-radius:6px; padding:1px 5px; white-space:nowrap; } .drow .grow { flex:1; } .drow b { color:inherit; font-size:14px; display:block; }
+  .drow .dn { font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; white-space:nowrap; } .drow.ok .dn { color:var(--good); font-weight:700; } .drow.ok b { color:var(--dim); }
+  .dsw { font:inherit; font-size:12px; border:1px solid var(--line); background:var(--bg); color:var(--accent); border-radius:8px; padding:4px 8px; white-space:nowrap; }
+  .dfoot { font-size:12px; color:var(--dim); margin:8px 0 0; line-height:1.6; }
+  .dstk { font-size:12px; color:var(--dim); margin-top:6px; } .dstk b { color:#b7791f; }
   .pcont { display:flex; align-items:center; gap:12px; width:100%; font:inherit; text-align:left; border:0; border-radius:14px; padding:14px; background:var(--accent); color:#fff; box-shadow:0 2px 8px #2f8fe840; }
   .pcont .i { fill:currentColor; stroke:none; } .pcont .grow { flex:1; } .pcont b { color:inherit; display:block; font-size:17px; } .pcont small { display:block; font-size:12px; opacity:.88; } .pcont .chev { font-size:20px; opacity:.8; }
   .pcont.done { background:var(--panel); color:var(--ink); border:1px solid var(--line); box-shadow:none; } .pcont.done .i { fill:none; stroke:var(--good); stroke-width:2.2; }
@@ -328,6 +339,8 @@
   <div id="home" class="overlay">
     <section class="tab" data-tab="match">
       <div class="tabtitle">比賽</div>
+      <button class="dcard" id="dcard"></button>
+      <div class="dlist" id="dlist" hidden></div>
       <div class="card"><div class="avatar"></div><div class="grow"><b>上次的設定</b><div class="dim" id="lastsum"></div></div></div>
       <button class="btn main" id="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>開始比賽</button>
       <button class="tip" id="firsttip">第一次玩？先到「練習」做新手訓練 ›</button>
@@ -417,7 +430,7 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">我</div>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.28.1</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.29.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">等級與能力</div>
@@ -482,7 +495,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1281"></script>
+<script type="module" src="src/main.js?v=1290"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1281';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1281';
-import { attachGesture, chargeOf } from './gesture.js?v=1281';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1281';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1281';
-import { buildArena } from './arena.js?v=1281';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1281';
-import * as TN from './tourney.js?v=1281';
-import { drawBracket, matchAt } from './bracket.js?v=1281';
-import * as GR from './growth.js?v=1281';
-import * as CR from './career.js?v=1281';
-import * as AC from './achieve.js?v=1281';
-import * as SH from './shop.js?v=1281';
-import * as SK from './skill.js?v=1281';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1281';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1290';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1290';
+import { attachGesture, chargeOf } from './gesture.js?v=1290';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1290';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1290';
+import { buildArena } from './arena.js?v=1290';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1290';
+import * as TN from './tourney.js?v=1290';
+import { drawBracket, matchAt } from './bracket.js?v=1290';
+import * as GR from './growth.js?v=1290';
+import * as CR from './career.js?v=1290';
+import * as AC from './achieve.js?v=1290';
+import * as SH from './shop.js?v=1290';
+import * as SK from './skill.js?v=1290';
+import * as DY from './daily.js?v=1290';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1290';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -285,6 +286,7 @@ const racketOf = a => (a === me ? SH.look(shop, career) : a === cpu && carNow &&
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
+var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
 async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
   const vrm = await loadVRM(url);
@@ -637,7 +639,7 @@ function hit(a, key, o) {
   if (skTec) { st(a).phantom = 2; for (const b of foeS) st(b).confuse = 1; }
   if (skJmp) { st(a).hang = 1; for (const b of foeS) st(b).press = 1; }
   a.jumpHang = tenrai ? 0.15 : skJmp ? 0.1 : 0;
-  if (carNow && a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) carCount('ret'); // 生涯任務：接起殺球
+  if (a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) { if (carNow) carCount('ret'); if (!achOff()) dailyAdd('ret'); } // 生涯任務：接起殺球
   Object.assign(shuttle, { held: false, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
@@ -1193,7 +1195,7 @@ function point(w, reason) {
   $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : '電腦得分'}・${reason}`;
   $('#banner').style.color = i === 0 ? '#ff8a7a' : '#9fd0ff';
   const need = settings.games === 3 ? 2 : 1;
-  if (gameWon) { mSk.sta = cSk.sta = false; for (const a of actors) { const s = st(a); s.light = s.march = s.calm = 0; } achGame(i, cap); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
+  if (gameWon) { mSk.sta = cSk.sta = false; for (const a of actors) { const s = st(a); s.light = s.march = s.calm = 0; } achGame(i, cap); if (!achOff()) dailyAdd('game'); games[i]++; gameLog.push(`${scores[0]}:${scores[1]}`); }
   const won = gameWon && games[i] >= need;
   if (gameWon && !won) { // 這局結束、比賽還沒結束：換場、勝方下一局先發
     const n = games[0] + games[1];
@@ -1221,6 +1223,7 @@ function point(w, reason) {
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
     phase = 'over';
+    if (i === 0 && !achOff()) dailyAdd('win');
     achMatch(i === 0);
     const gain = xpFinish(i === 0, carNow ? carFinish(i === 0) : tourKeep ? tourFinish(i === 0) : 0);
     const wasTour = tourOver, C = carNow;
@@ -1964,6 +1967,7 @@ function showTab(tab) {
   homeEl.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
   homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'machine' ? 'practice' : tab === 'tour' || tab === 'career' ? 'events' : tab === 'ach' ? 'mine' : tab)));
   if (tab === 'machine') buildMachineUI();
+  if (tab === 'match' && window.__daily) buildDaily(); // 開場時每日練習那一段還沒跑到就先跳過
   if (tab === 'tour') buildTour();
   if (tab === 'career') buildCareer();
   if (tab === 'ach') buildAch();
@@ -2054,7 +2058,7 @@ const FEEDS = {
 let lesson = null;
 const doneSet = (() => { try { return new Set(JSON.parse(localStorage.getItem('bm-lessons') || '[]')); } catch (e) { return new Set(); } })();
 const saveDoneLocal = () => { if (SBX) return; try { localStorage.setItem('bm-lessons', JSON.stringify([...doneSet])); } catch (e) {} };
-const saveDone = () => { saveDoneLocal(); acctTouch('lessons'); achCheck(); };
+const saveDone = () => { saveDoneLocal(); acctTouch('lessons'); achCheck(); dailyAdd('lesson'); };
 
 function lessonBar() {
   const L = LESSONS[lesson.i];
@@ -2319,7 +2323,7 @@ function buildTrophies() {
 // ---------------- 能力值與等級（企劃 §13.6，規則在 growth.js） ----------------
 try { const g = JSON.parse(localStorage.getItem('bm-grow') || '{}'); grow.xp = g.xp || {}; grow.pts = g.pts || {}; grow.sk = g.sk || []; } catch (e) {}
 const DEV = (() => { try { let d = localStorage.getItem('bm-dev'); if (!d) localStorage.setItem('bm-dev', d = 'd' + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36)); return d; } catch (e) { return 'd0'; } })(); // 這台裝置的代號（隨機，經驗要分裝置記）
-const growLv = () => GR.levelOf(SBX ? 17150 : GR.total(grow) + AC.xpOf(ach.got)); // 比賽經驗＋成就的經驗
+const growLv = () => GR.levelOf(SBX ? 17150 : GR.total(grow) + AC.xpOf(ach.got) + DY.totals(daily.days).xp); // 比賽經驗＋成就的經驗＋每日練習的經驗
 const saveGrowLocal = () => { if (SBX) return; try { localStorage.setItem('bm-grow', JSON.stringify(grow)); } catch (e) {} };
 function saveGrow(pts) { saveGrowLocal(); acctTouch(pts ? 'grow' : 'growXp'); } // 點數比最後修改時間、經驗逐台取大的
 const oppLvNow = () => (dbl() ? (settings.oppLv + settings.opp2Lv) / 2 : settings.oppLv);
@@ -2338,7 +2342,7 @@ function growDot() { const b = homeEl.querySelector('#nav [data-tab="mine"]'), L
 function buildGrow() {
   const L = growLv(); grow.pts = GR.cleanPts(grow.pts, L.lv);
   const P = growEdit || grow.pts, left = GR.pointsOf(L.lv) - GR.used(P);
-  const head = `<div class="lvrow"><b>${L.lv} 級</b><span>${L.need ? `${L.into} / ${L.need}` : '滿級'}</span></div><div class="bar"><i style="width:${L.need ? L.into / L.need * 100 : 100}%"></i></div>`;
+  const dk = SBX ? 0 : DY.streak(daily.days), head = `<div class="lvrow"><b>${L.lv} 級</b><span>${L.need ? `${L.into} / ${L.need}` : '滿級'}</span></div><div class="bar"><i style="width:${L.need ? L.into / L.need * 100 : 100}%"></i></div>${dk ? `<div class="dstk">每日練習連續 <b>${dk}</b> 天</div>` : ''}`;
   const row = a => {
     const v = P[a.k] || 0, g = (v - 10) / 10;
     return `<div class="abrow"><span><b>${a.t}</b><small>${a.what}　${a.eff(g)}</small></span>${growEdit ? `<span class="step"><button data-g="-" data-k="${a.k}" ${v <= 0 ? 'disabled' : ''} aria-label="${a.t}減 1">−</button><i>${v}</i><button data-g="+" data-k="${a.k}" ${v >= GR.MAX || left <= 0 ? 'disabled' : ''} aria-label="${a.t}加 1">＋</button></span>` : `<i>${v}</i>`}</div>`;
@@ -2383,6 +2387,7 @@ function fire(a, k) { // 條件已經到了：看有沒有帶、氣夠不夠（�
   if (a === me && skManual() && !S.armed.has(k)) return false;
   S.qi -= SK.SKILLS[k].cost; S.armed.delete(k); S.used.add(k); S.n[k] = (S.n[k] || 0) + 1;
   if (a === me && S.used.size >= 2 && !achOff()) achUnlock('twin');
+  if (a === me && !achOff()) dailyAdd('skill');
   if (!window.__recording || window.__skShow) showName(k, a !== me);
   skUI(); return true;
 }
@@ -2390,7 +2395,7 @@ const comboOf = a => (window.__noCombo ? null : a === me ? (growOn() ? SK.comboK
 function fireCombo(a, on) { // 條件到了：看這組是不是這種條件、氣有沒有滿（手按要先按「合」）
   const S = skS(a), key = comboOf(a); if (!S || !key || SK.COMBOS[key].on !== on || S.qi < SK.COMBO_COST) return null;
   if (a === me && skManual() && !S.armed.has('combo')) return null;
-  S.qi = 0; S.armed.delete('combo'); S.combo = (S.combo || 0) + 1; if (a !== me) window.__cpuCombo = (window.__cpuCombo || 0) + 1; // 測試用
+  S.qi = 0; S.armed.delete('combo'); S.combo = (S.combo || 0) + 1; if (a === me && !achOff()) dailyAdd('skill'); if (a !== me) window.__cpuCombo = (window.__cpuCombo || 0) + 1; // 測試用
   const [k1, k2] = key.split('+'), C = SK.COMBOS[key];
   if (!window.__recording || window.__skShow) {
     skName.innerHTML = `${a !== me ? '對手・' : ''}<span style="color:${SK.SKILLS[k1].col}">${C.t[0]}</span><span style="color:${SK.SKILLS[k2].col}">${C.t[1]}</span><small>聯合技</small>`;
@@ -2727,7 +2732,7 @@ const COIN = '<svg class="coin" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8
 const earnedCoins = () => SH.earned({
   matchXp: GR.total(grow), achXp: AC.xpOf(ach.got), stars: CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0),
   tour: tour.hist.reduce((s, h) => s + SH.tourCoin((GR.TOUR_BASE[h.n] || {})[h.place] || 0, GR.lvK(TN.topLv(h.diff))), 0),
-});
+}) + DY.totals(daily.days).coin; // 每日練習的遊戲幣
 const coins = () => (SBX ? 999999 : Math.max(0, earnedCoins() - SH.spent(shop.own)));
 let shopKind = 'racket', shopSel = null, shopAsk = null;
 const canTry = it => ['racket', 'paint', 'face', 'trail', 'bg'].includes(it.kind) || !!it.eff;
@@ -2803,7 +2808,7 @@ function achUnlock(...ids) { // 已經有的不會重複
   if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
 }
 function achCheck() {
-  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist };
+  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist, ...(t => ({ dFull: t.fullN, dBest: t.best }))(DY.totals(daily.days)) };
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
   for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
 }
@@ -2813,6 +2818,7 @@ const achRec = () => (mA ||= { sm: 0, perf: 0, own: 0, fan: new Set(), back: 0, 
 function achHit(key, o, kmh) {
   if (achOff()) { if (mA) mA.bad = true; return; }
   const M = achRec();
+  if (o.quality === 'perfect') dailyAdd('perf'); if (o.fancy) dailyAdd('fancy');
   if (o.quality === 'perfect') { M.perf++; if (M.perf === 20) achUnlock('perf20'); }
   if (kmh >= 300) achUnlock('v300', ...(kmh >= 335 ? ['v335'] : []));
   if (o.fancy) { M.fan.add(o.fancy); M.fpt = true; achUnlock(o.fancy, ...(M.fan.size === 3 ? ['f3'] : [])); }
@@ -2823,6 +2829,8 @@ function achPoint(i, w, reason) { // scores 已經加了這一分
   if (!mA) { achRec(); mA.part = scores[0] + scores[1] + games[0] + games[1] > 1; }
   const M = mA, k = me.lastKey, win = w === me && reason === '落地得分';
   if (rallyHits >= 12) achUnlock('r12', ...(rallyHits >= 30 ? ['r30'] : []));
+  if (rallyHits >= 15) dailyAdd('rally');
+  if (win) for (const kk of ['smash', 'drop', 'net']) if (CR.KEYS[kk].has(k)) dailyAdd(kk);
   if (win) {
     if (['smash', 'stick', 'slicesmash', 'jumpsmash'].includes(k)) { M.sm++; achAdd('smash'); if (M.sm === 8) achUnlock('sm8'); }
     if (k === 'jumpsmash') achUnlock('jump');
@@ -2863,6 +2871,51 @@ function buildAch() {
 $('#achopen').onclick = () => showTab('ach');
 $('#achback').onclick = () => showTab('mine');
 window.__ach = { AC, data: ach, unlock: achUnlock, check: achCheck, get m() { return mA; }, achPoint, achGame, achMatch, achHit, achWhiff }; // 測試用
+
+// ---------------- 每日練習（企劃 §13.17，規則在 daily.js） ----------------
+try { daily.days = JSON.parse(localStorage.getItem('bm-daily') || '{}') || {}; } catch (e) {}
+try { dProg = JSON.parse(localStorage.getItem('bm-dprog') || 'null') || dProg; } catch (e) {}
+const saveDailyLocal = () => { if (SBX) return; try { localStorage.setItem('bm-daily', JSON.stringify(daily.days)); } catch (e) {} };
+const saveDProg = () => { if (SBX) return; try { localStorage.setItem('bm-dprog', JSON.stringify(dProg)); } catch (e) {} };
+const dOk = () => ({ lesson: doneSet.size < LESSONS.length, skill: SK.IDS.some(k => SK.awake(grow.pts, k)) });
+let dOpen = false;
+function dToday() { // 今天的那一筆（換日自動換新）
+  const s = DY.today(); let D = daily.days[s];
+  if (!D) { D = daily.days[s] = { ids: DY.pick(s, dOk()), d: {} }; saveDailyLocal(); }
+  if (dProg.date !== s) { dProg = { date: s, c: {} }; saveDProg(); }
+  return D;
+}
+function dailyAdd(key, d = 1) { // 做了一件事：加進度，有任務剛好做完就給獎勵
+  if (SBX || window.__recording || settings.demo) return;
+  const D = dToday(); dProg.c[key] = (dProg.c[key] || 0) + d; saveDProg();
+  const fresh = D.ids.filter(id => { const T = DY.BY[id]; return T.key === key && !D.d[id] && dProg.c[key] >= T.n; });
+  if (!fresh.length) return;
+  for (const id of fresh) { D.d[id] = 1; toastQ.push(`<svg class="medal t1" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="in" d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2"/></svg><div><small>每日練習完成・+${DY.COIN} 幣 +${DY.XP} 經驗</small><b>${DY.BY[id].t}</b></div>`); }
+  if (DY.full(D)) { const k = DY.streakAt(daily.days, DY.today()); toastQ.push(`<svg class="medal t2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path class="in" d="M7.5 12.5l3 3 6-6.5" fill="none" stroke="#fff" stroke-width="2"/></svg><div><small>今天三個都做完・+${DY.ALL_BONUS} 幣${k % DY.WEEK === 0 ? `・連續 ${k} 天 +${DY.WEEK_BONUS} 幣` : ''}</small><b>每日練習連續 ${k} 天</b></div>`); }
+  toastNext(); saveDailyLocal(); acctTouch('daily'); achCheck(); growDot();
+  if (!homeEl.classList.contains('hidden')) buildDaily();
+}
+const CAL = '<svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8.5 14.5l2.2 2.2 4.5-4.5"/></svg>';
+function buildDaily() {
+  const card = $('#dcard'), box = $('#dlist'); if (!card) return;
+  card.hidden = SBX; if (SBX) { box.hidden = true; return; }
+  const D = dToday(), n = Math.min(3, Object.keys(D.d).length), k = DY.streak(daily.days);
+  card.classList.toggle('done', n >= 3); card.classList.toggle('open', dOpen);
+  card.innerHTML = `${CAL}<span class="grow"><b>今日練習　${n} / 3</b><small>${n >= 3 ? '今天都做完了，明天 0 點換新' : `每個 +${DY.COIN} 幣、+${DY.XP} 經驗；三個都做完再 +${DY.ALL_BONUS} 幣`}</small></span>${k ? `<span class="dk">連續 ${k} 天</span>` : ''}<span class="chev">›</span>`;
+  box.hidden = !dOpen; if (!dOpen) return;
+  box.innerHTML = D.ids.map((id, slot) => {
+    const T = DY.BY[id], ok = !!D.d[id], p = ok ? T.n : Math.min(T.n, dProg.c[T.key] || 0);
+    return `<div class="drow ${ok ? 'ok' : ''}"><span class="dt">${DY.TIER_T[T.tier]}</span><div class="grow"><b>${T.t}</b><span class="pbar"><i style="width:${p / T.n * 100}%"></i></span></div><span class="dn">${ok ? '完成' : `${p} / ${T.n}`}</span>${!ok && !D.sw ? `<button class="dsw" data-sw="${slot}">換一個</button>` : ''}</div>`;
+  }).join('') + `<p class="dfoot">${D.sw ? '今天已經換過一個了。' : '不想做的可以換一個（一天一次）。'}連續 ${DY.WEEK} 天三個都做完，第 ${DY.WEEK} 天再 +${DY.WEEK_BONUS} 幣${k ? `（現在連續 ${k} 天）` : ''}。快速比賽、錦標賽、生涯都算；自動示範不算。</p>`;
+}
+$('#dcard').onclick = () => { dOpen = !dOpen; buildDaily(); };
+$('#dlist').addEventListener('click', e => {
+  const b = e.target.closest('[data-sw]'); if (!b) return;
+  const D = dToday(), slot = +b.dataset.sw; if (D.sw || D.d[D.ids[slot]]) return;
+  D.ids[slot] = DY.swapTo(DY.today(), D.ids, slot, dOk()); D.sw = 1; saveDailyLocal(); acctTouch('daily');
+  dailyAdd(DY.BY[D.ids[slot]].key, 0); buildDaily(); // 換到的任務今天已經做到了：直接算完成
+});
+window.__daily = { DY, get data() { return daily; }, set data(v) { daily = v; }, get prog() { return dProg; }, add: dailyAdd, build: buildDaily }; // 測試用
 
 // ---------------- 生涯（企劃 §13.5，內容和規則在 career.js） ----------------
 try { career = JSON.parse(localStorage.getItem('bm-career') || '{}') || {}; } catch (e) {}
@@ -3049,7 +3102,7 @@ function machineFeed() {
 }
 function machineHit(o, land) { // 你打到了：看預測落點在不在對面場內
   if (!mach || !mach.await) return;
-  mach.await = false;
+  mach.await = false; dailyAdd('mach');
   const ok = !!land && inBounds(land.x, land.z, cpu.side);
   if (ok) { mach.ok++; mach.cells[mach.cell].ok++; if (o.quality === 'perfect') mach.perfect++; }
   $('#lessonmsg').textContent = ok ? (o.quality === 'perfect' ? '✓ 完美' : '✓ 成功') : '✗ 沒進';
@@ -3279,10 +3332,10 @@ $('#sbxbtn').onclick = () => {
   try { if (SBX) sessionStorage.removeItem('bm-sbx'); else sessionStorage.setItem('bm-sbx', '1'); } catch (e) {}
   location.reload();
 };
-applyBg();
+applyBg(); buildDaily();
 if (!SBX) setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 if (!SBX) initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop, daily: daily.days }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (SBX) return;
     if (R.settings) {
@@ -3297,6 +3350,7 @@ if (!SBX) initAccount({
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
     if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); applyBg(); if (!$('#shop-tab').hidden) buildShop(); }
     if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
+    if (R.daily) { daily.days = R.daily; saveDailyLocal(); buildDaily(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
     if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; grow.sk = R.grow.sk || []; growEdit = skEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
     setTimeout(() => { achCheck(); growDot(); }, 0);
@@ -3308,6 +3362,7 @@ if (!SBX) initAccount({
     shop.own = (R.shop && R.shop.own) || {}; shop.eq = (R.shop && R.shop.eq) || {}; saveShopLocal();
     ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
     career = R.career || {}; saveCareerLocal(); carNow = null; applyBg(); closeDlg(); taskUI();
+    daily.days = R.daily || {}; dProg = { date: '', c: {} }; saveDailyLocal(); saveDProg(); buildDaily();
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
     grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; grow.sk = (R.grow && R.grow.sk) || []; growEdit = skEdit = null; saveGrowLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);
