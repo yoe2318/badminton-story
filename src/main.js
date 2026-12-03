@@ -1,20 +1,20 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1280';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1280';
-import { attachGesture, chargeOf } from './gesture.js?v=1280';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1280';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1280';
-import { buildArena } from './arena.js?v=1280';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1280';
-import * as TN from './tourney.js?v=1280';
-import { drawBracket, matchAt } from './bracket.js?v=1280';
-import * as GR from './growth.js?v=1280';
-import * as CR from './career.js?v=1280';
-import * as AC from './achieve.js?v=1280';
-import * as SH from './shop.js?v=1280';
-import * as SK from './skill.js?v=1280';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1280';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1281';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1281';
+import { attachGesture, chargeOf } from './gesture.js?v=1281';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1281';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1281';
+import { buildArena } from './arena.js?v=1281';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1281';
+import * as TN from './tourney.js?v=1281';
+import { drawBracket, matchAt } from './bracket.js?v=1281';
+import * as GR from './growth.js?v=1281';
+import * as CR from './career.js?v=1281';
+import * as AC from './achieve.js?v=1281';
+import * as SH from './shop.js?v=1281';
+import * as SK from './skill.js?v=1281';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1281';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2187,23 +2187,33 @@ function drillTick() {
 }
 window.__drill = i => startDrill(i); window.__drillStop = () => stopDrill();
 
+// 練習頁（2026-12-04 使用者選 A）：最上面「接著上」、新手訓練分 5 組只展開正在上的那組；步法示範只在試用模式
+const LGROUPS = [['基本擊球', 0, 8, '每種球怎麼滑'], ['控制方向', 8, 10, '把球打到左右'], ['發球', 10, 12, '發短球、發高遠球'], ['進階技巧', 12, 17, '搓、劈、假動作、跳殺、撲'], ['畢業賽', 17, 18, '跟簡單電腦打一局']];
+const DGROUPS = [['前場', [0, 1]], ['中場', [2, 3, 4, 5]], ['後場', [6, 7, 10, 12, 13]], ['前後場', [8, 9, 11]]];
+const pOpen = new Set(); // 自己點開的組
 function buildPracticeLists() {
+  const next = LESSONS.findIndex((L, i) => !doneSet.has(i)), CH = '<span class="chev">›</span>';
+  const nm = L => L.t.replace('進階：', '');
+  const pc = $('#pcont');
+  if (next < 0) { pc.className = 'pcont done'; pc.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span class="grow"><b>新手訓練全部完成</b><small>想複習的話，從下面點任何一課</small></span>`; pc.onclick = null; }
+  else { pc.className = 'pcont'; pc.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg><span class="grow"><small>${doneSet.size ? '接著上' : '從這裡開始'}</small><b>第 ${next + 1} 課・${nm(LESSONS[next])}</b><small>新手訓練 ${LESSONS.filter((L, i) => doneSet.has(i)).length} / ${LESSONS.length} 完成</small></span>${CH}`; pc.onclick = () => openLessonIntro(next); }
   const box = $('#lessonlist'); box.innerHTML = '';
-  LESSONS.forEach((L, i) => {
-    const b = document.createElement('button');
-    b.className = 'lessonitem';
-    b.innerHTML = `<span>${i + 1}. ${L.t}</span><span class="ok">${doneSet.has(i) ? '完成' : ''}</span>`;
-    b.onclick = () => openLessonIntro(i);
-    box.appendChild(b);
+  LGROUPS.forEach(([t, a, b, d], g) => {
+    const n = LESSONS.slice(a, b).filter((L, k) => doneSet.has(a + k)).length;
+    const el = document.createElement('details'); el.className = 'pgrp'; el.open = pOpen.has(g) || (next >= a && next < b);
+    el.innerHTML = `<summary><span class="grow"><b>${t}</b><small>${d}</small><span class="pbar"><i style="width:${n / (b - a) * 100}%"></i></span></span><span class="cnt">${n} / ${b - a}</span>${CH}</summary>` +
+      LESSONS.slice(a, b).map((L, k) => { const i = a + k; return `<button class="prow" data-l="${i}"><span class="pnum ${doneSet.has(i) ? 'done' : i === next ? 'next' : ''}">${doneSet.has(i) ? '✓' : i + 1}</span><span class="grow">${nm(L)}</span>${CH}</button>`; }).join('');
+    el.addEventListener('toggle', () => { if (el.open) pOpen.add(g); else pOpen.delete(g); });
+    el.querySelectorAll('.prow').forEach(r => { r.onclick = () => openLessonIntro(+r.dataset.l); });
+    box.appendChild(el);
   });
+  $('#drillbox').hidden = !SBX;
   const dbox = $('#drilllist'); dbox.innerHTML = '';
-  DRILLS.forEach((D, i) => {
-    const b = document.createElement('button');
-    b.className = 'lessonitem';
-    b.innerHTML = `<span>${i + 1}. ${D.t}</span><span class="ok"></span>`;
-    b.onclick = () => startDrill(i);
-    dbox.appendChild(b);
-  });
+  if (SBX) for (const [t, ids] of DGROUPS) {
+    const g = document.createElement('div'); g.className = 'dgrp'; g.innerHTML = `<span>${t}</span><div class="dchips">${ids.map(i => `<button class="dchip" data-d="${i}">${DRILLS[i].t}</button>`).join('')}</div>`;
+    g.querySelectorAll('.dchip').forEach(c => { c.onclick = () => startDrill(+c.dataset.d); });
+    dbox.appendChild(g);
+  }
 }
 const openLessonMenu = () => openHome('practice');
 
