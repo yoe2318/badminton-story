@@ -90,6 +90,16 @@
   .npl { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:12px 8px; text-align:center; } .npl b { display:block; font-size:15px; } .npl small { display:block; font-size:12px; color:var(--dim); } .npl.ok { border-color:var(--good); background:#eefaf3; } .npl .tag2 { display:inline-block; margin-top:6px; font-size:12px; font-weight:700; color:var(--dim); } .npl.ok .tag2 { color:var(--good); }
   .nrow { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:9px 0; border-top:1px solid var(--line); font-size:15px; } .nrow:first-of-type { border-top:0; } .nrow small { display:block; font-size:11px; color:var(--dim); }
   .nrow > span { flex:1; min-width:0; } .nseg { display:flex; gap:4px; flex:none; } .nseg button { font:inherit; font-size:13px; padding:6px 9px; white-space:nowrap; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); } .nseg button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; } .nseg button[disabled] { opacity:.45; }
+  .npick-top { display:flex; gap:6px; margin-bottom:10px; } .npick-top button { flex:1; font:inherit; font-size:13px; padding:8px 4px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); } .npick-top button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; }
+  .npick-h { display:flex; justify-content:space-between; align-items:center; gap:8px; } .npick-h h4 { margin:0; } .nleft { font-size:13px; color:var(--hl); font-weight:700; }
+  .nrnd { display:flex; align-items:center; gap:4px; font:inherit; font-size:13px; padding:6px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--accent); white-space:nowrap; } .nrnd .i { width:15px; height:15px; } .nrnd[disabled] { opacity:.45; }
+  .nab { display:flex; align-items:center; gap:10px; padding:8px 0; border-top:1px solid var(--line); } .nab > span { flex:1; font-size:15px; font-weight:700; } .nab small { display:block; font-size:11px; font-weight:400; color:var(--dim); } .nab button { width:36px; height:36px; font-size:20px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); } .nab button[disabled] { opacity:.35; } .nab b { width:28px; text-align:center; font-size:17px; font-variant-numeric:tabular-nums; } .nab b.full { color:var(--hl); }
+  .nsec { font-size:12px; font-weight:700; color:var(--dim); margin:12px 0 6px; }
+  .ngrid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; } .ngrid button { display:flex; flex-direction:column; align-items:center; gap:2px; font:inherit; font-size:11px; line-height:1.25; padding:6px 2px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); } .ngrid button.on { border:2px solid var(--accent); background:#eef6fe; font-weight:700; } .ngrid .th { width:36px; height:36px; }
+  .nfx { display:flex; flex-wrap:wrap; gap:4px; margin-top:6px; } .nfx i { font-style:normal; font-size:11px; padding:2px 6px; border-radius:6px; background:#1b24300d; color:var(--dim); } .nfx i.up { background:#e7f6ee; color:var(--good); } .nfx i.dn { background:#fdeeec; color:var(--hl); }
+  .nsk { display:grid; grid-template-columns:1fr 1fr; gap:6px; } .nsk button { font:inherit; text-align:left; padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); } .nsk button.on { border:2px solid var(--accent); background:#eef6fe; } .nsk button[disabled] { opacity:.45; } .nsk b { display:block; font-size:14px; color:var(--ink); } .nsk small { display:block; font-size:11px; color:var(--dim); line-height:1.35; }
+  .ncombo { margin-top:8px; font-size:12px; line-height:1.55; padding:8px 10px; border-radius:10px; background:#fdf3dc; color:#7a5210; }
+  .npick-foot { display:flex; gap:8px; } .npick-foot .btn { margin:0; flex:1; } .npick-foot .btn.main { flex:2; }
   #netwait { position:absolute; inset:0; z-index:14; display:flex; align-items:center; justify-content:center; background:#0f172a88; color:#fff; text-align:center; } #netwait.hidden { display:none; } #netwait b { display:block; font-size:22px; margin-bottom:6px; } #netwait span { font-size:14px; opacity:.85; }
   #onb { position:absolute; inset:0; z-index:13; display:flex; align-items:flex-end; background:linear-gradient(#0f172a00 30%, #0f172a55); } #onb.hidden { display:none; }
   #onb .obox { position:relative; flex:1; margin:0 10px calc(10px + env(safe-area-inset-bottom)); background:var(--panel); color:var(--ink); border-radius:18px; padding:16px 16px 14px; box-shadow:0 8px 30px #0004; max-height:62%; overflow:auto; }
@@ -524,7 +534,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1310"></script>
+<script type="module" src="src/main.js?v=1320"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
