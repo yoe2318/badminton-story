@@ -6,6 +6,8 @@ export const KEYS = {
   drop: new Set(['fastdrop', 'slowdrop', 'slicedrop']),
   net: new Set(['net', 'spin', 'cross', 'push', 'kill']),
 };
+// 第 2 顆星：一局制＝贏 5 分以上；三局兩勝＝直落二（2:0）
+export const midT = m => (m.games === 3 ? '直落二贏' : '贏 5 分以上');
 export const CHAPTERS = [
   {
     t: '校隊選拔', target: 11,
@@ -42,9 +44,30 @@ export const CHAPTERS = [
     ],
     reward: ['冠軍的球拍「花鏡」', '專屬塗裝「鏡花」'],
   },
+  { // 第 3 章（2026-12-18）：15 分一局、決賽三局兩勝（games: 3）；勁敵颯用新角色模型（model），打贏可以選颯當自己的角色
+    t: '全國賽', target: 15, bossT: '冠軍',
+    ms: [
+      { id: '3-1', name: '隼人', who: '南區代表・第一輪', lv: 6, pers: 2, opp: 0, task: { kind: 'smash', n: 4, t: '殺球得 4 分' },
+        before: [['凜', '全國賽。這裡每個人都是各縣市的冠軍。'], ['凜', '第一輪的隼人殺球很重，先把球接穩。']] },
+      { id: '3-2', name: '光・望', who: '網前組合・雙打', dbl: true, mateLv: 7, lv: 6, lv2: 6, pers: 4, pers2: 5, opp: 1, task: { kind: 'net', n: 3, t: '網前得 3 分' },
+        before: [['凜', '這一組很會在網前耍花招。'], ['凜', '你比他們更快上網就贏了。']] },
+      { id: '3-3', name: '雫', who: '縣市冠軍・第二輪', lv: 7, pers: 4, opp: 3, skill: ['tec', 'rea'], task: { kind: 'drop', n: 3, t: '吊球得 3 分' },
+        before: [['雫', '我說過，全國賽會把花鏡拿回來。'], ['雫', '這次我不會只守網前。'], ['你', '我也不是縣市賽的我了。']] },
+      { id: '3-4', name: '小百合', who: '防守名將・十六強', lv: 7, pers: 3, opp: 2, task: { kind: 'keep', n: 10, t: '讓對手不到 10 分' } },
+      { id: '3-5', name: '剛・猛', who: '兄弟殺球組合・雙打八強', dbl: true, mateLv: 7, lv: 7, lv2: 7, pers: 2, pers2: 2, opp: 0, task: { kind: 'ret', n: 4, t: '接起 4 次殺球' },
+        before: [['凜', '剛和猛，全國殺球最重的兄弟。'], ['凜', '低一點、拍子先舉起來。']] },
+      { id: '3-6', name: '翼', who: '去年全國亞軍・準決賽', lv: 7, pers: 1, opp: 1, skill: 'sta', task: { kind: 'streak', n: 5, t: '連得 5 分' },
+        before: [['翼', '能打到準決賽，體力還剩多少？'], ['翼', '我會拖到你跑不動為止。']] },
+      { id: '3-7', name: '颯', who: '全國冠軍・決賽', lv: 8, pers: 2, opp: 0, model: 'models/cc0_S.vrm', boss: true, games: 3, jumpy: 1, skill: ['pow', 'jmp'], racket: 'nat', task: { kind: 'jret', n: 3, t: '接起 3 次跳殺' },
+        before: [['颯', '你就是今年的黑馬？'], ['凜', '颯的跳殺從很高的地方砸下來，看到他起跳就要退。'], ['颯', '雷霆加滯空——「天雷」。接得起來再說。'], ['你', '三局兩勝，我會接到最後一球。']],
+        win: [['颯', '……第一次有人接得住天雷。'], ['颯', '「雷鳴」給你。國家隊集訓見，下次我不會輸。'], ['凜', '全國冠軍！颯好像也想跟你搭檔看看。']],
+        lose: [['颯', '看到我起跳才退，就太慢了。']] },
+    ],
+    reward: ['冠軍的球拍「雷鳴」', '新角色「颯」'],
+  },
 ];
 // 打贏哪一場才開放（商店用）
-export const NEED_T = { '1-6': ['打贏生涯第 1 章的隊長', '打贏隊長'], '2-7': ['打贏生涯第 2 章的縣市冠軍', '打贏冠軍'] };
+export const NEED_T = { '1-6': ['打贏生涯第 1 章的隊長', '打贏隊長'], '2-7': ['打贏生涯第 2 章的縣市冠軍', '打贏冠軍'], '3-7': ['打贏生涯第 3 章的全國冠軍', '打贏全國冠軍'] };
 export const chOf = m => CHAPTERS.find(c => c.ms.includes(m));
 export const skillsOf = m => (m.skill ? [].concat(m.skill) : []);
 export const ALL = CHAPTERS.flatMap(c => c.ms);
@@ -52,7 +75,7 @@ export const stars = (S, id) => { const x = S[id] || {}; return (x.w ? 1 : 0) + 
 export const unlocked = (S, id) => { const i = ALL.findIndex(m => m.id === id); return i === 0 || !!(S[ALL[i - 1].id] || {}).w; };
 export const nextMatch = (S, ch) => ch.ms.find(m => !(S[m.id] || {}).w) || null;
 export const beat = (S, id) => !!(S[id] || {}).w;
-// 任務做到了沒：c＝這一場數到的 { smash, drop, net, ret, streak }，sc＝[我, 對手]
+// 任務做到了沒：c＝這一場數到的 { smash, drop, net, ret, jret（接起跳殺）, streak }，sc＝[我, 對手]
 export const taskDone = (task, c, sc) => (task.kind === 'keep' ? sc[1] < task.n : (c[task.kind] || 0) >= task.n);
-export function result(m, won, c, sc) { return won ? { w: 1, ...(sc[0] - sc[1] >= 5 ? { m: 1 } : {}), ...(taskDone(m.task, c, sc) ? { t: 1 } : {}) } : {}; }
+export function result(m, won, c, sc, gm) { return won ? { w: 1, ...((m.games === 3 ? gm && gm[1] === 0 : sc[0] - sc[1] >= 5) ? { m: 1 } : {}), ...(taskDone(m.task, c, sc) ? { t: 1 } : {}) } : {}; }
 export function merge(a, b) { const o = {}; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) o[k] = { ...((a || {})[k] || {}), ...((b || {})[k] || {}) }; return o; }

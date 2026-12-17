@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1340';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1340';
-import { attachGesture, chargeOf } from './gesture.js?v=1340';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1340';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1340';
-import { buildArena } from './arena.js?v=1340';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1340';
-import * as TN from './tourney.js?v=1340';
-import { drawBracket, matchAt } from './bracket.js?v=1340';
-import * as GR from './growth.js?v=1340';
-import * as CR from './career.js?v=1340';
-import * as AC from './achieve.js?v=1340';
-import * as SH from './shop.js?v=1340';
-import * as SK from './skill.js?v=1340';
-import * as DY from './daily.js?v=1340';
-import * as N from './net.js?v=1340';
-import * as NL from './netload.js?v=1340';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1340';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1350';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1350';
+import { attachGesture, chargeOf } from './gesture.js?v=1350';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1350';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1350';
+import { buildArena } from './arena.js?v=1350';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1350';
+import * as TN from './tourney.js?v=1350';
+import { drawBracket, matchAt } from './bracket.js?v=1350';
+import * as GR from './growth.js?v=1350';
+import * as CR from './career.js?v=1350';
+import * as AC from './achieve.js?v=1350';
+import * as SH from './shop.js?v=1350';
+import * as SK from './skill.js?v=1350';
+import * as DY from './daily.js?v=1350';
+import * as N from './net.js?v=1350';
+import * as NL from './netload.js?v=1350';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1350';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -283,7 +283,9 @@ const OPP_MODELS = ['models/cc0_D.vrm', 'models/cc0_E.vrm', 'models/cc0_F.vrm', 
 let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
-const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
+const HAYATE_URL = 'models/cc0_S.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
+const charURL = id => (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
+const meId = () => (settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0);
 const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
@@ -301,14 +303,14 @@ async function putRig(a, url) {
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
 }
 async function loadMe() {
-  try { await putRig(me, charURL(settings.me || 0)); }
+  try { await putRig(me, charURL(meId())); }
   catch (e) { try { await putRig(me, playerURL); } catch (e2) { console.error('角色載入失敗，先用方塊人', e2); } }
 }
 // 雙打的隊友和第二個電腦：用你和對手沒用到的角色（第一次切到雙打才下載；換角色後會重選）
 let doublesLoading = false, doublesAgain = false;
 async function loadDoublesRigs() {
   if (doublesLoading) { doublesAgain = true; return; } doublesLoading = true;
-  const used = [settings.me || 0, (settings.opp || 0) + 1];
+  const used = [meId(), (settings.opp || 0) + 1];
   const free = [1, 2, 3, 4, 0].filter(id => !used.includes(id));
   if (settings.mateWho && CR.beat(career, '1-6')) { const i = free.indexOf(4); if (i > 0) { free.splice(i, 1); free.unshift(4); } else if (i < 0) free.unshift(4); } // 隊友選凜
   for (const [a, id] of [[mate, free[0]], [cpu2, free[1]]]) {
@@ -319,7 +321,7 @@ async function loadDoublesRigs() {
   if (doublesAgain) { doublesAgain = false; if (dbl()) loadDoublesRigs(); }
 }
 async function loadOpponent() {
-  try { await putRig(cpu, OPP_MODELS[settings.opp || 0]); }
+  try { await putRig(cpu, carNow && carNow.m.model ? carNow.m.model : OPP_MODELS[settings.opp || 0]); }
   catch (e) { try { await putRig(cpu, playerURL); } catch (e2) { console.error('對手角色載入失敗', e2); } }
 }
 (async () => {
@@ -643,7 +645,7 @@ function hit(a, key, o) {
   if (skTec) { st(a).phantom = 2; for (const b of foeS) st(b).confuse = 1; }
   if (skJmp) { st(a).hang = 1; for (const b of foeS) st(b).press = 1; }
   a.jumpHang = tenrai ? 0.15 : skJmp ? 0.1 : 0;
-  if (a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) { if (carNow) carCount('ret'); if (!achOff()) dailyAdd('ret'); } // 生涯任務：接起殺球
+  if (a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) { if (carNow) { carCount('ret'); if (shuttle.lastHitter.lastKey === 'jumpsmash') carCount('jret'); } if (!achOff()) dailyAdd('ret'); } // 生涯任務：接起殺球、跳殺
   Object.assign(shuttle, { held: false, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
@@ -757,7 +759,7 @@ function personalize(a, t) {
   const deep = () => rand(0.65, 1), short = () => rand(0, 0.45);
   if (p === 2) { // 進攻型
     if (['clear', 'aclear', 'fastdrop', 'slowdrop'].includes(k) && y >= 2.2 && myD < 5.6 && r < 0.45) return { ...t, key: y > 2.5 && r < 0.18 ? 'jumpsmash' : 'smash', depthFrac: rand(0.3, 1) };
-    if (k === 'smash' && y > 2.5 && myD < 5 && r < 0.3) return { ...t, key: 'jumpsmash' };
+    if (k === 'smash' && y > 2.5 && myD < 5 && r < (a === cpu && carNow && carNow.m.jumpy ? 0.65 : 0.3)) return { ...t, key: 'jumpsmash' }; /* 颯：愛跳殺 */
     if (k === 'lift' && myD < 2.6 && r < 0.4) return { ...t, key: 'push', depthFrac: deep() };
   } else if (p === 3) { // 防守型
     if (['smash', 'stick', 'jumpsmash'].includes(k) && r < 0.3) return { ...t, key: 'clear', depthFrac: deep() };
@@ -1942,6 +1944,7 @@ function syncSettingsUI() {
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v));
   });
   document.querySelectorAll('.seg[data-k="mateWho"] button').forEach(b => { if (b.dataset.v === '1') b.disabled = !CR.beat(career, '1-6'); });
+  document.querySelectorAll('.seg[data-k="me"] button[data-v="6"]').forEach(b => { b.disabled = !CR.beat(career, '3-7'); b.title = b.disabled ? '打贏生涯第 3 章的全國冠軍才能選' : ''; });
   // 收起來時，右邊顯示目前的值（先看再改）
   const rule = `${segText('mode')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}${settings.growQ ? '・能力值' : ''}`;
   document.querySelectorAll('input.lv').forEach(r => { r.value = settings[r.dataset.k]; const o = r.parentElement.querySelector('output'); if (o) o.textContent = lvText(r.dataset.k); });
@@ -2332,7 +2335,7 @@ function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束�
 }
 function leaveTourMatch() { // 比賽設定換回自己的
   if (!tourKeep) return;
-  const m0 = settings.mode; Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow && !NETM) acctTouch('tour'); carNow = null; taskUI(); updateScore(); if (settings.mode !== m0) applyMode();
+  const m0 = settings.mode; Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow && !NETM) acctTouch('tour'); const hadModel = carNow && carNow.m.model; carNow = null; if (hadModel) loadOpponent(); /* 颯的模型換回設定的對手 */ taskUI(); updateScore(); if (settings.mode !== m0) applyMode();
 }
 function buildTrophies() {
   const win = tour.hist.filter(x => x.place === '冠軍'), box = $('#trophies');
@@ -2836,7 +2839,7 @@ function achUnlock(...ids) { // 已經有的不會重複
   if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
 }
 function achCheck() {
-  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist, ...(t => ({ dFull: t.fullN, dBest: t.best }))(DY.totals(daily.days)) };
+  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars3: CR.CHAPTERS[2].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist, ...(t => ({ dFull: t.fullN, dBest: t.best }))(DY.totals(daily.days)) };
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
   for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
 }
@@ -2976,7 +2979,7 @@ function netSk(m) { if (!netSkills() || m.pn !== NETM.pn) return; cSk = skUnpack
 const NRULE0 = { target: 11, games: 1, stamina: 1, mode: 'fair' };
 function netNew() { return { room: null, slot: -1, team: 0, load: null, step: 0, cfgI: 0, playing: false, picking: false, pn: 0, fromNet: false, force: false, frozen: false, leaveAsk: 0, actors: {}, err: '', code: '', cidOf: {}, pidOf: {}, holds: new Map(), rejoin: null, lastHit: null }; }
 const N_HANDLERS = { onMsg: (m, from) => netMsg(m, from), onStatus: () => netStatus(), onPeer: (ev, id, id2) => netPeer(ev, id, id2) };
-const meSlot = () => ({ k: 'h', cid: N.NET.cid, name: netMyName(), me: settings.me || 0, look: netMyLook(), ready: 0, done: 0, again: 0, load: null, man: false });
+const meSlot = () => ({ k: 'h', cid: N.NET.cid, name: netMyName(), me: meId(), look: netMyLook(), ready: 0, done: 0, again: 0, load: null, man: false });
 function roomNew() { return { rules: { ...NRULE0 }, cpuLv: 5, cpuSame: 1, phase: 'lobby', slots: [meSlot(), null, null, null] }; }
 const mySlotOf = R => R.slots.findIndex(s => s && s.k === 'h' && s.cid === N.NET.cid);
 const roomHumans = R => R.slots.filter(s => s && s.k === 'h');
@@ -3188,7 +3191,7 @@ function netStatus() { // 客人：跟房主的連線
   if (!NETM) return;
   const st = N.NET.st;
   if (st === 'open' && !N.NET.host) {
-    N.send('hello', { cid: N.NET.cid, name: netMyName(), me: settings.me || 0, look: netMyLook() });
+    N.send('hello', { cid: N.NET.cid, name: netMyName(), me: meId(), look: netMyLook() });
     if (NETM.reconnecting) { NETM.reconnecting = false; if (!NETM.waitBack) netFreeze(false); }
   }
   if (st === 'lost' && online()) { NETM.reconnecting = true; N.NET.retryMax = 120; netFreeze(true, '跟房主的連線斷了，重新連線中…', '超過 10 秒會先由電腦代打，連回來之後接回'); }
@@ -3662,7 +3665,7 @@ function carPoint(i, w, reason) {
 }
 function carFinish(won) { // 記星星，回傳新拿到的星星給的經驗
   const C = carNow; if (settings.demo || (mRec && mRec.demo)) return 0;
-  C.res = CR.result(C.m, won, C.c, scores);
+  C.res = CR.result(C.m, won, C.c, scores, games);
   const old = career[C.m.id] || {}; C.first = won && !old.w;
   if (SBX) { C.add = 0; return 0; }
   const add = ['w', 'm', 't'].filter(k => C.res[k] && !old[k]).length;
@@ -3671,7 +3674,7 @@ function carFinish(won) { // 記星星，回傳新拿到的星星給的經驗
 }
 function starRow(C) {
   const r = C.res || {}; if (!r.w) return '';
-  return `<div class="sr">${[['w', '贏球'], ['m', '贏 5 分以上'], ['t', C.m.task.t]].map(([k, t]) => `<span class="${r[k] ? '' : 'off'}">${STAR(r[k])}${t}</span>`).join('')}</div>${C.m.boss && C.first ? `<p class="dim">得到：${CR.chOf(C.m).reward.join('、')}</p>` : ''}`;
+  return `<div class="sr">${[['w', '贏球'], ['m', CR.midT(C.m)], ['t', C.m.task.t]].map(([k, t]) => `<span class="${r[k] ? '' : 'off'}">${STAR(r[k])}${t}</span>`).join('')}</div>${C.m.boss && C.first ? `<p class="dim">得到：${CR.chOf(C.m).reward.join('、')}</p>` : ''}`;
 }
 // 對話框：點一下下一句
 const dlgEl = document.createElement('div'); dlgEl.id = 'dlg'; dlgEl.className = 'hidden'; dlgEl.innerHTML = '<div class="box"><b></b><p></p><span class="dim">點一下繼續</span></div><button>跳過</button>'; frame.appendChild(dlgEl);
@@ -3687,7 +3690,7 @@ dlgEl.addEventListener('click', e => {
 });
 function startCareer(m) {
   ensureAudio(); hideOverlays(); stopDrill(); endLesson(); tourOver = false;
-  const ch = CR.chOf(m), ov = { mode: m.dbl ? 2 : 1, target: ch.target, games: 1, opp: m.opp, oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  const ch = CR.chOf(m), ov = { mode: m.dbl ? 2 : 1, target: ch.target, games: m.games || 1, opp: m.opp, oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
   if (m.dbl) Object.assign(ov, { opp2Lv: m.lv2 || m.lv, mateLv: m.mateLv || 5, mateWho: 1 });
   if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k]; // 單打接雙打：多出來的設定也要收著
   carNow = { m, c: {}, st: 0, res: null };
@@ -3706,7 +3709,7 @@ function buildCareer() {
   const li = (k, t) => `<div class="cs ${st[k] ? '' : 'off'}">${STAR(st[k])}<span>${t}</span></div>`;
   const sk = CR.skillsOf(m), ck = SK.comboKey(sk);
   const skT = sk.length ? `・絕招「${sk.map(k => SK.SKILLS[k].t).join('」「')}」${ck ? `、聯合技「${SK.COMBOS[ck].t}」` : ''}` : '';
-  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 凜（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分一局${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', '贏 5 分以上')}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
+  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 凜（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
   const P = mapPos(ch.ms.length); // 兩排來回的路線
   const line = P.slice(1).map((p, i) => `<path class="w ${CR.beat(career, ch.ms[i].id) ? 'me' : ''}" d="M${P[i][0]} ${P[i][1] + (p[0] === P[i][0] ? 64 : 0)}L${p[0]} ${p[1] - (p[0] === P[i][0] ? 24 : 0)}"/>`).join('');
   const node = ch.ms.map((x, i) => {
@@ -3715,7 +3718,7 @@ function buildCareer() {
     return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x === m ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? BT : x.dbl ? '雙' + (i + 1) : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${x.name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 40}" y="${b - 30}" width="80" height="92"/></g>`;
   }).join('');
   const tabs = `<div class="shg chtab">${CR.CHAPTERS.map((c, i) => `<button data-ch="${i}" class="${i === ci ? 'on' : ''}" ${chOpen(i) ? '' : 'disabled'}>第 ${i + 1} 章　${c.t}<small>${chOpen(i) ? `${c.ms.reduce((s, x) => s + CR.stars(career, x.id), 0)} / ${c.ms.length * 3} 星` : '打贏上一章才開放'}</small></button>`).join('')}</div>`;
-  const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">${ch.t}過關！第 ${ci + 2} 章「全國賽」之後推出。沒拿滿的星星可以回來補。</p>`;
+  const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">${ch.t}過關！第 ${ci + 2} 章之後推出。沒拿滿的星星可以回來補。</p>`;
   $('#ctitle').textContent = `生涯・${ch.t}`;
   $('#cbody').innerHTML = `${tabs}<div class="dim">第 ${ci + 1} 章　${sum} / ${ch.ms.length * 3} 星</div>${card}<div class="brwrap"><svg class="bracket cmap" viewBox="0 0 360 240" role="img" aria-label="生涯地圖">${line}${node}</svg></div>${end}`;
 }
@@ -4141,6 +4144,17 @@ window.__simStam = (n = 10, target = 11, gamesN = 1, lvA = 5, lvB = 5, pers = 1,
   Object.assign(settings, keep); diffCache.clear(); restart(); window.__recording = false; $('#over').classList.add('hidden');
   const avg = (arr, i) => Math.round(arr.reduce((a, x) => a + x[i], 0) / arr.length);
   return { 結束: [avg(out.end, 0), avg(out.end, 1)], 最低: [avg(out.low, 0), avg(out.low, 1)], 贏: out.win + '/' + n, 累的時間: Math.round(out.tired / out.t * 100) + '%', 休息次數: out.breaks / n };
+};
+
+// 測試用：生涯某一場自動打完 n 次（我＝lv 級的電腦），回傳贏幾場、局數、任務計數、對手放聯合技次數
+window.__simCar = (id, lv = 7, n = 4) => {
+  const m = CR.ALL.find(x => x.id === id), out = { win: 0, g: [], c: [], combo: 0 }; window.__recording = true;
+  for (let k = 0; k < n; k++) {
+    startCareer(m); settings.demo = 1; settings.mateLv = lv; if (m.dbl) settings.mateLv = lv; diffCache.clear(); restart(); me.pers = 1; window.__cpuCombo = 0;
+    let guard = 0; while (phase !== 'over' && guard++ < 4e6) fixed();
+    if (games[0] > games[1]) out.win++; out.g.push(m.games === 3 ? `${games[0]}:${games[1]}` : `${scores[0]}:${scores[1]}`); out.c.push({ ...carNow.c }); out.combo += window.__cpuCombo || 0;
+  }
+  window.__recording = false; $('#over').classList.add('hidden'); return out;
 };
 
 // 測試用：把動作錄成連續格（一張圖排成格子），方便和真人影片逐格比對

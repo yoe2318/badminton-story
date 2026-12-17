@@ -18,6 +18,7 @@ export const ITEMS = [
   racket('rhs', '重錘', [0x151515, 0xd8a53a, 0x151515], 1200, { pow: 1.2, tec: -0.4, rea: -0.3 }, '頭重・硬管，殺球最重，其他都要付代價', { need: '1-6' }),
   racket('rls', '銀針', [0xdfe5ec, 0x9aa7b8, 0x2f4a75], 1200, { pow: -0.5, tec: -0.4, rea: 0.6 }, '頭輕・硬管，平抽快打用', { need: '1-6' }),
   racket('cap', '隊長的球拍', [0x1f4fa8, 0xd8a53a, 0xf2f2f2], 0, { pow: 0.4, tec: 0.3, rea: -0.3 }, '凜用了三年的球拍，攻守都順手，稍微沉一點', { need: '1-6', gift: true }),
+  racket('nat', '雷鳴', [0x1b2340, 0xffd23f, 0x5aa8ff], 0, { pow: 0.6, jmp: 0.4, tec: -0.5 }, '全國冠軍颯的球拍，跳殺最重，細膩的球難一點', { need: '3-7', gift: true }),
   racket('cty', '花鏡', [0xe9e4f7, 0x7a5cc9, 0xf2a9c9], 0, { tec: 0.6, rea: 0.4, pow: -0.5 }, '縣市冠軍雫的球拍，網前手感最細，殺球輕一點', { need: '2-7', gift: true }),
 
   { id: 's0', kind: 'string', t: '中磅', price: 0, fx: {}, d: '沒有偏向' },
