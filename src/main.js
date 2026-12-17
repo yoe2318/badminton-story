@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1322';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1322';
-import { attachGesture, chargeOf } from './gesture.js?v=1322';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1322';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1322';
-import { buildArena } from './arena.js?v=1322';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1322';
-import * as TN from './tourney.js?v=1322';
-import { drawBracket, matchAt } from './bracket.js?v=1322';
-import * as GR from './growth.js?v=1322';
-import * as CR from './career.js?v=1322';
-import * as AC from './achieve.js?v=1322';
-import * as SH from './shop.js?v=1322';
-import * as SK from './skill.js?v=1322';
-import * as DY from './daily.js?v=1322';
-import * as N from './net.js?v=1322';
-import * as NL from './netload.js?v=1322';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1322';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1330';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1330';
+import { attachGesture, chargeOf } from './gesture.js?v=1330';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1330';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1330';
+import { buildArena } from './arena.js?v=1330';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1330';
+import * as TN from './tourney.js?v=1330';
+import { drawBracket, matchAt } from './bracket.js?v=1330';
+import * as GR from './growth.js?v=1330';
+import * as CR from './career.js?v=1330';
+import * as AC from './achieve.js?v=1330';
+import * as SH from './shop.js?v=1330';
+import * as SK from './skill.js?v=1330';
+import * as DY from './daily.js?v=1330';
+import * as N from './net.js?v=1330';
+import * as NL from './netload.js?v=1330';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1330';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1995,7 +1995,7 @@ function showTab(tab) {
   if (tab === 'shop') { shopSel = shopAsk = null; buildShop(); }
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') { growEdit = null; skEdit = null; buildGrow(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
+  if (tab === 'mine') { growEdit = null; skEdit = null; cfgEdit = null; buildGrow(); buildCfg(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
   growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
@@ -2922,7 +2922,22 @@ function netLoadSaved() { // 上次的選配（只存這支手機）
   let x = null; try { x = JSON.parse(localStorage.getItem('bm-netload') || 'null'); } catch (e) {}
   return NL.clean(x, netEq(), netOwns);
 }
-function netLoadSave(L) { if (SBX) return; try { localStorage.setItem('bm-netload', JSON.stringify(L)); } catch (e) {} }
+// 連線配置（2026-12-17）：「球員」分頁先存好幾組，連線選配時帶入預設那組；跟帳號同步（比最後修改時間）
+var netCfg = null;
+const NETCFG_MAX = 8;
+function netCfgClean(x) {
+  if (!x || !Array.isArray(x.list) || !x.list.length) x = { list: [{ name: '我的配置', load: netLoadSaved() }], def: 0 }; // 第一次：把 v1.32 存的「上次選的」轉成「我的配置」
+  const list = x.list.slice(0, NETCFG_MAX).map((c, i) => ({ name: String((c && c.name) || `配置 ${i + 1}`).slice(0, 12), load: NL.clean(c && c.load, netEq(), netOwns) }));
+  return { list, def: Math.min(Math.max(0, Number(x.def) | 0), list.length - 1) };
+}
+function cfg() { if (!netCfg) { let x = null; try { x = JSON.parse(localStorage.getItem('bm-netloads') || 'null'); } catch (e) {} netCfg = netCfgClean(x); } return netCfg; }
+function netCfgSave() { if (SBX) return; try { localStorage.setItem('bm-netloads', JSON.stringify(netCfg)); } catch (e) {} acctTouch('netcfg'); }
+const cloneLoad = L => JSON.parse(JSON.stringify(L));
+const escH = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function cfgSum(L) { // 一組配置的摘要
+  const p = L.pts, sk = L.sk.length ? L.sk.map(k => SK.SKILLS[k].t).join('＋') : '不帶絕招';
+  return `速${p.spd} 力${p.pow} 技${p.tec} 體${p.sta} 反${p.rea} 跳${p.jmp}・${sk}・${NL.GEAR.map(k => SH.BY[L.gear[k]].t).join('／')}`;
+}
 // 絕招狀態的打包和套用（座標、方向要轉 180 度）
 const skPack = S => ({ qi: S.qi, armed: [...S.armed], used: [...S.used], sta: S.sta, n: { ...S.n }, combo: S.combo || 0 });
 const skUnpack = p => ({ qi: p.qi, armed: new Set(p.armed), used: new Set(p.used), sta: p.sta, n: { ...p.n }, combo: p.combo });
@@ -3008,7 +3023,7 @@ function netMsg(m) {
     case 'pick': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; netPickStart(); } break;
     case 'unpick': netPickCancel(); break;
     case 'done': netFoeDone(m); break;
-    case 'go': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; NETM.bg = m.bg; netStart(); } break;
+    case 'go': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; netStart(); } break;
     case 'sk': netSk(m); break;
     case 'hit': netHit(m); break;
     case 'pre': netPre(m); break;
@@ -3047,12 +3062,17 @@ function netFreeze(on, title = '', sub = '') {
 function netGoCheck() { // 兩個人都準備好：房主喊「選配」；兩個人都選完：房主喊開始
   if (!N.NET.host || !NETM.foe || NETM.playing) return;
   if (!NETM.picking) { if (NETM.ready[0] && NETM.ready[1]) { N.send('pick', { rules: NETM.rules }); netPickStart(); } return; }
-  if (NETM.done[0] && NETM.done[1]) { const bg = SH.equipped(shop, career, 'bg').id; N.send('go', { rules: NETM.rules, bg }); netStart(); }
+  if (NETM.done[0] && NETM.done[1]) { N.send('go', { rules: NETM.rules }); netStart(); }
 }
 function netPickStart() {
   NETM.picking = true; NETM.done = [0, 0]; NETM.step = NETM.rules.mode === 'own' ? 0 : 2;
-  const L = netLoadSaved(); if (NETM.rules.mode !== 'own') L.gear.racket = SH.equipped(shop, career, 'racket').id; // 公平：球拍只看顏色，用自己現在的
-  NETM.load = L; buildOnline();
+  netUseCfg(cfg().def); buildOnline();
+}
+function netUseCfg(i) { // 帶入「我的配置」第 i 組（連線當場改的不會寫回去）
+  const C = cfg(); NETM.cfgI = Math.min(i, C.list.length - 1);
+  const L = cloneLoad(C.list[NETM.cfgI].load);
+  if (NETM.rules.mode !== 'own') L.gear.racket = SH.equipped(shop, career, 'racket').id; // 公平：球拍只看顏色，用自己現在的
+  NETM.load = L;
 }
 function netPickCancel() { if (!NETM || !NETM.picking) return; NETM.picking = false; NETM.ready = [0, 0]; NETM.done = [0, 0]; buildOnline(); }
 function netFoeDone(m) {
@@ -3071,8 +3091,7 @@ function netStart() {
   if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k];
   Object.assign(settings, ov); diffCache.clear();
   cpu.remote = true; cpu.human = true; NETM.playing = true; NETM.picking = false; NETM.leaveAsk = 0; NETM.fired = [];
-  netFoeRig(); loadMe(); // 我的球拍換成選的顏色
-  if (!N.NET.host && SH.BY[NETM.bg]) applyTheme(SH.BY[NETM.bg].theme); // 場館用房主的
+  netFoeRig(); loadMe(); // 我的球拍換成選的顏色（場館：各看自己買的，2026-12-17 使用者要求）
   homeEl.classList.add('hidden'); netRestart();
 }
 function netRestart() {
@@ -3185,50 +3204,116 @@ $('#nbody').addEventListener('click', async e => {
 // ---------------- 選配（開打前；公平只有外觀，各自配多能力和裝備） ----------------
 const PICK_T = ['能力', '裝備和絕招', '外觀'];
 const PICK_ICON = '<svg class="i" viewBox="0 0 24 24"><path d="M4 7h4l8 10h4M16 7h4M4 17h4l2.5-3M17 4l3 3-3 3M17 14l3 3-3 3"/></svg>';
+// 一頁選配的內容（連線選配和「球員」分頁編輯共用）：step 0＝能力、1＝裝備和絕招、2＝外觀
+function pickBodyHTML(L, step, own, locked, noSk) {
+  const rnd = `<button class="nrnd" data-rnd="step" ${locked ? 'disabled' : ''}>${PICK_ICON}這頁隨機</button>`;
+  const pre = `<div class="nsec">推薦配法（按了套用點數、${noSk ? '' : '絕招、'}裝備）</div><div class="npre">${NL.PRESETS.map(p => `<button data-pre="${p.id}" ${locked ? 'disabled' : ''}><b>${p.t}</b><small>${p.d}</small></button>`).join('')}</div>`;
+  if (step === 0) {
+    const left = NL.POINTS - NL.used(L.pts);
+    return `<div class="ncard"><div class="npick-h"><h4>能力點數　<span class="nleft">還有 ${left} 點</span></h4>${rnd}</div><p>每項 0～20，10 點＝快速比賽的手感。${noSk ? '' : '點到 20 才能帶那項的絕招。'}</p>${pre}${GR.ABIL.map(a => `<div class="nab"><span>${a.t}<small>${a.what}</small></span><button data-pt="${a.k}" data-d="-1" ${locked || L.pts[a.k] <= 0 ? 'disabled' : ''}>−</button><b class="${L.pts[a.k] >= 20 ? 'full' : ''}">${L.pts[a.k]}</b><button data-pt="${a.k}" data-d="1" ${locked || L.pts[a.k] >= 20 || left <= 0 ? 'disabled' : ''}>＋</button></div>`).join('')}</div>`;
+  }
+  if (step === 1) {
+    const gear = NL.GEAR.map(kind => `<div class="nsec">${SH.KINDS.find(x => x[0] === kind)[1]}</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === kind).map(i => `<button data-gear="${kind}" data-id="${i.id}" class="${L.gear[kind] === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: NL.lookOf(L).col, face: NL.lookOf(L).face, base: NL.lookOf(L).col })}<span>${i.t}</span></button>`).join('')}</div><div class="nfx">${SH.fxList(kind === 'string' ? SH.stringFx(SH.BY[L.gear[kind]], L.pts.pow) : SH.BY[L.gear[kind]].fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') || '<i>沒有偏向</i>'}</div>`).join('');
+    const ck = SK.comboKey(L.sk);
+    const sk = noSk ? '<div class="nsec">絕招：雙打先不開</div>' : `<div class="nsec">絕招（選 ${SK.SLOTS} 個；要把那一項點到 20）</div><div class="nsk">${SK.IDS.map(k => { const S = SK.SKILLS[k], ok = SK.awake(L.pts, k); return `<button data-sk="${k}" class="${L.sk.includes(k) ? 'on' : ''}" ${locked || !ok ? 'disabled' : ''} style="--c:${S.col}"><b>${S.t}</b><small>${ok ? S.d : `${GR.ABIL.find(a => a.k === k).t} 要 20 點`}</small></button>`; }).join('')}</div>${ck ? `<div class="ncombo">聯合技「${SK.COMBOS[ck].t}」（${SK.COMBOS[ck].when}）：${SK.COMBOS[ck].d}</div>` : ''}`;
+    return `<div class="ncard"><div class="npick-h"><h4>裝備和絕招</h4>${rnd}</div><p>全部開放，大家條件一樣。</p>${gear}${sk}</div>`;
+  }
+  const racket = own ? '' : `<div class="nsec">球拍（只看顏色）</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === 'racket' && netOwns(i)).map(i => `<button data-gear="racket" data-id="${i.id}" class="${L.gear.racket === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: i.col, face: 0xe8e8e8, base: i.col })}<span>${i.t}</span></button>`).join('')}</div>`;
+  const parts = NL.LOOK.map(kind => `<div class="nsec">${SH.KINDS.find(x => x[0] === kind)[1]}</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === kind && netOwns(i)).map(i => `<button data-look="${kind}" data-id="${i.id}" class="${L.look[kind] === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: NL.lookOf(L).col, face: NL.lookOf(L).face, base: NL.lookOf(L).col })}<span>${i.t}</span></button>`).join('')}</div>`).join('');
+  return `<div class="ncard"><div class="npick-h"><h4>外觀</h4>${rnd}</div><p>只能選自己買過的。外觀不影響能力。</p>${racket}${parts}</div>`;
+}
+// 選配上的按鈕：改 L（能力、裝備、絕招、外觀、推薦、隨機）；有處理到就回傳 true
+function loadClick(L, d, own, step, noSk) {
+  if (d.pt) { const v = L.pts[d.pt] + Number(d.d); if (v >= 0 && v <= 20 && NL.used(L.pts) + Number(d.d) <= NL.POINTS) { L.pts[d.pt] = v; L.sk = noSk ? [] : SK.clean(L.sk, L.pts); } return true; }
+  if (d.gear) { L.gear[d.gear] = d.id; return true; }
+  if (d.look) { L.look[d.look] = d.id; return true; }
+  if (d.sk) { if (L.sk.includes(d.sk)) L.sk = L.sk.filter(k => k !== d.sk); else L.sk = [...L.sk, d.sk].slice(-SK.SLOTS); return true; }
+  if (d.pre) { NL.applyPreset(L, d.pre, noSk); return true; }
+  if (d.rnd || d.n === 'allrnd') {
+    const all = d.n === 'allrnd';
+    if (own && (all || step === 0)) { L.pts = NL.randomPts(); L.sk = noSk ? [] : NL.randomSk(L.pts); }
+    if (own && (all || step === 1)) { L.gear = NL.randomGear(); L.sk = noSk ? [] : NL.randomSk(L.pts); }
+    if (all || step === 2) { L.look = NL.randomLook(netOwns); if (!own) { const rs = SH.ITEMS.filter(i => i.kind === 'racket' && netOwns(i)); L.gear.racket = rs[Math.floor(Math.random() * rs.length)].id; } }
+    return true;
+  }
+  return false;
+}
 function buildPick(el) {
-  const M = NETM, L = M.load, own = M.rules.mode === 'own', locked = !!M.done[0];
+  const M = NETM, L = M.load, own = M.rules.mode === 'own', locked = !!M.done[0], C = cfg();
   const steps = own ? [0, 1, 2] : [2];
   const head = `<div class="npick-top">${steps.map((s, i) => `<button data-step="${s}" class="${M.step === s ? 'on' : ''}">${own ? i + 1 + '. ' : ''}${PICK_T[s]}</button>`).join('')}</div>`;
   const who = `<div class="nplayers"><div class="npl ${M.done[0] ? 'ok' : ''}"><b>你</b><span class="tag2">${M.done[0] ? '選好了' : '選配中'}</span></div><span class="nvs">VS</span><div class="npl ${M.done[1] ? 'ok' : ''}"><b>${M.foe ? M.foe.name : '…'}</b><span class="tag2">${M.done[1] ? '選好了' : '選配中'}</span></div></div>`;
-  const rnd = `<button class="nrnd" data-rnd="step" ${locked ? 'disabled' : ''}>${PICK_ICON}這頁隨機</button>`;
-  let body = '';
-  if (M.step === 0) {
-    const left = NL.POINTS - NL.used(L.pts);
-    body = `<div class="ncard"><div class="npick-h"><h4>能力點數　<span class="nleft">還有 ${left} 點</span></h4>${rnd}</div><p>每項 0～20，10 點＝快速比賽的手感。點到 20 才能帶那項的絕招。</p>${GR.ABIL.map(a => `<div class="nab"><span>${a.t}<small>${a.what}</small></span><button data-pt="${a.k}" data-d="-1" ${locked || L.pts[a.k] <= 0 ? 'disabled' : ''}>−</button><b class="${L.pts[a.k] >= 20 ? 'full' : ''}">${L.pts[a.k]}</b><button data-pt="${a.k}" data-d="1" ${locked || L.pts[a.k] >= 20 || left <= 0 ? 'disabled' : ''}>＋</button></div>`).join('')}</div>`;
-  } else if (M.step === 1) {
-    const gear = NL.GEAR.map(kind => `<div class="nsec">${SH.KINDS.find(x => x[0] === kind)[1]}</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === kind).map(i => `<button data-gear="${kind}" data-id="${i.id}" class="${L.gear[kind] === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: NL.lookOf(L).col, face: NL.lookOf(L).face, base: NL.lookOf(L).col })}<span>${i.t}</span></button>`).join('')}</div><div class="nfx">${SH.fxList(kind === 'string' ? SH.stringFx(SH.BY[L.gear[kind]], L.pts.pow) : SH.BY[L.gear[kind]].fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') || '<i>沒有偏向</i>'}</div>`).join('');
-    const ck = SK.comboKey(L.sk);
-    const sk = `<div class="nsec">絕招（選 ${SK.SLOTS} 個；要把那一項點到 20）</div><div class="nsk">${SK.IDS.map(k => { const S = SK.SKILLS[k], ok = SK.awake(L.pts, k); return `<button data-sk="${k}" class="${L.sk.includes(k) ? 'on' : ''}" ${locked || !ok ? 'disabled' : ''} style="--c:${S.col}"><b>${S.t}</b><small>${ok ? S.d : `${GR.ABIL.find(a => a.k === k).t} 要 20 點`}</small></button>`; }).join('')}</div>${ck ? `<div class="ncombo">聯合技「${SK.COMBOS[ck].t}」（${SK.COMBOS[ck].when}）：${SK.COMBOS[ck].d}</div>` : ''}`;
-    body = `<div class="ncard"><div class="npick-h"><h4>裝備和絕招</h4>${rnd}</div><p>全部開放，兩個人條件一樣。</p>${gear}${sk}</div>`;
-  } else {
-    const racket = own ? '' : `<div class="nsec">球拍（只看顏色）</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === 'racket' && netOwns(i)).map(i => `<button data-gear="racket" data-id="${i.id}" class="${L.gear.racket === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: i.col, face: 0xe8e8e8, base: i.col })}<span>${i.t}</span></button>`).join('')}</div>`;
-    const parts = NL.LOOK.map(kind => `<div class="nsec">${SH.KINDS.find(x => x[0] === kind)[1]}</div><div class="ngrid">${SH.ITEMS.filter(i => i.kind === kind && netOwns(i)).map(i => `<button data-look="${kind}" data-id="${i.id}" class="${L.look[kind] === i.id ? 'on' : ''}" ${locked ? 'disabled' : ''}>${SH.thumb(i, { col: NL.lookOf(L).col, face: NL.lookOf(L).face, base: NL.lookOf(L).col })}<span>${i.t}</span></button>`).join('')}</div>`).join('');
-    body = `<div class="ncard"><div class="npick-h"><h4>外觀</h4>${rnd}</div><p>只能選自己買過的。外觀不影響能力。</p>${racket}${parts}</div>`;
-  }
+  const cfgRow = `<div class="ncfg"><span>我的配置</span>${C.list.map((c, i) => `<button data-cfg="${i}" class="${M.cfgI === i ? 'on' : ''}" ${locked ? 'disabled' : ''}>${escH(c.name)}</button>`).join('')}<button class="nsave" data-n="savecfg" ${locked ? 'disabled' : ''}>存回「${escH(C.list[M.cfgI] ? C.list[M.cfgI].name : '')}」</button></div>`;
   const at = steps.indexOf(M.step), nextS = steps[at + 1];
-  el.innerHTML = `${who}${head}${body}<div class="npick-foot"><button class="btn" data-n="allrnd" ${locked ? 'disabled' : ''}>全部隨機</button>${nextS !== undefined ? `<button class="btn main" data-step="${nextS}">下一步：${PICK_T[nextS]}</button>` : `<button class="btn main" data-n="done">${locked ? '已完成（再按取消）' : '完成'}</button>`}</div><button class="btn" data-n="unpick" style="width:100%;margin-top:8px">回到房間</button>`;
+  el.innerHTML = `${who}${cfgRow}${head}${pickBodyHTML(L, M.step, own, locked)}<div class="npick-foot"><button class="btn" data-n="allrnd" ${locked ? 'disabled' : ''}>全部隨機</button>${nextS !== undefined ? `<button class="btn main" data-step="${nextS}">下一步：${PICK_T[nextS]}</button>` : ''}<button class="btn main" data-n="done">${locked ? '已完成（再按取消）' : '完成'}</button></div><p class="nst">已經帶入「${escH(C.list[M.cfgI] ? C.list[M.cfgI].name : '')}」，不想改直接按「完成」。</p><button class="btn" data-n="unpick" style="width:100%;margin-top:8px">回到房間</button>`;
 }
 function netPickClick(b) {
   const M = NETM, L = M.load, own = M.rules.mode === 'own', d = b.dataset;
   if (d.step !== undefined) { M.step = +d.step; buildOnline(); return true; }
-  if (d.pt) { const v = L.pts[d.pt] + Number(d.d); if (v >= 0 && v <= 20 && NL.used(L.pts) + Number(d.d) <= NL.POINTS) { L.pts[d.pt] = v; L.sk = SK.clean(L.sk, L.pts); } }
-  else if (d.gear) L.gear[d.gear] = d.id;
-  else if (d.look) L.look[d.look] = d.id;
-  else if (d.sk) { if (L.sk.includes(d.sk)) L.sk = L.sk.filter(k => k !== d.sk); else L.sk = [...L.sk, d.sk].slice(-SK.SLOTS); }
-  else if (d.rnd || d.n === 'allrnd') {
-    const all = d.n === 'allrnd';
-    if (own && (all || M.step === 0)) { L.pts = NL.randomPts(); L.sk = NL.randomSk(L.pts); }
-    if (own && (all || M.step === 1)) { L.gear = NL.randomGear(); L.sk = NL.randomSk(L.pts); }
-    if (all || M.step === 2) { L.look = NL.randomLook(netOwns); if (!own) { const rs = SH.ITEMS.filter(i => i.kind === 'racket' && netOwns(i)); L.gear.racket = rs[Math.floor(Math.random() * rs.length)].id; } }
+  if (d.cfg !== undefined) { if (!M.done[0]) netUseCfg(+d.cfg); buildOnline(); return true; }
+  if (d.n === 'savecfg') { const C = cfg(); if (C.list[M.cfgI]) { C.list[M.cfgI].load = cloneLoad(L); netCfgSave(); b.textContent = '已存回'; } return true; }
+  if (d.n === 'done') {
+    M.done[0] = M.done[0] ? 0 : 1;
+    N.send('done', { on: M.done[0], load: L, man: !!settings.skMode && !window.__netAuto }); /* 手按還是自動：對手的反應型絕招是在擊球那一方的手機決定的 */
+    buildOnline(); netGoCheck(); return true;
   }
-  else if (d.n === 'done') {
-    M.done[0] = M.done[0] ? 0 : 1; if (M.done[0]) netLoadSave(L);
-    N.send('done', { on: M.done[0], load: L, man: !!settings.skMode && !window.__netAuto }); // 手按還是自動：對手的反應型絕招是在擊球那一方的手機決定的 buildOnline(); netGoCheck(); return true;
-  }
-  else if (d.n === 'unpick') { N.send('unpick'); netPickCancel(); return true; }
-  else return false;
+  if (d.n === 'unpick') { N.send('unpick'); netPickCancel(); return true; }
+  if (M.done[0] || !loadClick(L, d, own, M.step)) return false;
   buildOnline(); return true;
 }
+// ---------------- 「球員」分頁：連線配置（先看再編輯） ----------------
+let cfgEdit = null; // { i, L, step, name, isNew }
+function buildCfg() {
+  const el = $('#cfgbox'); if (!el) return;
+  const C = cfg();
+  if (!cfgEdit) {
+    el.innerHTML = C.list.map((c, i) => `<div class="cfgrow"><div class="grow"><b>${escH(c.name)}${i === C.def ? '<span class="cdef">預設</span>' : ''}</b><small>${cfgSum(c.load)}</small></div><button class="btn sub" data-cf="edit" data-i="${i}">編輯</button></div>`).join('')
+      + (C.list.length < NETCFG_MAX ? '<button class="cfgadd" data-cf="add">＋ 新增一組</button>' : '')
+      + '<p class="dim" style="margin:8px 0 0">連線「各自配」時一進選配就帶入預設那組，直接按「完成」就能開打；公平模式只用外觀。</p>';
+    return;
+  }
+  const E = cfgEdit;
+  el.innerHTML = `<div class="cfgname"><input id="cfgname" maxlength="12" value="${escH(E.name)}" aria-label="配置名稱"><button class="btn sub" data-cf="def" ${C.def === E.i && !E.isNew ? 'disabled' : ''}>${C.def === E.i && !E.isNew ? '已是預設' : '設為預設'}</button></div>`
+    + `<div class="npick-top">${[0, 1, 2].map(s => `<button data-cf="step" data-s="${s}" class="${E.step === s ? 'on' : ''}">${s + 1}. ${PICK_T[s]}</button>`).join('')}</div>`
+    + pickBodyHTML(E.L, E.step, true, false)
+    + `<div class="npick-foot"><button class="btn" data-cf="cancel">取消</button>${C.list.length > 1 && !E.isNew ? '<button class="btn" data-cf="del">刪除</button>' : ''}<button class="btn main" data-cf="save">儲存</button></div>`;
+}
+$('#cfgbox').addEventListener('input', e => { if (e.target.id === 'cfgname' && cfgEdit) cfgEdit.name = e.target.value.slice(0, 12); });
+$('#cfgbox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const C = cfg(), d = b.dataset, E = cfgEdit;
+  if (d.cf === 'edit') cfgEdit = { i: +d.i, L: cloneLoad(C.list[+d.i].load), step: 0, name: C.list[+d.i].name };
+  else if (d.cf === 'add') cfgEdit = { i: C.list.length, L: cloneLoad(C.list[C.def].load), step: 0, name: `配置 ${C.list.length + 1}`, isNew: true };
+  else if (!E) return;
+  else if (d.cf === 'step') E.step = +d.s;
+  else if (d.cf === 'cancel') cfgEdit = null;
+  else if (d.cf === 'def') { E.makeDef = true; b.disabled = true; b.textContent = '儲存後設為預設'; return; }
+  else if (d.cf === 'del') { if (b.dataset.sure) { C.list.splice(E.i, 1); if (C.def >= C.list.length || C.def === E.i) C.def = 0; else if (C.def > E.i) C.def--; netCfgSave(); cfgEdit = null; } else { b.dataset.sure = 1; b.textContent = '確定刪除？'; return; } }
+  else if (d.cf === 'save') {
+    const item = { name: (E.name || '').trim().slice(0, 12) || `配置 ${E.i + 1}`, load: NL.clean(E.L, netEq(), netOwns) };
+    if (E.isNew) C.list.push(item); else C.list[E.i] = item;
+    if (E.makeDef) C.def = E.isNew ? C.list.length - 1 : E.i;
+    netCfgSave(); cfgEdit = null;
+  }
+  else if (!loadClick(E.L, d, true, E.step)) return;
+  buildCfg();
+});
+// ---------------- 作弊碼（2026-12-17 使用者要求）：LV50＝真的把經驗加到 50 級 ----------------
+let cheatAsk = 0;
+$('#cheatgo').onclick = () => {
+  const msg = $('#cheatmsg'), code = ($('#cheatin').value || '').trim().toUpperCase(), L = growLv();
+  const say = (t, bad) => { msg.textContent = t; msg.style.color = bad ? 'var(--hl)' : ''; };
+  if (SBX) return say('試用模式裡不能用（試用本來就是 50 級）', 1);
+  if (code !== 'LV50') { cheatAsk = 0; $('#cheatgo').textContent = '使用'; return say(code ? '沒有這個作弊碼' : '先輸入作弊碼', 1); }
+  if (L.lv >= GR.MAX_LV) return say('已經滿級了');
+  if (!cheatAsk || performance.now() - cheatAsk > 5000) { cheatAsk = performance.now(); $('#cheatgo').textContent = '確定？'; return say('經驗和遊戲幣會真的加上去、收不回來。5 秒內再按一次「確定？」', 1); }
+  cheatAsk = 0; $('#cheatgo').textContent = '使用';
+  let full = 0; for (let lv = 1; lv < GR.MAX_LV; lv++) full += GR.need(lv); // 升到 50 級總共要的經驗
+  const cur = GR.total(grow) + AC.xpOf(ach.got) + DY.totals(daily.days).xp, add = Math.max(0, full - cur);
+  grow.xp[DEV] = (Number(grow.xp[DEV]) || 0) + add; saveGrow(false); achCheck(); growDot(); buildGrow();
+  $('#cheatin').value = ''; say(`升到 50 級！加了 ${add.toLocaleString()} 經驗，到上面分配 100 點`);
+  toastQ.push(`<svg class="medal t2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/></svg><div><small>作弊碼 LV50</small><b>升到 50 級</b></div>`); toastNext();
+};
 $('#nopen').onclick = () => showTab('online');
 $('#nback').onclick = () => showTab('match');
 if (ROOM_Q) { try { history.replaceState(null, '', location.pathname); } catch (e) {} setTimeout(() => { showTab('online'); NETM = netNew(); NETM.code = ROOM_Q; buildOnline(); N.join(ROOM_Q, N_HANDLERS).then(buildOnline); }, 300); } // 點朋友的連結進來：直接加入
@@ -3247,7 +3332,7 @@ function jumpSample(dt) { // 這一格看到的位移比正常的飛行／跑步
   jmpPrev = { b, f };
 }
 let pumpT = 0;
-window.__net = { N, NL, get sk() { return { mine: mSk, foe: cSk, gv: k => [gv(me, k), gv(cpu, k)], boss: bossSk, own: netOwn() }; }, get m() { return NETM; }, build: buildOnline, start: netStart, leave: netLeave, pump: on => { pumpT = on ? 1 : 0; window.__recording = !!on; if (!on) return; let lastP = performance.now(), acc2 = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (!pumpT) return; const t = performance.now(); if (t - lastP >= 8) { const dt = Math.min(0.25, (t - lastP) / 1000); lastP = t; if (!(NETM && NETM.frozen)) { acc2 += dt; let g = 0; while (acc2 >= DT && g++ < 240) { fixed(); acc2 -= DT; } jumpSample(dt); } } ch.port2.postMessage(0); }; ch.port2.postMessage(0); } }; // 測試用（pump：背景分頁的 requestAnimationFrame 和計時器都會被壓慢，測試改用 MessageChannel 推）
+window.__net = { N, NL, cfg, get cfgEdit() { return cfgEdit; }, get sk() { return { mine: mSk, foe: cSk, gv: k => [gv(me, k), gv(cpu, k)], boss: bossSk, own: netOwn() }; }, get m() { return NETM; }, build: buildOnline, start: netStart, leave: netLeave, pump: on => { pumpT = on ? 1 : 0; window.__recording = !!on; if (!on) return; let lastP = performance.now(), acc2 = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (!pumpT) return; const t = performance.now(); if (t - lastP >= 8) { const dt = Math.min(0.25, (t - lastP) / 1000); lastP = t; if (!(NETM && NETM.frozen)) { acc2 += dt; let g = 0; while (acc2 >= DT && g++ < 240) { fixed(); acc2 -= DT; } jumpSample(dt); } } ch.port2.postMessage(0); }; ch.port2.postMessage(0); } }; // 測試用（pump：背景分頁的 requestAnimationFrame 和計時器都會被壓慢，測試改用 MessageChannel 推）
 
 // ---------------- 新手引導（企劃 §13.11，2026-12-04）：第一次開遊戲時，從下方一步一步把操作設好，最後接到新手訓練第 1 課 ----------------
 const onbEl = document.createElement('div'); onbEl.id = 'onb'; onbEl.className = 'hidden'; frame.appendChild(onbEl);
@@ -3778,7 +3863,7 @@ $('#sbxbtn').onclick = () => {
 applyBg(); buildDaily();
 if (!SBX) setTimeout(achCheck, 1500); // 以前做過、查得到的補上
 if (!SBX) initAccount({
-  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop, daily: daily.days }),
+  getLocal: () => ({ settings: ownSettings(), lessons: [...doneSet], tour, grow: { xp: grow.xp, pts: grow.pts, sk: grow.sk, dev: DEV }, career, ach: { got: ach.got, n: ach.n, dev: DEV }, shop, daily: daily.days, netCfg: cfg() }),
   applyRemote: R => { // 另一支手機的進度比較新：套用到這裡（只存手機，不再觸發上傳）
     if (SBX) return;
     if (R.settings) {
@@ -3794,6 +3879,7 @@ if (!SBX) initAccount({
     if (R.shop) { if (R.shop.own) shop.own = R.shop.own; if (R.shop.eq) shop.eq = R.shop.eq; saveShopLocal(); loadMe(); applyBg(); if (!$('#shop-tab').hidden) buildShop(); }
     if (R.ach) { ach.got = R.ach.got; ach.n = R.ach.n; saveAchLocal(); if (!$('#ach-tab').hidden) buildAch(); }
     if (R.daily) { daily.days = R.daily; saveDailyLocal(); buildDaily(); }
+    if (R.netCfg) { netCfg = netCfgClean(R.netCfg); try { localStorage.setItem('bm-netloads', JSON.stringify(netCfg)); } catch (e) {} cfgEdit = null; buildCfg(); }
     if (R.career) { career = R.career; saveCareerLocal(); syncSettingsUI(); if (!$('#career-tab').hidden) buildCareer(); }
     if (R.grow) { if (R.grow.xp) grow.xp = R.grow.xp; if (R.grow.pts) { grow.pts = R.grow.pts; grow.sk = R.grow.sk || []; growEdit = skEdit = null; } grow.pts = GR.cleanPts(grow.pts, growLv().lv); saveGrowLocal(); if (!growEdit) buildGrow(); growDot(); }
     setTimeout(() => { achCheck(); growDot(); }, 0);
@@ -3806,6 +3892,7 @@ if (!SBX) initAccount({
     ach.got = (R.ach && R.ach.got) || {}; ach.n = (R.ach && R.ach.n) || {}; mA = null; saveAchLocal(); toastQ.length = 0;
     career = R.career || {}; saveCareerLocal(); carNow = null; applyBg(); closeDlg(); taskUI();
     daily.days = R.daily || {}; dProg = { date: '', c: {} }; saveDailyLocal(); saveDProg(); buildDaily();
+    netCfg = netCfgClean(R.netCfg || null); try { localStorage.setItem('bm-netloads', JSON.stringify(netCfg)); } catch (e) {} cfgEdit = null;
     tourKeep = null; tour.cur = null; tour.hist = []; Object.assign(tour, R.tour || {}); saveTourLocal();
     grow.xp = (R.grow && R.grow.xp) || {}; grow.pts = (R.grow && R.grow.pts) || {}; grow.sk = (R.grow && R.grow.sk) || []; growEdit = skEdit = null; saveGrowLocal();
     doneSet.clear(); for (const i of R.lessons || []) doneSet.add(i);

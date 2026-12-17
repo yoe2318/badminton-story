@@ -1,9 +1,9 @@
 // 連線「選配」（企劃 §13.8，2026-12-10）：純規則，不碰畫面
 // load＝{ pts: 六項點數, sk: 帶的絕招（最多 2 個）, gear: { racket, string, shoes }, look: { paint, face, trail, land } }
 // 公平模式只看 look 和 gear.racket（球拍顏色）；各自配模式才看 pts、sk、裝備效果。
-import * as GR from './growth.js?v=1322';
-import * as SK from './skill.js?v=1322';
-import * as SH from './shop.js?v=1322';
+import * as GR from './growth.js?v=1330';
+import * as SK from './skill.js?v=1330';
+import * as SH from './shop.js?v=1330';
 
 export const POINTS = 100;                                   // 兩個人都當 50 級
 export const GEAR = ['racket', 'string', 'shoes'], LOOK = ['paint', 'face', 'trail', 'land'];
@@ -46,3 +46,19 @@ export function randomPts() {
 export const randomSk = pts => GR.ABIL.map(a => a.k).filter(k => SK.awake(pts, k)).sort(() => Math.random() - 0.5).slice(0, SK.SLOTS);
 export const randomGear = () => Object.fromEntries(GEAR.map(k => [k, pick(byKind(k)).id]));
 export const randomLook = owns => Object.fromEntries(LOOK.map(k => [k, pick(byKind(k).filter(owns)).id]));
+// 推薦配法（2026-12-17 使用者要求：第一次玩的人不知道怎麼配）：點數剛好 100、每項 ≤ 20，帶的絕招那兩項都是 20 點
+// 點數順序：速度 力量 技巧 體力 反應 彈跳
+const P = (spd, pow, tec, sta, rea, jmp) => ({ spd, pow, tec, sta, rea, jmp });
+export const PRESETS = [
+  { id: 'smash', t: '殺球手', d: '喜歡殺球、跳殺，一直壓著打', pts: P(20, 20, 10, 15, 15, 20), sk: ['pow', 'jmp'], gear: { racket: 'rhm', string: 's1', shoes: 'h3' } },
+  { id: 'net', t: '網前控制', d: '放網、搓球、吊球，讓對手跑', pts: P(20, 10, 20, 15, 20, 15), sk: ['tec', 'rea'], gear: { racket: 'rmf', string: 's2', shoes: 'h1' } },
+  { id: 'def', t: '防守反擊', d: '什麼球都救得回來，等對手失誤', pts: P(20, 10, 15, 20, 20, 15), sk: ['spd', 'rea'], gear: { racket: 'rlm', string: 's0', shoes: 'h1' } },
+  { id: 'all', t: '全能', d: '每項都差不多，不知道怎麼配就選這個', pts: P(17, 17, 17, 17, 16, 16), sk: [], gear: { racket: 'r0', string: 's0', shoes: 'h0' } },
+  { id: 'long', t: '體力耐戰', d: '三戰兩勝、長局不容易累', pts: P(15, 15, 15, 20, 15, 20), sk: ['sta', 'jmp'], gear: { racket: 'r0', string: 's0', shoes: 'h2' } },
+];
+// 套用推薦：點數、絕招（雙打不帶）、裝備；外觀不動
+export function applyPreset(L, id, noSk) {
+  const p = PRESETS.find(x => x.id === id); if (!p) return L;
+  L.pts = { ...p.pts }; L.sk = noSk ? [] : SK.clean(p.sk, L.pts); L.gear = { ...p.gear };
+  return L;
+}
