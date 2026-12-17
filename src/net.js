@@ -11,14 +11,14 @@ async function loadPeer() {
 }
 export const now = () => performance.now() / 1000;
 // st：idle | opening | waiting（房主等人）| joining | open | lost（斷線、重連中）| closed | error
-export const NET = { st: 'idle', host: false, code: '', peer: null, conn: null, offset: 0, rtt: 0, err: '', lostAt: 0 };
+export const NET = { st: 'idle', host: false, code: '', peer: null, conn: null, offset: 0, rtt: 0, err: '', lostAt: 0, route: '', jitter: 0 }; // route：direct＝兩支手機直連、relay＝繞中繼伺服器（比較慢）
 let H = { onMsg: () => {}, onStatus: () => {} }, pingTimer = 0, retryTimer = 0, samples = [], lastRx = 0;
 const status = (st, err = '') => { NET.st = st; NET.err = err; H.onStatus(NET); };
 
 function wire(conn) {
   if (NET.conn && NET.conn !== conn) { try { NET.conn.close(); } catch (e) {} }
   NET.conn = conn;
-  conn.on('open', () => { samples = []; lastRx = now(); status('open'); clearInterval(pingTimer); pingTimer = setInterval(beat, 1000); ping(); });
+  conn.on('open', () => { samples = []; lastRx = now(); NET.route = ''; setTimeout(checkRoute, 1500); setTimeout(checkRoute, 6000); status('open'); clearInterval(pingTimer); pingTimer = setInterval(beat, 1000); ping(); });
   conn.on('data', d => onData(conn, d));
   conn.on('close', () => { if (NET.conn === conn) lost(); });
   conn.on('error', () => { if (NET.conn === conn) lost(); });
@@ -31,11 +31,19 @@ function onData(conn, d) {
     const t2 = now(), rtt = t2 - d.t;
     samples.push({ rtt, off: d.tb + rtt / 2 - t2 }); if (samples.length > 8) samples.shift();
     const best = samples.reduce((a, b) => (b.rtt < a.rtt ? b : a));
-    NET.rtt = best.rtt; NET.offset = best.off; return;
+    NET.rtt = best.rtt; NET.offset = best.off;
+    const rs = samples.map(x => x.rtt), mean = rs.reduce((a, b) => a + b, 0) / rs.length; NET.jitter = Math.sqrt(rs.reduce((a, b) => a + (b - mean) ** 2, 0) / rs.length); // 延遲的抖動
+    return;
   }
   H.onMsg(d);
 }
-const raw = d => { const c = NET.conn; if (!c || !c.open || window.__netCut) return false; const lag = Number(window.__netLag) || 0; if (lag > 0) setTimeout(() => { try { c.send(d); } catch (e) {} }, lag); else try { c.send(d); } catch (e) { return false; } return true; }; // __netLag：測試用的人工延遲（毫秒）
+let lastDue = 0;
+const raw = d => { // __netLag／__netJit：測試用的人工延遲和抖動（毫秒）；抖動不會讓訊息亂序（可靠連線本來就不會亂序）
+  const c = NET.conn; if (!c || !c.open || window.__netCut) return false;
+  const lag = Number(window.__netLag) || 0, jit = Number(window.__netJit) || 0;
+  if (lag > 0 || jit > 0) { const t = performance.now(), due = Math.max(lastDue, t + lag + Math.random() * jit); lastDue = due; setTimeout(() => { try { c.send(d); } catch (e) {} }, due - t); return true; }
+  try { c.send(d); } catch (e) { return false; } return true;
+};
 const ping = () => raw({ type: '_ping', t: now() });
 // 心跳：每秒互相 ping；5 秒都沒收到東西＝斷線（瀏覽器自己發現 WebRTC 斷掉要很久）
 function beat() { ping(); if (NET.st === 'open' && now() - lastRx > 5) lost(); else if (NET.st === 'lost' && NET.host && now() - NET.lostAt > 10) status('closed', '連線中斷'); }
@@ -99,6 +107,18 @@ export async function join(code, handlers) {
   setTimeout(() => { if (NET.st === 'joining') status('error', '連不上房主：可能是網路擋住直連，試試改用手機網路'); }, 15000);
 }
 addEventListener('pagehide', () => { if (NET.conn && NET.conn.open) try { NET.conn.send({ type: 'bye' }); } catch (e) {} }); // 關掉頁面：先跟對方說一聲
+// 目前走哪條路：兩邊直連，還是繞中繼伺服器（relay）
+export async function checkRoute() {
+  try {
+    const pc = NET.conn && NET.conn.peerConnection; if (!pc) return;
+    const st = await pc.getStats(); let pair = null;
+    st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+    if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.nominated && r.state === 'succeeded') pair = r; });
+    if (!pair) return;
+    const l = st.get(pair.localCandidateId), r = st.get(pair.remoteCandidateId);
+    NET.route = (l && l.candidateType === 'relay') || (r && r.candidateType === 'relay') ? 'relay' : 'direct';
+  } catch (e) {}
+}
 export function close(quiet) {
   clearInterval(pingTimer); clearTimeout(retryTimer);
   try { NET.conn && NET.conn.close(); } catch (e) {}
