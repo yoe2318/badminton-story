@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1330';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1330';
-import { attachGesture, chargeOf } from './gesture.js?v=1330';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1330';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1330';
-import { buildArena } from './arena.js?v=1330';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1330';
-import * as TN from './tourney.js?v=1330';
-import { drawBracket, matchAt } from './bracket.js?v=1330';
-import * as GR from './growth.js?v=1330';
-import * as CR from './career.js?v=1330';
-import * as AC from './achieve.js?v=1330';
-import * as SH from './shop.js?v=1330';
-import * as SK from './skill.js?v=1330';
-import * as DY from './daily.js?v=1330';
-import * as N from './net.js?v=1330';
-import * as NL from './netload.js?v=1330';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1330';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1340';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1340';
+import { attachGesture, chargeOf } from './gesture.js?v=1340';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1340';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1340';
+import { buildArena } from './arena.js?v=1340';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1340';
+import * as TN from './tourney.js?v=1340';
+import { drawBracket, matchAt } from './bracket.js?v=1340';
+import * as GR from './growth.js?v=1340';
+import * as CR from './career.js?v=1340';
+import * as AC from './achieve.js?v=1340';
+import * as SH from './shop.js?v=1340';
+import * as SK from './skill.js?v=1340';
+import * as DY from './daily.js?v=1340';
+import * as N from './net.js?v=1340';
+import * as NL from './netload.js?v=1340';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1340';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -78,7 +78,7 @@ const grow = { xp: {}, pts: {}, sk: [] }; // sk＝帶上場的絕招； // xp＝
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => netOwn() || !!growTest || (!settings.demo && !NETM && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
 const gv = (a, k) => netOwn() ? netGv(a, k) : (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k, grow.pts.pow)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
-const reactOf = a => (auto(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea') - (st(a).eye || st(a).kagami ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0) - (st(a).shinko ? 0.1 : 0) + (st(a).blind ? 0.1 : 0);
+const reactOf = a => (cpuLike(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea') - (st(a).eye || st(a).kagami ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0) - (st(a).shinko ? 0.1 : 0) + (st(a).blind ? 0.1 : 0);
 const st = a => (a.st ||= {}); // 身上的狀態（絕招的加成和削減）
 const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
@@ -274,7 +274,7 @@ function applyMode() {
     if (a.rig) a.rig.root.visible = on; else a.mesh.visible = on;
     if (!on) { a.plan = null; a.fw = null; }
   }
-  if (dbl()) loadDoublesRigs();
+  if (dbl() && !online()) loadDoublesRigs();
 }
 const auto = a => !a.remote && (!a.human || settings.demo); // a.remote＝連線對打的對手：動作照人的規則在這支手機算，擊球從網路來
 const kindOf = y => (y >= 2.0 ? 'over' : y >= 1.0 ? 'side' : 'under');
@@ -284,7 +284,7 @@ let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const charURL = id => (id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const racketOf = a => (a === me ? myLook() : a === cpu && NETM && NETM.foe ? NETM.foe.look : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
+const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
@@ -295,7 +295,7 @@ async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
   const vrm = await loadVRM(url);
   if (token !== a.rigToken) return;
-  const rig = new Rig(vrm, makeRacket(racketOf(a), a === me ? myLook().face : a === cpu && NETM && NETM.foe ? NETM.foe.look.face : undefined), a.side > 0 ? -1 : 1);
+  const rig = new Rig(vrm, makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined), a.side > 0 ? -1 : 1);
   if (a.rig) scene.remove(a.rig.root);
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
@@ -456,7 +456,7 @@ function pickReceiver(hitter, pts, serve) {
   for (const b of team) {
     const pl = predictContact(pts, b.side, simT, b.pos, reactOf(b));
     const st = standFor(b, pl), d = Math.hypot(st.x - b.pos.x, st.z - b.pos.z);
-    const c = d - Math.max(0, pl.t - simT) * 3.2 - (b === me && !settings.demo ? 0.35 : 0);
+    const c = d - Math.max(0, pl.t - simT) * 3.2 - (b === me && !settings.demo && !online() ? 0.35 : 0);
     if (c < bestC) { bestC = c; best = b; }
   }
   return best;
@@ -699,7 +699,7 @@ function hit(a, key, o) {
   const feel = feelOf(key);
   sfx(key, a, kmh, o.quality); hitFlash(shuttle.p, feel); rallyHits++; if (window.__ptLog) (window.__keys ||= [{}, {}])[a.side === me.side ? 0 : 1][key] = ((window.__keys[a.side === me.side ? 0 : 1][key]) || 0) + 1; // 測試用
   if (a === me) achHit(key, o, kmh);
-  trail.material.color.set(a === me ? (netLookMe() ? netLookMe().trail : SH.equipped(shop, career, 'trail').col) : a === cpu && online() ? NETM.foe.look.trail : 0xffffff);
+  trail.material.color.set(a === me ? (netLookMe() ? netLookMe().trail : SH.equipped(shop, career, 'trail').col) : online() && a.netLook ? a.netLook.trail : 0xffffff);
   fxHit(a, key, res.sim);
   if (o.fancy === 'dive') squeak(a, 0.3, 1.1); // 魚躍：撲出去落地滑一下
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
@@ -714,10 +714,10 @@ function hit(a, key, o) {
     else popup(`${o.backhand && !spec.serve ? '反手' : o.rth ? '頭頂' : ''}${spec.name}`, `${tags}${spec.big || key === 'drive' ? `　${kmh} km/h` : ''}　+${sp}`, o.quality === 'perfect' ? '#ff8a7a' : '#fff'); // 只有殺球、平抽這類攻擊球顯示球速
   }
   // 中間這行：誰打就顯示誰的球路和球速（使用者：要看得到自己的球速，不是只有電腦的）
-  const who = a === me ? '你' : lesson ? '教練' : a.side === me.side ? '隊友' : foeName();
+  const who = a === me ? '你' : lesson ? '教練' : online() ? netNameOf(a) : a.side === me.side ? '隊友' : foeName();
   $('#ailabel').textContent = `${who}：${o.backhand && !spec.serve ? '反手' : o.rth ? '頭頂' : ''}${spec.name}${spec.big || key === 'drive' ? `　${kmh} km/h` : ''}`;
   if (a === me && lesson) { if (lesson.L) machineHit(o, res.sim.land); else lessonCheck(key, o, res.sim.land); }
-  if (a === me && online() && !o.net) netSendHit(key, o, res, comboDelay, netFake);
+  if (online() && !o.net && netMine(a)) netSendHit(a, key, o, res, comboDelay, netFake);
   setHint();
 }
 
@@ -928,7 +928,7 @@ function humanSwing(g) {
   const rise = killJump ? Math.max(0.15, waitKill) : me.jumpH > 0 ? (k0 === 'jumpsmash' ? 0.18 : 0.1) : 0.05;
   me.jumpRise = Math.max(0.05, rise); me.jumpT = simT + rise; me.swingT = simT + Math.max(rise, waitKill);
   pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0 };
-  if (online() && me.jumpH > 0) N.send('pre', { pn: NETM.pn, t: N.now(), rise: me.jumpRise, jumpH: me.jumpH });
+  if (online() && me.jumpH > 0) N.send('pre', { slot: me.slot, pn: NETM.pn, t: N.hostNow(), rise: me.jumpRise, jumpH: me.jumpH });
   netSendSk();
 }
 
@@ -983,7 +983,7 @@ function resolveLanding() {
   const s = shuttle, h = s.lastHitter;
   if (!h) return;
   if (h === me && !s.netFault && s.p.z < 0 && !window.__recording && !(NETM && NETM.force)) landFx(netLookMe() ? netLookMe().land : SH.equipped(shop, career, 'land').eff, s.p.x, s.p.z);
-  else if (h === cpu && online() && NETM.foe.look.land && !s.netFault && s.p.z > 0 && !NETM.force) landFx(NETM.foe.look.land, s.p.x, s.p.z); // 對手的落地特效
+  else if (h !== me && online() && h.netLook && h.netLook.land && !s.netFault && (s.p.z >= 0 ? 1 : -1) !== h.side && !NETM.force) landFx(h.netLook.land, s.p.x, s.p.z); // 別人的落地特效
 
   if (lesson) { if (lesson.L) machineLanded(); else lessonLanded(); return; }
   const landSide = s.p.z >= 0 ? 1 : -1;
@@ -1178,7 +1178,7 @@ function fancyFX(name, pts, fast) {
 }
 
 function point(w, reason) {
-  if (online() && !NETM.fromNet) N.send('pt', { pn: NETM.pn, me: w === me, reason, sc: [scores[0], scores[1]], g: [games[0], games[1]], land: { ...shuttle.p } });
+  if (online() && !NETM.fromNet) { if (!N.NET.host) { netPropose(w, reason); return; } netBroadcastPt(w, reason); } // 連線：客人提出、房主決定再廣播
   const i = w.side === me.side ? 0 : 1;
   if (!lesson) {
     if (w === me && reason === '落地得分') {
@@ -1190,7 +1190,7 @@ function point(w, reason) {
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
   scores[i]++;
-  if (NETM) { NETM.pn++; (window.__netLog ||= []).push([i, reason, scores[0], scores[1], games[0], games[1], +shuttle.p.x.toFixed(2), +shuttle.p.z.toFixed(2), !!shuttle.serve, +(shuttle.serveX || 0).toFixed(2), shuttle.lastHitter === me ? 'me' : 'foe', shuttle.lastHitter && shuttle.lastHitter.lastKey]); }
+  if (NETM) { NETM.pn++; NETM.lastHit = null; (window.__netLog ||= []).push([i, reason, scores[0], scores[1], games[0], games[1], +shuttle.p.x.toFixed(2), +shuttle.p.z.toFixed(2), !!shuttle.serve, +(shuttle.serveX || 0).toFixed(2), shuttle.lastHitter === me ? 'me' : 'foe', shuttle.lastHitter && shuttle.lastHitter.lastKey]); }
   xpWatch(); achPoint(i, w, reason); qiAdd(me, i === 0 ? SK.QI.win : SK.QI.lose); qiAdd(cpu, i === 1 ? SK.QI.win : SK.QI.lose); pointStates();
   const prevServer = server;
   if (dbl()) { // 雙打發球輪轉
@@ -1263,7 +1263,7 @@ const STAM_COST = { smash: 1.8, slicesmash: 1.6, stick: 1.1, jumpsmash: 2.6, kil
 const STAM = { base: 0.35, jump: 2.6, lunge: 0.9, stop: 0.45, dive: 5, fancy: 1.2, mv0: 0.2, mv2: 0.058, rest: 0.9, point: 0, hit: 0.3, long: 1.0, pk: 0.1, me: 0.8, mid: 16, game: 34 };
 window.__STAM = STAM; // 測試用
 const stamOn = () => settings.stamina && !lesson;
-const stamAdd = (a, d) => { if (d < 0) d *= (auto(a) ? dOf(a).fit : STAM.me) * (st(a).iron ? 0.7 : 1) * (st(a).panic ? 1.3 : 1); else d *= 1 + 0.1 * gv(a, 'sta'); a.stam = clamp((a.stam ?? 100) + d, 0, stamCap(a)); };
+const stamAdd = (a, d) => { if (d < 0) d *= (cpuLike(a) ? dOf(a).fit : STAM.me) * (st(a).iron ? 0.7 : 1) * (st(a).panic ? 1.3 : 1); else d *= 1 + 0.1 * gv(a, 'sta'); a.stam = clamp((a.stam ?? 100) + d, 0, stamCap(a)); };
 function tiredOf(a) { return settings.stamina ? clamp((50 - (a.stam ?? 100)) / 50, 0, 1) : 0; } // 0＝有力、1＝很累
 function staminaHit(a, key, o) {
   if (!stamOn()) return;
@@ -1291,7 +1291,7 @@ function startBreak() {
   phase = 'break'; phaseT = simT + B.sec;
   $('#banner').textContent = ''; $('#hint').textContent = '';
   $('#brktitle').textContent = B.title; $('#brksub').textContent = B.sub;
-  $('#brkn0').textContent = dbl() ? '你們' : '你'; $('#brkn1').textContent = dbl() ? '電腦隊' : foeName();
+  $('#brkn0').textContent = dbl() ? '你們' : '你'; $('#brkn1').textContent = dbl() && !online() ? '電腦隊' : foeName();
   brkEl.classList.remove('hidden');
   for (const a of actors) { a.plan = null; a.base = { x: -2.2 * a.side + (a === mate || a === cpu2 ? 0.8 * a.side : 0), z: a.side * 2.6 }; a.fw = planRecover(a, a.base, simT + 0.2, false, undefined, 1.7); } // 慢慢走到場邊
 }
@@ -1407,7 +1407,7 @@ function planFootwork(a) {
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
 
-const spdK = a => (auto(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
+const spdK = a => (cpuLike(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a);
@@ -1434,7 +1434,7 @@ function moveActors() {
     if (simT < (a.recoverUntil || 0)) { a.vel.x *= 0.9; a.vel.z *= 0.9; continue; } // 跳殺落地
     let tgt = a.base;
     if (a.plan && !a.letGo && simT >= (a.reactAt || 0)) tgt = a.stand || standFor(a, a.plan);
-    const vmax = (!auto(a) ? HUMAN.speed : dOf(a).speed) * (1 + 0.075 * gv(a, 'spd'));
+    const vmax = (!cpuLike(a) ? HUMAN.speed : dOf(a).speed) * (1 + 0.075 * gv(a, 'spd'));
     const dx = tgt.x - a.pos.x, dz = tgt.z - a.pos.z, d = Math.hypot(dx, dz);
     const want = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, d - 0.03)));
     const tvx = d > 1e-3 ? (dx / d) * want : 0, tvz = d > 1e-3 ? (dz / d) * want : 0;
@@ -1518,7 +1518,7 @@ function fixed() {
     if (phase === 'point' && simT >= phaseT) { if (pendingBreak) startBreak(); else setupServe(); }
     return;
   }
-  if (phase === 'netwait') { floorTick(); moveActors(); if (simT >= phaseT && N.NET.host) { NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
+  if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
   const pPrev = { ...shuttle.p };
   ballStep();
   moveActors();
@@ -1567,9 +1567,9 @@ function floorTick() {
 // ---------------- 介面 ----------------
 function updateScore() {
   $('#s0').textContent = scores[0]; $('#s1').textContent = scores[1];
-  { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() ? '電腦隊' : foeName(); } }
+  { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() && !online() ? '電腦隊' : foeName(); } }
   $('#d0').classList.toggle('on', server === 0); $('#d1').classList.toggle('on', server === 1);
-  arena.setScore(dbl() ? ['你們', '電腦隊'] : ['你', foeName()], scores[0], scores[1], settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`);
+  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`);
   $('#target').textContent = `${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
   staminaUI();
 }
@@ -2388,13 +2388,13 @@ window.__grow = { data: grow, GR, dev: DEV, test: p => { growTest = p; }, build:
 // ---------------- 絕招（規則在 skill.js） ----------------
 const newSk = () => ({ qi: 0, armed: new Set(), used: new Set(), sta: false, n: {} });
 var mSk = newSk(), cSk = newSk(), bossSk = [], eyeT = 0; // mSk＝你、cSk＝對手；bossSk＝對手會的絕招（生涯隊長、8 級以上的錦標賽決賽對手）
-const skPts = () => (netOwn() ? NETM.load.pts : growTest || grow.pts), skSel = () => (netOwn() ? SK.clean(NETM.load.sk, NETM.load.pts) : growTest ? growTest.sk || [] : SK.clean(grow.sk, grow.pts));
+const skPts = () => (netOwn() ? NETM.load.pts : growTest || grow.pts), skSel = () => (netOwn() ? (dbl() ? [] : SK.clean(NETM.load.sk, NETM.load.pts)) : growTest ? growTest.sk || [] : SK.clean(grow.sk, grow.pts));
 const skOn = k => growOn() && SK.awake(skPts(), k) && skSel().includes(k);
 const skManual = () => !!settings.skMode && !settings.demo;
 const SMASHES = new Set(['smash', 'jumpsmash', 'stick', 'slicesmash']);
 const BOSS_OF = { 1: 'jmp', 2: 'pow', 3: 'sta', 4: 'tec', 5: 'rea' }; // 錦標賽決賽對手的個性 → 絕招
 function bossList() {
-  if (NETM) return netOwn() ? SK.clean(NETM.foe.load.sk, NETM.foe.load.pts) : [];
+  if (NETM) return netSkills() && cpu.netLoad ? SK.clean(cpu.netLoad.sk, cpu.netLoad.pts) : []; // 連線：單打才有絕招
   if (carNow) return CR.skillsOf(carNow.m);
   if (tourKeep && tour.cur && !tour.cur.done) { const f = TN.myFoe(tour.cur); if (f && TN.isFinal(tour.cur) && f.lv >= 8) return [BOSS_OF[f.pers] || 'pow']; }
   return window.__bossTest || [];
@@ -2900,25 +2900,36 @@ $('#achopen').onclick = () => showTab('ach');
 $('#achback').onclick = () => showTab('mine');
 window.__ach = { AC, data: ach, unlock: achUnlock, check: achCheck, get m() { return mA; }, achPoint, achGame, achMatch, achHit, achWhiff }; // 測試用
 
-// ---------------- 連線對打（企劃 §13.8，2026-12-10；連線在 net.js） ----------------
-// 每個人都把自己看成下面那一邊（me），對手是 cpu（cpu.remote）：送出時用自己的座標，收到的那一方轉 180 度（只轉一次）。
-// 對手的跑位照「人」的規則在這支手機算（遊戲裡跑位本來就是自動的），只有擊球從網路來：對方算好的球速、位置、時間。
-// 球落地那一邊的手機判分（只有他知道最後有沒有打到）；比分附在訊息裡互相對照，不一致以房主為準。
+// ---------------- 連線對打（企劃 §13.8；連線在 net.js） ----------------
+// 2026-12-17 雙打版：房主當中心，最多 4 人（甲隊 0、1 號，乙隊 2、3 號），空位可以放電腦——電腦只在房主的手機算。
+// 每支手機都把自己看成下面那一邊（me）：座標用甲隊的視角傳，乙隊的手機送出前和收到後轉 180 度（W）。
+// 跑位在每支手機照規則各自算，只同步擊球；房主決定擊球和得分的先後：同一拍兩個人都揮，先到房主的算，
+// 輸的那一方會收到房主收下的那一拍、照它蓋掉。得分：球落在哪一隊，那一隊的手機提出，房主收第一個再廣播（連提出的人都等廣播）。
 function online() { return !!(NETM && NETM.playing); }
-function foeName() { return NETM && NETM.playing && NETM.foe ? NETM.foe.name : '電腦'; }
 function mir(p) { return { x: -p.x, y: p.y, z: -p.z }; }
-function netLag(t) { return N.NET.rtt > 0 ? clamp(N.now() - N.toLocal(t), 0, 0.3) : 0.03; } // 對方送出到現在過了幾秒（還沒量到時鐘差就當 30 毫秒）
+function W(p) { return NETM && NETM.team === 1 ? mir(p) : { ...p }; } // 自己的座標 ↔ 甲隊視角（轉兩次＝不變，收送都用這個）
+function Wp(p) { return NETM && NETM.team === 1 ? { x: -p.x, z: -p.z } : { x: p.x, z: p.z }; }
+function netLag(t) { return N.NET.host || N.NET.rtt > 0 ? clamp(N.hostNow() - t, 0, 0.3) : 0.03; } // 對方送出到現在過了幾秒（時間都用房主的時鐘）
+const teamOf = s => (s < 2 ? 0 : 1);
+function netNameOf(a) { return a === me ? '你' : (a && a.netName) || '電腦'; }
+function foeName() {
+  if (!online()) return '電腦';
+  const f = actors.filter(a => a.side !== me.side);
+  return f.map(netNameOf).join('・');
+}
 const netMyName = () => { const i = acctInfo(); return (i && i.signedIn && i.name) ? i.name.slice(0, 12) : '訪客'; };
 const netMyLook = () => { const L = SH.look(shop, career); return { col: L.col, face: L.face, trail: SH.equipped(shop, career, 'trail').col, land: SH.equipped(shop, career, 'land').eff || null }; };
-// 各自配：這場用選好的能力、裝備、絕招（兩邊都有對方的那一份）
-function netOwn() { return !!(NETM && NETM.playing && NETM.rules.mode === 'own' && NETM.load && NETM.foe && NETM.foe.load); }
-function netGv(a, k) { const L = a === me ? NETM.load : a === cpu ? NETM.foe.load : null; return L ? ((L.pts[k] || 0) - 10) / 10 + NL.gearFx(L, k) : 0; }
+// 各自配：這場用選好的能力、裝備（單打才有絕招）
+function netOwn() { return !!(online() && NETM.room && NETM.room.rules.mode === 'own' && NETM.load); }
+function netGv(a, k) { const L = a === me ? NETM.load : a.netLoad; return L ? ((L.pts[k] || 0) - 10) / 10 + NL.gearFx(L, k) : 0; }
 function netLookMe() { return NETM && NETM.playing && NETM.load ? NL.lookOf(NETM.load) : null; }
 function myLook() { return netLookMe() || SH.look(shop, career); }
-function netManual(a) { return a === me ? skManual() : !!(a.remote && NETM && NETM.foe && NETM.foe.man); } // 手按：要先預備才會發（對手的預備狀態他會傳過來）
+function netManual(a) { return a === me ? skManual() : !!(a.remote && a.netMan); } // 手按：要先預備才會發（對手的預備狀態他會傳過來）
+function netMine(a) { return a === me || (N.NET.host && a.netCpu && !a.remote); } // 這一拍是不是我這支手機打的（房主也打電腦的拍）
+const cpuLike = a => auto(a) || !!a.netCpu; // 電腦的速度、反應、體力（連線時別支手機的電腦也一樣）
 const netEq = () => Object.fromEntries(['racket', 'paint', 'face', 'trail', 'land'].map(k => [k, SH.equipped(shop, career, k).id]));
 const netOwns = it => SH.owns(shop.own, career, it);
-function netLoadSaved() { // 上次的選配（只存這支手機）
+function netLoadSaved() { // 上次的選配（v1.32 只存這支手機；現在只用來轉成「我的配置」）
   let x = null; try { x = JSON.parse(localStorage.getItem('bm-netload') || 'null'); } catch (e) {}
   return NL.clean(x, netEq(), netOwns);
 }
@@ -2938,14 +2949,13 @@ function cfgSum(L) { // 一組配置的摘要
   const p = L.pts, sk = L.sk.length ? L.sk.map(k => SK.SKILLS[k].t).join('＋') : '不帶絕招';
   return `速${p.spd} 力${p.pow} 技${p.tec} 體${p.sta} 反${p.rea} 跳${p.jmp}・${sk}・${NL.GEAR.map(k => SH.BY[L.gear[k]].t).join('／')}`;
 }
-// 絕招狀態的打包和套用（座標、方向要轉 180 度）
+// 絕招（只有單打）：狀態的打包和套用（座標、方向要轉 180 度）
 const skPack = S => ({ qi: S.qi, armed: [...S.armed], used: [...S.used], sta: S.sta, n: { ...S.n }, combo: S.combo || 0 });
 const skUnpack = p => ({ qi: p.qi, armed: new Set(p.armed), used: new Set(p.used), sta: p.sta, n: { ...p.n }, combo: p.combo });
 const stMir = o => { const c = { ...(o || {}) }; if (c.fakeX) c.fakeX = -c.fakeX; if (c.decoy && typeof c.decoy === 'object') c.decoy = { x: -c.decoy.x, z: -c.decoy.z }; return c; };
 function netTakeFired() { const f = NETM.fired || []; NETM.fired = []; return f; }
 function netShowFired(list) { for (const f of list || []) { const foe = !f.foe; if (f.combo) { showCombo(f.combo, foe); NETM.skSeen = (NETM.skSeen || 0) + 1; } else if (SK.SKILLS[f.k]) { showName(f.k, foe); NETM.skSeen = (NETM.skSeen || 0) + 1; } } }
-// 收到擊球時：擊球的人那支手機已經決定好誰發了什麼絕招，照他的
-function netSkApply(k) {
+function netSkApply(k) { // 收到擊球時：擊球的人那支手機已經決定好誰發了什麼絕招，照他的
   const fired = k.fired || [];
   const mineArmed = new Set([...mSk.armed].filter(x => !fired.some(f => f.foe && (f.k === x || (x === 'combo' && f.combo)))));
   mSk = skUnpack(k.foe); mSk.armed = mineArmed; cSk = skUnpack(k.me);
@@ -2958,168 +2968,342 @@ function netSkSnap(delay, fake) {
   const stFoe = { ...(cpu.st || {}) }; if (fake) stFoe.fakeX = fake;
   return { me: skPack(mSk), foe: skPack(cSk), stMe: { ...(me.st || {}) }, stFoe, delay, stun: !!shuttle.stun, vanish: shuttle.vanish > simT ? shuttle.vanish - simT : 0, hang: me.jumpHang || 0, fired: netTakeFired() };
 }
-function netSendSk() { if (!netOwn()) return; N.send('sk', { pn: NETM.pn, S: skPack(mSk), st: { ...(me.st || {}) }, fired: netTakeFired().filter(f => !f.foe) }); }
-function netSk(m) { // 對手按了預備、或起跳時放了招
-  if (!netOwn() || m.pn !== NETM.pn) return;
-  cSk = skUnpack(m.S); cpu.st = stMir(m.st); netShowFired(m.fired);
-}
-const NRULE0 = { target: 11, games: 1, stamina: 1, mode: 'fair' };
-function netNew() { return { foe: null, rules: { ...NRULE0 }, ready: [0, 0], again: [0, 0], picking: false, done: [0, 0], load: null, step: 0, playing: false, pn: 0, fromNet: false, force: false, frozen: false, saidHi: false, leaveAsk: 0 }; }
-const N_HANDLERS = { onMsg: m => netMsg(m), onStatus: () => netStatus() };
+const netSkills = () => netOwn() && !dbl();
+function netSendSk() { if (!netSkills()) return; N.send('sk', { pn: NETM.pn, S: skPack(mSk), st: { ...(me.st || {}) }, fired: netTakeFired().filter(f => !f.foe) }); }
+function netSk(m) { if (!netSkills() || m.pn !== NETM.pn) return; cSk = skUnpack(m.S); cpu.st = stMir(m.st); netShowFired(m.fired); }
 
-function netSendHit(key, o, res, delay = 0, fake = 0) {
-  N.send('hit', { sk: netOwn() ? netSkSnap(delay, fake) : null, pn: NETM.pn, t: N.now(), key, p: { ...shuttle.p }, v: { ...res.v }, q: o.quality || 'good', hold: !!o.hold, fancy: o.fancy || null, pos: { x: me.pos.x, z: me.pos.z }, jumpH: me.jumpH || 0, stam: me.stam ?? 100 });
+// ---------- 房間（房主說了算） ----------
+const NRULE0 = { target: 11, games: 1, stamina: 1, mode: 'fair' };
+function netNew() { return { room: null, slot: -1, team: 0, load: null, step: 0, cfgI: 0, playing: false, picking: false, pn: 0, fromNet: false, force: false, frozen: false, leaveAsk: 0, actors: {}, err: '', code: '', cidOf: {}, pidOf: {}, holds: new Map(), rejoin: null, lastHit: null }; }
+const N_HANDLERS = { onMsg: (m, from) => netMsg(m, from), onStatus: () => netStatus(), onPeer: (ev, id, id2) => netPeer(ev, id, id2) };
+const meSlot = () => ({ k: 'h', cid: N.NET.cid, name: netMyName(), me: settings.me || 0, look: netMyLook(), ready: 0, done: 0, again: 0, load: null, man: false });
+function roomNew() { return { rules: { ...NRULE0 }, cpuLv: 5, cpuSame: 1, phase: 'lobby', slots: [meSlot(), null, null, null] }; }
+const mySlotOf = R => R.slots.findIndex(s => s && s.k === 'h' && s.cid === N.NET.cid);
+const roomHumans = R => R.slots.filter(s => s && s.k === 'h');
+function roomKind(R) { const n = [0, 1].map(t => R.slots.filter((s, i) => s && teamOf(i) === t).length); return n[0] === 1 && n[1] === 1 ? 'single' : n[0] === 2 && n[1] === 2 ? 'double' : null; }
+function roomWhyNot(R) { // 不能開打的原因（空字串＝可以）
+  const n = [0, 1].map(t => R.slots.filter((s, i) => s && teamOf(i) === t).length);
+  if (roomHumans(R).length < 2) return '至少要兩個真人';
+  if (n[0] !== n[1]) return `${n[0] < n[1] ? '甲' : '乙'}隊還缺一個人，可以放電腦`;
+  return roomKind(R) ? '' : '兩隊人數要一樣（各 1 人＝單打、各 2 人＝雙打）';
 }
-// 收到對手的擊球：在「他打的那一刻」把球打出去，再快轉到現在
+const resetReady = R => { for (const s of roomHumans(R)) { s.ready = 0; s.done = 0; } };
+function roomPush() { if (!N.NET.host) return; N.send('room', { room: NETM.room }); roomApply(NETM.room); }
+function roomApply(R) {
+  NETM.room = R; NETM.slot = mySlotOf(R); NETM.team = NETM.slot >= 0 ? teamOf(NETM.slot) : 0;
+  if (R.phase === 'pick' && !NETM.picking && !NETM.playing) netPickStart();
+  if (R.phase === 'lobby' && NETM.picking) NETM.picking = false;
+  if (!homeEl.classList.contains('hidden') && !$('[data-tab="online"]').hidden) buildOnline();
+}
+// 自己的要求：房主直接處理，客人送給房主
+function netReq(type, data = {}) { if (N.NET.host) hostMsg({ ...data, type }, null); else N.send(type, data); }
+// 房主：處理客人（或自己）的要求；pid＝null 是房主自己
+function hostMsg(m, pid) {
+  const R = NETM.room, cid = pid ? NETM.cidOf[pid] : N.NET.cid, si = R.slots.findIndex(s => s && s.k === 'h' && s.cid === cid), S = R.slots[si];
+  switch (m.type) {
+    case 'hello': hostHello(m, pid); break;
+    case 'seat': if (R.phase === 'lobby' && S && m.slot >= 0 && m.slot < 4 && !R.slots[m.slot]) { R.slots[m.slot] = S; R.slots[si] = null; resetReady(R); roomPush(); } break;
+    case 'ready': if (S && R.phase === 'lobby') { S.ready = m.on ? 1 : 0; roomPush(); netGoCheck(); } break;
+    case 'done': if (S && R.phase === 'pick') { S.done = m.on ? 1 : 0; if (m.on) { S.load = NL.clean(m.load, netEq()); S.man = !!m.man; } roomPush(); netGoCheck(); } break;
+    case 'unpick': if (R.phase === 'pick') { R.phase = 'lobby'; resetReady(R); roomPush(); } break;
+    case 'again': if (S) { S.again = m.on ? 1 : 0; roomPush(); netAgainCheck(); } break;
+    case 'hit': if (hostAcceptHit(m) && netHit(m)) N.send('hit', m, pid); else NETM.rejected = (NETM.rejected || 0) + 1; break; // 收下：自己套用，再轉給其他人（不轉回給他）
+    case 'pre': N.send('pre', m, pid); netPre(m); break;
+    case 'sk': N.send('sk', m, pid); netSk(m); break;
+    case 'ptp': netPoint(m); break; // 房主收第一個：point() 會廣播給所有人
+    case 'brk': if (online() && phase === 'break') { endBreak(); N.send('brk', {}, pid); } break;
+    case 'away': if (online() && S) hostHold(cid, `${S.name}暫時離開了`, '回來就會接著打'); break;
+    case 'back': hostRelease(cid); break;
+    case 'bye': hostGone(pid); break;
+  }
+}
+function hostHello(m, pid) {
+  const R = NETM.room, cid = m.cid || pid; NETM.cidOf[pid] = cid; NETM.pidOf[cid] = pid;
+  const info = { name: String(m.name || '朋友').slice(0, 12), me: Number(m.me) || 0, look: m.look || {} };
+  const si = R.slots.findIndex(s => s && s.k === 'h' && s.cid === cid);
+  if (si >= 0) { Object.assign(R.slots[si], info); hostRelease(cid); roomPush(); if (online()) netLet(); return; } // 斷一下又連回來（新的連線：斷線那幾秒的訊息可能掉了 → 這一分重打）
+  const sub = R.slots.findIndex(s => s && s.k === 'c' && s.sub && s.sub.cid === cid);
+  if (sub >= 0) { // 電腦正在代打他的位置：這一分打完就接回
+    if (online()) { NETM.rejoin = { slot: sub, pid }; N.sendTo(pid, 'room', { room: R }); N.sendTo(pid, 'wait', {}); }
+    else { R.slots[sub] = { ...R.slots[sub].sub, k: 'h', cid, ...info, ready: 0, done: 0, again: 0 }; roomPush(); }
+    return;
+  }
+  if (R.phase !== 'lobby') { N.sendTo(pid, 'full', { why: '比賽已經開始了，等這場打完再加入' }); setTimeout(() => N.dropPeer(pid), 300); return; }
+  let free = [2, 0, 3, 1].find(i => !R.slots[i]); // 第一個朋友先放到對面那一隊（單打）
+  if (free === undefined) free = [3, 2, 1, 0].find(i => R.slots[i] && R.slots[i].k === 'c'); // 都滿了：換掉一個電腦
+  if (free === undefined) { N.sendTo(pid, 'full', { why: '這個房間已經有四個人了' }); setTimeout(() => N.dropPeer(pid), 300); return; }
+  R.slots[free] = { k: 'h', cid, ...info, ready: 0, done: 0, again: 0, load: null, man: false };
+  resetReady(R); roomPush();
+}
+// 房主：連線狀態
+function netPeer(ev, pid, pid2) {
+  if (!NETM || !N.NET.host) return;
+  if (ev === 'replaced') { const c = NETM.cidOf[pid]; if (c) { NETM.cidOf[pid2] = c; NETM.pidOf[c] = pid2; } return; }
+  const cid = NETM.cidOf[pid], R = NETM.room, S = R && R.slots.find(s => s && s.k === 'h' && s.cid === cid);
+  if (ev === 'lost' && S && online()) hostHold(cid, `等 ${S.name} 連回來…`, '10 秒內沒回來就由電腦接手', true);
+  if (ev === 'back') hostRelease(cid);
+  if (ev === 'gone') hostGone(pid);
+}
+function hostGone(pid) { // 走了：比賽中由電腦接手；還沒開打就空出位置
+  const R = NETM.room, cid = NETM.cidOf[pid], si = R.slots.findIndex(s => s && s.k === 'h' && s.cid === cid);
+  N.dropPeer(pid);
+  if (si < 0) return;
+  if (online()) { netTakeoverHost(si); hostRelease(cid); return; }
+  R.slots[si] = null; if (R.phase === 'pick') R.phase = 'lobby'; resetReady(R); roomPush();
+}
+// 停住（等人）：房主記著是誰讓大家停的，都回來了才放開
+function hostHold(cid, title, sub, count) { NETM.holds.set(cid, { title, sub, count }); N.send('freeze', { title, sub, count }); netFreeze(true, title, sub, count); }
+function hostRelease(cid) { if (!NETM.holds.delete(cid)) return; if (NETM.holds.size) { const h = [...NETM.holds.values()].pop(); N.send('freeze', h); netFreeze(true, h.title, h.sub, h.count); } else { N.send('unfreeze'); netFreeze(false); } }
+// 電腦接手、接回來
+function netTakeoverHost(si) {
+  const R = NETM.room, S = R.slots[si], lv = R.cpuLv;
+  R.slots[si] = { k: 'c', lv, sub: { cid: S.cid, name: S.name, me: S.me, look: S.look, load: S.load, man: S.man } };
+  roomPush(); N.send('takeover', { slot: si, lv }); netTakeover(si, lv);
+}
+function netTakeover(si, lv) {
+  const a = NETM.actors[si]; if (!a || a === me) return;
+  a.netCpu = true; a.netLoad = null; a.netMan = false; a.remote = !N.NET.host; a.human = !N.NET.host;
+  const S = NETM.room.slots[si]; a.netName = `${S && S.sub ? S.sub.name : '電腦'}（電腦代打）`;
+  netLvFor(a, lv); updateScore();
+}
+function netHandback(si) {
+  const a = NETM.actors[si], S = NETM.room.slots[si]; if (!a || a === me || !S || S.k !== 'h') return;
+  a.netCpu = false; a.remote = true; a.human = true; a.netName = S.name; a.netMan = !!S.man;
+  a.netLoad = S.load && NETM.room.rules.mode === 'own' ? NL.clean(S.load, netEq()) : null; if (a.netLoad && dbl()) a.netLoad.sk = [];
+  updateScore();
+}
+const netLvFor = (a, lv) => { const k = a === mate ? 'mateLv' : a === cpu2 ? 'opp2Lv' : 'oppLv'; settings[k] = lv; diffCache.clear(); };
+setInterval(() => { // 房主：斷線的人連回來了，等這一分打完（下一次發球前）把位置還給他
+  if (!NETM || !N.NET.host || !online() || !NETM.rejoin || phase !== 'serve') return;
+  const { slot, pid } = NETM.rejoin; NETM.rejoin = null;
+  const R = NETM.room, S = R.slots[slot]; if (!S || S.k !== 'c' || !S.sub) return;
+  R.slots[slot] = { ...S.sub, k: 'h', ready: 1, done: 1, again: 0 };
+  roomPush(); N.sendTo(pid, 'sync', { ...netSyncState(), handback: 1 }); N.send('handback', { slot }, pid); netHandback(slot);
+}, 300);
+function netLet() { // 房主：這一分重打（大家照房主現在的比分、發球的人重新發球）
+  const st = netSyncState(); N.send('sync', st); netStart(st); NETM.lets = (NETM.lets || 0) + 1;
+  $('#banner').textContent = '有人重新連線・這一分重打'; $('#banner').style.color = '#fff';
+}
+function netSyncState() { // 接回來的人要的：比分、局數、發球的人、右區的人、第幾分（都用甲隊的視角）
+  const sideOfTeam = t => (t === NETM.team ? me.side : -me.side);
+  return { room: NETM.room, sc: worldPair(scores), g: worldPair(games), pn: NETM.pn, srv: serverActor.slot, rc: [0, 1].map(t => (rightCourt[sideOfTeam(t)] || {}).slot), mid: midSwitched };
+}
+const worldPair = a => (NETM.team === 0 ? [a[0], a[1]] : [a[1], a[0]]); // 自己的 [我方, 對方] ↔ [甲隊, 乙隊]（互為反函數）
+
+// ---------- 擊球 ----------
+function hostAcceptHit(m) { return online() && m.pn === NETM.pn && phase !== 'over' && (SHOTS[m.key] && SHOTS[m.key].serve ? m.hn === 0 : m.hn === rallyHits); }
+function netSendHit(a, key, o, res, delay = 0, fake = 0) {
+  const hn = rallyHits - 1; NETM.lastHit = { hn, slot: a.slot };
+  N.send('hit', { slot: a.slot, hn, pn: NETM.pn, t: N.hostNow(), key, p: W(shuttle.p), v: W(res.v), q: o.quality || 'good', hold: !!o.hold, fancy: o.fancy || null, pos: Wp(a.pos), jumpH: a.jumpH || 0, stam: a.stam ?? 100, sk: netSkills() && a === me ? netSkSnap(delay, fake) : null });
+}
+// 收到別人的擊球：在「他打的那一刻」把球打出去，再快轉到現在；同一拍我也打了而房主收的是他的＝照他的蓋掉
 function netHit(m) {
-  if (!online() || m.pn !== NETM.pn || phase === 'over') return; // 舊的（上一分的）不要
+  if (!online() || m.pn !== NETM.pn || phase === 'over') return false; // 舊的（上一分的）不要
+  const a = NETM.actors[m.slot]; if (!a || a === me) return false;
   const serve = SHOTS[m.key] && SHOTS[m.key].serve;
   if (phase === 'break') endBreak();
   else if (phase === 'point') { if (pendingBreak) { startBreak(); endBreak(); } else setupServe(); }
-  if (serve && serverActor !== cpu) { server = 1; setupServe(); } // 對不上：照對方（他在發球）
-  if (!serve && phase !== 'rally' && phase !== 'netwait') return;
+  if (serve) {
+    if (m.hn !== 0) return false;
+    if (serverActor !== a) { serverActor = a; if (!dbl()) server = a.side === me.side ? 0 : 1; setupServe(); } // 對不上：照他（他在發球）
+  } else {
+    if (phase !== 'rally' && phase !== 'netwait') return false;
+    if (m.hn === rallyHits) { /* 正常的下一拍 */ }
+    else if (m.hn === rallyHits - 1 && NETM.lastHit && NETM.lastHit.hn === m.hn && NETM.lastHit.slot !== m.slot) { rallyHits--; NETM.overrides = (NETM.overrides || 0) + 1; } // 覆蓋
+    else return false;
+  }
   if (phase === 'netwait') phase = 'rally';
-  const lag = netLag(m.t), t0 = simT, oldBall = { ...shuttle.p }, oldFoe = { x: cpu.pos.x, z: cpu.pos.z }; // 目前畫面上的球和對手：新位置只能從這裡慢慢滑過去，不能倒退跳回去
+  const lag = netLag(m.t), t0 = simT, oldBall = { ...shuttle.p }, oldPos = { x: a.pos.x, z: a.pos.z }; // 目前畫面上的球和那個人：新位置只能從這裡慢慢滑過去，不能倒退跳回去
   simT = t0 - lag;
   try {
-    { const np = { x: -m.pos.x, z: -m.pos.z }, nb = mir(m.p); (NETM.posErr ||= []).push(Math.round(Math.hypot(np.x - cpu.pos.x, np.z - cpu.pos.z) * 100)); (NETM.ballErr ||= []).push(Math.round(Math.hypot(nb.x - shuttle.p.x, nb.y - shuttle.p.y, nb.z - shuttle.p.z) * 100)); } // 測試用：對手位置、球被硬拉了幾公分
-    cpu.pos = { x: -m.pos.x, z: -m.pos.z }; cpu.jumpH = m.jumpH || 0; cpu.stam = m.stam;
-    cpu.posOff = window.__netNoSmooth ? null : { x: oldFoe.x - cpu.pos.x, z: oldFoe.z - cpu.pos.z, t: performance.now() };
-    shuttle.p = mir(m.p);
+    const np = Wp(m.pos);
+    (NETM.posErr ||= []).push(Math.round(Math.hypot(np.x - a.pos.x, np.z - a.pos.z) * 100)); // 測試用
+    a.pos = np; a.jumpH = m.jumpH || 0; a.stam = m.stam;
+    a.posOff = window.__netNoSmooth ? null : { x: oldPos.x - a.pos.x, z: oldPos.z - a.pos.z, t: performance.now() };
+    shuttle.p = W(m.p);
     NETM.rx = true;
-    hit(cpu, m.key, { net: { v: { x: -m.v.x, y: m.v.y, z: -m.v.z }, sk: m.sk }, quality: m.q, hold: m.hold, fancy: m.fancy, y: m.p.y });
+    hit(a, m.key, { net: { v: W(m.v), sk: m.sk }, quality: m.q, hold: m.hold, fancy: m.fancy, y: shuttle.p.y });
   } finally { simT = t0; NETM.rx = false; }
-  const n = Math.round(lag * (window.__netFF ?? 0.5) / DT); // 補時間：球從擊球那一刻快轉到現在
+  const n = Math.round(lag * (window.__netFF ?? 0.5) / DT); // 補時間：只補一半（2026-12-17 量過最順）
   for (let i = 0; i < n && shuttle.p.y > 0; i++) ballStep();
   trailHist.length = 0;
   visOff = window.__netNoSmooth ? null : { x: oldBall.x - shuttle.p.x, y: oldBall.y - shuttle.p.y, z: oldBall.z - shuttle.p.z, t: performance.now() };
-  NETM.ff = Math.max(NETM.ff || 0, lag); NETM.hits = (NETM.hits || 0) + 1; (NETM.lags ||= []).push(Math.round(lag * 1000)); // 測試用：每一拍晚到幾毫秒
+  NETM.lastHit = { hn: m.hn, slot: m.slot };
+  if (netSkills() && (NETM.fired || []).some(f => !f.foe)) netSendSk(); // 接球時自己放了絕招（疾風、迅雷…）：馬上告訴對方
+  NETM.ff = Math.max(NETM.ff || 0, lag); NETM.hits = (NETM.hits || 0) + 1; (NETM.lags ||= []).push(Math.round(lag * 1000)); // 測試用
+  return true;
 }
-function netPre(m) { // 對手起跳：先讓他跳起來（擊球訊息還在路上）
+function netPre(m) { // 別人起跳：先讓他跳起來（擊球訊息還在路上）
   if (!online() || m.pn !== NETM.pn) return;
+  const a = NETM.actors[m.slot]; if (!a || a === me) return;
   const lag = netLag(m.t);
-  cpu.jumpH = m.jumpH; cpu.jumpRise = m.rise; cpu.jumpT = simT - lag + m.rise; cpu.swingT = cpu.jumpT;
+  a.jumpH = m.jumpH; a.jumpRise = m.rise; a.jumpT = simT - lag + m.rise; a.swingT = a.jumpT;
 }
+// ---------- 得分 ----------
+const worldTeamOf = side => (side === me.side ? NETM.team : 1 - NETM.team);
+function netPropose(w, reason) { // 客人：提出得分，等房主決定
+  N.send('ptp', { pn: NETM.pn, wt: worldTeamOf(w.side), reason, land: W(shuttle.p) });
+  phase = 'netwait'; phaseT = simT + 999;
+}
+function netBroadcastPt(w, reason) { N.send('pt', { pn: NETM.pn, wt: worldTeamOf(w.side), reason, land: W(shuttle.p), sc: worldPair(scores), g: worldPair(games) }); }
 function netPoint(m) {
   if (!online() || phase === 'over') return;
-  if (m.pn !== NETM.pn) { NETM.stale = (NETM.stale || 0) + 1; return; } // 兩邊都判了同一分：先到的算
-  const th = [m.sc[1], m.sc[0]], tg = [m.g[1], m.g[0]];
-  if (th[0] !== scores[0] || th[1] !== scores[1] || tg[0] !== games[0] || tg[1] !== games[1]) { // 比分對不上：房主的算
-    NETM.mismatch = (NETM.mismatch || 0) + 1;
-    if (!N.NET.host) { scores[0] = th[0]; scores[1] = th[1]; games[0] = tg[0]; games[1] = tg[1]; }
+  if (m.pn !== NETM.pn) { NETM.stale = (NETM.stale || 0) + 1; return; } // 同一分有人先判了
+  if (!N.NET.host && m.sc) { // 比分對不上：房主的算
+    const s = worldPair(m.sc), g = worldPair(m.g);
+    if (s[0] !== scores[0] || s[1] !== scores[1] || g[0] !== games[0] || g[1] !== games[1]) { NETM.mismatch = (NETM.mismatch || 0) + 1; scores[0] = s[0]; scores[1] = s[1]; games[0] = g[0]; games[1] = g[1]; }
   }
-  if (m.land) { shuttle.p = { ...mir(m.land), y: Math.max(0, m.land.y) }; shuttle.v = { x: 0, y: 0, z: 0 }; }
+  if (m.land) { const p = W(m.land); shuttle.p = { ...p, y: Math.max(0, p.y) }; shuttle.v = { x: 0, y: 0, z: 0 }; }
   if (phase === 'netwait') phase = 'rally';
-  NETM.fromNet = true;
-  try { point(m.me ? cpu : me, m.reason); } finally { NETM.fromNet = false; }
+  phaseT = simT; // 等判分時設的長時間要清掉，不然下一分不會開始
+  const w = m.wt === NETM.team ? me : actors.find(a => a.side !== me.side) || cpu; // 只看是哪一隊
+  NETM.fromNet = !N.NET.host; // 房主：point() 會再廣播給所有人
+  try { point(w, m.reason); } finally { NETM.fromNet = false; }
 }
-function netMsg(m) {
+
+// ---------- 收訊息 ----------
+function netMsg(m, from) {
   if (!NETM) return;
-  switch (m.type) {
-    case '_full': N.close(); NETM.err = '這個房間已經有兩個人了'; buildOnline(); break;
-    case 'hello': NETM.foe = { name: String(m.name || '朋友').slice(0, 12), me: Number(m.me) || 0, look: m.look || {} }; if (N.NET.host) N.send('rules', { rules: NETM.rules }); buildOnline(); netFoeRig(); break;
-    case 'rules': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; NETM.ready = [0, NETM.ready[1]]; buildOnline(); } break;
-    case 'ready': NETM.ready[1] = m.on ? 1 : 0; buildOnline(); netGoCheck(); break;
-    case 'pick': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; netPickStart(); } break;
-    case 'unpick': netPickCancel(); break;
-    case 'done': netFoeDone(m); break;
-    case 'go': if (!N.NET.host) { NETM.rules = { ...NRULE0, ...m.rules }; netStart(); } break;
-    case 'sk': netSk(m); break;
+  if (N.NET.host) { if (from && NETM.room) hostMsg(m, from); return; }
+  switch (m.type) { // 客人：房主送來的
+    case '_full': case 'full': N.close(true); NETM.err = m.why || '這個房間已經滿了'; NETM.room = null; buildOnline(); break;
+    case 'room': roomApply(m.room); break;
+    case 'go': netStart(); break;
+    case 'restart': netRestart(); break;
     case 'hit': netHit(m); break;
     case 'pre': netPre(m); break;
+    case 'sk': netSk(m); break;
     case 'pt': netPoint(m); break;
     case 'brk': if (online() && phase === 'break') endBreak(); break;
-    case 'again': NETM.again[1] = 1; netAgainCheck(); break;
-    case 'again0': NETM.again[1] = 0; break;
-    case 'away': if (online()) netFreeze(true, `${foeName()}暫時離開了`, '回來就會接著打'); break;
-    case 'back': if (online()) netFreeze(false); break;
-    case 'bye': netEnd(`${foeName()}離開了`); break;
+    case 'freeze': if (online()) netFreeze(true, m.title, m.sub, m.count); break;
+    case 'unfreeze': if (online()) netFreeze(false); break;
+    case 'takeover': if (online()) netTakeover(m.slot, m.lv); break;
+    case 'handback': if (online()) netHandback(m.slot); break;
+    case 'wait': NETM.waitBack = true; if (online()) netFreeze(true, '重新連上了', '這一分打完就接回你的位置'); else buildOnline(); break;
+    case 'sync': NETM.waitBack = false; netFreeze(false); roomApply(m.room); netStart(m); if (!m.handback) { $('#banner').textContent = '有人重新連線・這一分重打'; $('#banner').style.color = '#fff'; } break;
+    case 'bye': netEnd('房主離開了'); break;
   }
 }
-function netStatus() {
+function netStatus() { // 客人：跟房主的連線
   if (!NETM) return;
   const st = N.NET.st;
-  if (st === 'open') {
-    if (!NETM.saidHi || NETM.reconnecting) { NETM.saidHi = true; N.send('hello', { name: netMyName(), me: settings.me || 0, look: netMyLook() }); }
-    if (NETM.reconnecting) { NETM.reconnecting = false; netFreeze(false); }
+  if (st === 'open' && !N.NET.host) {
+    N.send('hello', { cid: N.NET.cid, name: netMyName(), me: settings.me || 0, look: netMyLook() });
+    if (NETM.reconnecting) { NETM.reconnecting = false; if (!NETM.waitBack) netFreeze(false); }
   }
-  if (st === 'lost' && online()) { NETM.reconnecting = true; netFreeze(true, '連線中斷，等待重新連線…', '10 秒內連回來就接著打'); }
-  if (st === 'closed' && online()) netEnd('連線中斷');
-  if (st === 'closed' && !online() && !NETM.ended) { NETM.ready = [0, 0]; NETM.picking = false; NETM.done = [0, 0]; if (N.NET.host && N.NET.peer) { NETM.foe = null; N.NET.st = 'waiting'; } else if (NETM.foe) { NETM.foe = null; NETM.err = '跟房主的連線斷了'; } } // 房主：房間還開著，等下一個人
+  if (st === 'lost' && online()) { NETM.reconnecting = true; N.NET.retryMax = 120; netFreeze(true, '跟房主的連線斷了，重新連線中…', '超過 10 秒會先由電腦代打，連回來之後接回'); }
+  if (st === 'closed' && online()) netEnd('跟房主的連線斷了');
+  else if (st === 'closed' && !NETM.ended && !N.NET.host) { NETM.room = null; NETM.err = NETM.err || '跟房主的連線斷了'; }
   if (!homeEl.classList.contains('hidden') && !$('[data-tab="online"]').hidden) buildOnline();
 }
-// 斷線、對手切出去：畫面停住
+// 斷線、有人切出去：畫面停住
 const nwEl = document.createElement('div'); nwEl.id = 'netwait'; nwEl.className = 'hidden'; frame.appendChild(nwEl);
 let nwTimer = 0;
-function netFreeze(on, title = '', sub = '') {
+function netFreeze(on, title = '', sub = '', count = false) {
   if (!NETM) return;
   NETM.frozen = on; nwEl.classList.toggle('hidden', !on); clearInterval(nwTimer);
   if (!on) return;
   const t0 = performance.now();
-  const draw = () => { const left = Math.max(0, 10 - Math.floor((performance.now() - t0) / 1000)); nwEl.innerHTML = `<div><b>${title}</b><span>${sub}${N.NET.st === 'lost' ? `（${left}）` : ''}</span></div>`; };
+  const draw = () => { const left = Math.max(0, 10 - Math.floor((performance.now() - t0) / 1000)); nwEl.innerHTML = `<div><b>${escH(title)}</b><span>${escH(sub)}${count || N.NET.st === 'lost' ? `（${left}）` : ''}</span></div>`; };
   draw(); nwTimer = setInterval(draw, 500);
 }
-function netGoCheck() { // 兩個人都準備好：房主喊「選配」；兩個人都選完：房主喊開始
-  if (!N.NET.host || !NETM.foe || NETM.playing) return;
-  if (!NETM.picking) { if (NETM.ready[0] && NETM.ready[1]) { N.send('pick', { rules: NETM.rules }); netPickStart(); } return; }
-  if (NETM.done[0] && NETM.done[1]) { N.send('go', { rules: NETM.rules }); netStart(); }
+// ---------- 開打 ----------
+function netGoCheck() { // 房主：大家都準備好 → 選配；大家都選完 → 開打
+  if (!N.NET.host || !NETM.room || NETM.playing) return;
+  const R = NETM.room, H = roomHumans(R);
+  if (R.phase === 'lobby') { if (!roomWhyNot(R) && H.every(s => s.ready)) { R.phase = 'pick'; for (const s of H) s.done = 0; roomPush(); } return; }
+  if (R.phase === 'pick' && H.every(s => s.done)) { R.phase = 'play'; roomPush(); N.send('go'); netStart(); }
 }
 function netPickStart() {
-  NETM.picking = true; NETM.done = [0, 0]; NETM.step = NETM.rules.mode === 'own' ? 0 : 2;
+  NETM.picking = true; NETM.step = NETM.room.rules.mode === 'own' ? 0 : 2;
   netUseCfg(cfg().def); buildOnline();
 }
 function netUseCfg(i) { // 帶入「我的配置」第 i 組（連線當場改的不會寫回去）
   const C = cfg(); NETM.cfgI = Math.min(i, C.list.length - 1);
   const L = cloneLoad(C.list[NETM.cfgI].load);
-  if (NETM.rules.mode !== 'own') L.gear.racket = SH.equipped(shop, career, 'racket').id; // 公平：球拍只看顏色，用自己現在的
+  if (NETM.room.rules.mode !== 'own') L.gear.racket = SH.equipped(shop, career, 'racket').id; // 公平：球拍只看顏色，用自己現在的
+  if (roomKind(NETM.room) === 'double') L.sk = []; // 雙打先不開絕招
   NETM.load = L;
 }
-function netPickCancel() { if (!NETM || !NETM.picking) return; NETM.picking = false; NETM.ready = [0, 0]; NETM.done = [0, 0]; buildOnline(); }
-function netFoeDone(m) {
-  NETM.done[1] = m.on ? 1 : 0;
-  if (m.on && NETM.foe) { NETM.foe.load = NL.clean(m.load, netEq()); NETM.foe.look = NL.lookOf(NETM.foe.load); NETM.foe.man = !!m.man; NETM.rigFor = undefined; netFoeRig(); }
-  buildOnline(); netGoCheck();
+function netPlace(a, i, R) { // 第 i 格放在這支手機的哪個角色
+  const S = R.slots[i]; a.slot = i; NETM.actors[i] = a; a.posOff = null;
+  if (a === me) { a.remote = false; a.netCpu = false; a.human = true; a.netName = '你'; return; }
+  const isCpu = S.k === 'c', info = isCpu ? S.sub : S;
+  a.netCpu = isCpu; a.remote = !(N.NET.host && isCpu); a.human = a.remote; a.netMan = !isCpu && !!S.man;
+  a.netName = isCpu ? (S.sub ? `${S.sub.name}（電腦代打）` : `電腦 ${S.lv} 級`) : S.name;
+  const load = !isCpu && S.load ? NL.clean(S.load, netEq()) : null;
+  a.netLoad = load && R.rules.mode === 'own' ? load : null; if (a.netLoad && roomKind(R) === 'double') a.netLoad.sk = [];
+  a.netLook = load ? NL.lookOf(load) : info && info.look && info.look.col ? info.look : null;
+  a.netChar = info ? info.me : null;
 }
-function netFoeRig() { // 在大廳就先載入對手的角色（開打時載入會卡一下，第一顆發球就晚了）
-  if (!NETM || !NETM.foe || NETM.rigFor === NETM.foe.me) return;
-  NETM.rigFor = NETM.foe.me; putRig(cpu, charURL(NETM.foe.me)).catch(() => putRig(cpu, playerURL).catch(() => {}));
-}
-function netStart() {
-  const R = NETM.rules;
+function netStart(sync) {
+  const R = NETM.room, D = roomKind(R) === 'double';
+  NETM.slot = mySlotOf(R); NETM.team = teamOf(NETM.slot);
+  if (!NETM.load) NETM.load = R.slots[NETM.slot].load ? NL.clean(R.slots[NETM.slot].load, netEq(), netOwns) : null; // 接回來的人：用房主記著的選配
+  const mine = [0, 1].map(k => NETM.team * 2 + k).filter(i => R.slots[i]), mateSlot = mine.find(i => i !== NETM.slot);
+  const foes = [0, 1].map(k => (1 - NETM.team) * 2 + k).filter(i => R.slots[i]);
+  const lvOf = i => (i !== undefined && R.slots[i] && R.slots[i].k === 'c' ? R.slots[i].lv : 5);
   ensureAudio(); hideOverlays(); stopDrill(); endLesson(); tourOver = false; carNow = null; taskUI();
-  const ov = { mode: 1, target: R.target, games: R.games, stamina: R.stamina ? 1 : 0, demo: window.__netAuto ? 1 : 0, hawk: settings.hawk === 2 ? 1 : settings.hawk, growQ: 0, slow: 0, pers: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  const ov = { mode: D ? 2 : 1, target: R.rules.target, games: R.rules.games, stamina: R.rules.stamina ? 1 : 0, demo: window.__netAuto ? 1 : 0, hawk: settings.hawk === 2 ? 1 : settings.hawk, growQ: 0, slow: 0, pers: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0, mateLv: lvOf(mateSlot), oppLv: lvOf(foes[0]), opp2Lv: lvOf(foes[1]), mateWho: 0 };
   if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k];
   Object.assign(settings, ov); diffCache.clear();
-  cpu.remote = true; cpu.human = true; NETM.playing = true; NETM.picking = false; NETM.leaveAsk = 0; NETM.fired = [];
-  netFoeRig(); loadMe(); // 我的球拍換成選的顏色（場館：各看自己買的，2026-12-17 使用者要求）
-  homeEl.classList.add('hidden'); netRestart();
+  NETM.actors = {};
+  for (const a of [me, mate, cpu, cpu2]) { a.slot = -1; a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.human = a === me; }
+  netPlace(me, NETM.slot, R); netPlace(cpu, foes[0], R);
+  if (D) { netPlace(mate, mateSlot, R); netPlace(cpu2, foes[1], R); }
+  NETM.playing = true; NETM.picking = false; NETM.leaveAsk = 0; NETM.fired = []; NETM.ended = false;
+  netRigs(); loadMe(); // 我的球拍換成選的顏色（場館：各看自己買的，2026-12-17 使用者要求）
+  homeEl.classList.add('hidden'); netRestart(sync);
 }
-function netRestart() {
-  NETM.pn = 0; NETM.again = [0, 0]; NETM.ff = 0; NETM.hits = 0; window.__netLog = [];
+function netRigs() { // 每個人的角色模型（電腦用 CC0 角色）
+  for (const a of Object.values(NETM.actors)) {
+    if (a === me) continue;
+    const url = a.netChar !== null && a.netChar !== undefined ? charURL(a.netChar) : OPP_MODELS[a.slot % OPP_MODELS.length];
+    if (a.rigURL !== url) putRig(a, url).catch(() => putRig(a, playerURL).catch(() => {}));
+  }
+}
+function netRestart(sync) {
+  NETM.pn = 0; NETM.lastHit = null; NETM.ff = 0; NETM.hits = 0; window.__netLog = [];
+  if (NETM.room) for (const s of roomHumans(NETM.room)) s.again = 0;
   restart();
-  if (!N.NET.host) { server = 1; setupServe(); } // 第一局房主先發
+  netServeInit(sync);
   updateScore(); setHint();
 }
-function netAgainCheck() { if (online() && NETM.again[0] && NETM.again[1]) netRestart(); }
-// 比賽中斷（對手離開、斷線）：停在結算畫面
+function netServeInit(sync) { // 發球的人、右區的人：照位置號碼統一（甲隊號碼最小的先發）；接回來的人照房主傳來的
+  const R = NETM.room, A = NETM.actors, firstOf = t => [t * 2, t * 2 + 1].find(i => R.slots[i]);
+  if (sync) {
+    const s = worldPair(sync.sc), g = worldPair(sync.g);
+    scores[0] = s[0]; scores[1] = s[1]; games[0] = g[0]; games[1] = g[1]; NETM.pn = sync.pn; midSwitched = !!sync.mid; gameLog.length = 0;
+  }
+  const srv = A[sync ? sync.srv : firstOf(0)] || me, rc = sync ? sync.rc : [firstOf(0), firstOf(1)];
+  serverActor = srv; server = srv.side === me.side ? 0 : 1;
+  if (dbl()) { rightCourt[me.side] = A[rc[NETM.team]] || me; rightCourt[-me.side] = A[rc[1 - NETM.team]] || cpu; }
+  setupServe();
+}
+function netAgainCheck() { // 房主：大家都按「再來一場」
+  if (!N.NET.host || !online()) return;
+  if (roomHumans(NETM.room).every(s => s.again)) { N.send('restart'); netRestart(); roomPush(); }
+}
+// 比賽中斷（房主離開、斷線）：停在結算畫面
 function netEnd(why) {
   if (!NETM) return;
   const was = online();
   netFreeze(false);
-  if (!was) { NETM.foe = null; NETM.ready = [0, 0]; NETM.picking = false; NETM.done = [0, 0]; if (!N.NET.host) { NETM.err = why; N.close(true); } else { try { N.NET.conn && N.NET.conn.close(); } catch (e) {} N.NET.conn = null; N.NET.st = 'waiting'; } buildOnline(); return; } // 房主：房間還開著，等下一個人
+  if (!was) { NETM.room = null; NETM.picking = false; NETM.err = why; N.close(true); buildOnline(); return; }
   NETM.playing = false; NETM.ended = true; phase = 'over'; pending = null;
   N.close(true);
   $('#overtext').textContent = why; $('#overscore').innerHTML = `${scores[0]} : ${scores[1]}<p class="dim">比賽中斷，不算輸贏</p>`;
   $('#again').style.display = 'none'; $('#over').classList.remove('hidden');
 }
-function netLeave() { // 回主選單：斷線、對手換回電腦
+function netLeave() { // 回主選單：斷線、角色換回電腦
   if (!NETM) return;
-  if (N.NET.conn) N.send('bye');
+  N.send('bye');
   setTimeout(() => N.close(), 150);
-  const hadRig = NETM.rigFor !== undefined, wasPlay = NETM.playing || NETM.ended; NETM.playing = false; NETM = null; netFreeze(false);
-  cpu.remote = false; cpu.human = false; $('#again').style.display = '';
+  const wasPlay = NETM.playing || NETM.ended; NETM.playing = false; NETM = null; netFreeze(false); if (phase === 'netwait') phase = 'point';
+  for (const a of [me, mate, cpu, cpu2]) { a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.posOff = null; a.slot = -1; a.human = a === me; }
+  $('#again').style.display = '';
   if (wasPlay) { loadMe(); applyBg(); skReset(); }
-  if (hadRig) loadOpponent(); // 對手換回電腦的角色
+  loadOpponent(); mate.rigURL = cpu2.rigURL = ''; // 對手和雙打的角色換回電腦的
 }
 // 原本的按鈕：連線時改成連線的做法
 {
@@ -3132,74 +3316,92 @@ function netLeave() { // 回主選單：斷線、對手換回電腦
   $('#again').onclick = e => {
     if (!NETM) return again0(e);
     if (!online()) return;
-    NETM.again[0] = NETM.again[0] ? 0 : 1; N.send(NETM.again[0] ? 'again' : 'again0'); // 再按一次＝取消
-    $('#again').textContent = NETM.again[0] ? '等對手…（再按取消）' : '再來一場'; netAgainCheck();
+    const S = NETM.room.slots[NETM.slot], on = S && S.again ? 0 : 1;
+    netReq('again', { on }); // 再按一次＝取消
+    $('#again').textContent = on ? '等大家…（再按取消）' : '再來一場';
   };
   $('#overhome').onclick = e => { if (NETM) { netLeave(); openHome('match'); return; } home0(e); };
   $('#tohome').onclick = e => { if (NETM) { netLeave(); openHome('match'); return; } tohome0(e); };
 }
-$('#brkgo').addEventListener('click', () => { if (online()) N.send('brk'); });
-document.addEventListener('visibilitychange', () => { if (online()) N.send(document.visibilityState === 'hidden' ? 'away' : 'back'); });
+$('#brkgo').addEventListener('click', () => { if (online()) netReq('brk'); });
+document.addEventListener('visibilitychange', () => {
+  if (!online()) return;
+  const away = document.visibilityState === 'hidden';
+  if (N.NET.host) { if (away) hostHold(N.NET.cid, '房主暫時離開了', '回來就會接著打'); else hostRelease(N.NET.cid); }
+  else N.send(away ? 'away' : 'back');
+});
 
-// 比賽中頂端的連線狀態：延遲（毫秒）、直連或中繼；延遲高會變紅
+// 比賽中頂端的連線狀態：延遲（毫秒）、直連或中繼；延遲高會變紅（房主看最慢的那個客人）
 const pingEl = document.createElement('div'); pingEl.id = 'netping'; pingEl.className = 'layer'; pingEl.style.display = 'none'; frame.appendChild(pingEl);
 setInterval(() => {
   if (!online() || NETM.frozen) { pingEl.style.display = 'none'; return; }
-  const ms = Math.round(N.NET.rtt * 1000), jt = Math.round(N.NET.jitter * 1000), rt = N.NET.route === 'relay' ? '・中繼' : N.NET.route === 'direct' ? '・直連' : '';
-  pingEl.style.display = ''; pingEl.className = 'layer ' + (ms > 250 || N.NET.route === 'relay' ? 'bad' : ms > 120 ? 'mid' : 'ok');
+  const h = N.NET.host ? N.hostRtt() : { rtt: N.NET.rtt, route: N.NET.route };
+  const ms = Math.round(h.rtt * 1000), jt = N.NET.host ? 0 : Math.round(N.NET.jitter * 1000), rt = h.route === 'relay' ? '・中繼' : h.route === 'direct' ? '・直連' : '';
+  pingEl.style.display = ''; pingEl.className = 'layer ' + (ms > 250 || h.route === 'relay' ? 'bad' : ms > 120 ? 'mid' : 'ok');
   pingEl.textContent = ms ? `延遲 ${ms} 毫秒${jt > 30 ? `（抖動 ${jt}）` : ''}${rt}` : '量延遲中…';
 }, 1000);
-// 大廳
+// ---------- 大廳：兩隊四格 ----------
 const NR = { target: [[11, '11 分'], [15, '15 分'], [21, '21 分']], games: [[1, '一局'], [3, '三戰兩勝']], stamina: [[1, '開'], [0, '關']], mode: [['fair', '公平'], ['own', '各自配']] };
 const NR_T = { target: '分數', games: '局數', stamina: '體力', mode: '能力' };
 function buildOnline() {
   const el = $('#nbody'); if (!el) return;
   const st = N.NET.st, M = NETM;
-  const err = M && M.err ? `<p class="nerr">${M.err}</p>` : st === 'error' ? `<p class="nerr">${N.NET.err}</p>` : '';
-  if (!M || st === 'idle' || st === 'error' || st === 'closed') {
-    el.innerHTML = `<div class="ncard"><h4>開房間</h4><p>拿到一個 4 位數房號，傳連結給朋友（LINE 也可以），他點了就會進來。</p><button class="btn main" data-n="host">開房間</button></div>
-<div class="ncard"><h4>加入朋友的房間</h4><p>輸入朋友給你的房號。</p><div class="njoin"><input id="ncode" inputmode="numeric" maxlength="4" placeholder="0000" value="${(M && M.code) || ROOM_Q || ''}"><button class="btn main" data-n="join">加入</button></div>${err}</div>
-<p class="nst">兩支手機都要連網路。連不上的話，試試改用手機網路（有些學校、公司的 Wi-Fi 會擋）。<br>連線時沒有慢動作輔助（兩邊的時間要一樣快），也不能暫停。<br>連線對打不算經驗和遊戲幣，純粹跟朋友打著玩。</p>`;
+  const err = M && M.err ? `<p class="nerr">${escH(M.err)}</p>` : st === 'error' ? `<p class="nerr">${escH(N.NET.err)}</p>` : '';
+  if (!M || st === 'idle' || st === 'error' || (st === 'closed' && !M.room)) {
+    el.innerHTML = `<div class="ncard"><h4>開房間</h4><p>拿到一個 4 位數房號，傳連結給朋友（LINE 也可以），他點了就會進來。最多 4 個人，可以打雙打。</p><button class="btn main" data-n="host">開房間</button></div>
+<div class="ncard"><h4>加入朋友的房間</h4><p>輸入朋友給你的房號。</p><div class="njoin"><input id="ncode" inputmode="numeric" maxlength="4" placeholder="0000" value="${escH((M && M.code) || ROOM_Q || '')}"><button class="btn main" data-n="join">加入</button></div>${err}</div>
+<p class="nst">每支手機都要連網路。連不上的話，試試改用手機網路（有些學校、公司的 Wi-Fi 會擋）。<br>連線時沒有慢動作輔助（大家的時間要一樣快），也不能暫停。<br>連線對打不算經驗和遊戲幣，純粹跟朋友打著玩。</p>`;
     return;
   }
-  if (st === 'opening' || st === 'joining') { el.innerHTML = `<div class="ncard"><h4>${st === 'opening' ? '開房間中…' : `連到房間 ${N.NET.code}…`}</h4><p>大約幾秒鐘。</p><button class="btn" data-n="cancel">取消</button></div>`; return; }
-  if (!M.foe && !N.NET.host) { el.innerHTML = `<div class="ncard"><h4>連到房間 ${N.NET.code}…</h4><p>大約幾秒鐘。</p><button class="btn" data-n="cancel">取消</button>${err}</div>`; return; }
-  if (st === 'waiting' || !M.foe) {
-    el.innerHTML = `<div class="ncard"><h4>房號</h4><div class="ncode">${N.NET.code}</div><p style="text-align:center">把房號或連結傳給朋友，等他加入…</p><button class="btn main" data-n="share">分享連結</button><button class="btn" data-n="cancel">關掉房間</button>${err}</div>`;
-    return;
-  }
+  if (st === 'opening' || st === 'joining' || !M.room) { el.innerHTML = `<div class="ncard"><h4>${st === 'opening' ? '開房間中…' : `連到房間 ${escH(N.NET.code)}…`}</h4><p>${M.waitBack ? '重新連上了，這一分打完就接回你的位置。' : '大約幾秒鐘。'}</p><button class="btn" data-n="cancel">取消</button>${err}</div>`; return; }
   if (M.picking) { buildPick(el); return; }
-  // 兩個人都在：選規則、準備
-  const R = M.rules, host = N.NET.host;
-  const seg = k => `<div class="nseg">${NR[k].map(([v, t]) => `<button data-nr="${k}" data-v="${v}" class="${R[k] === v ? 'on' : ''}" ${!host ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
-  const pl = (name, sub, ok) => `<div class="npl ${ok ? 'ok' : ''}"><b>${name}</b><small>${sub}</small><span class="tag2">${ok ? '準備好了' : '還沒準備'}</span></div>`;
-  el.innerHTML = `<div class="nplayers">${pl('你', netMyName(), M.ready[0])}<span class="nvs">VS</span>${pl(M.foe ? M.foe.name : '…', M.foe ? (host ? '朋友' : '房主') : '連線中', M.ready[1])}</div>
-<div class="ncard"><h4>規則${host ? '' : '（房主決定）'}</h4>${['target', 'games', 'stamina', 'mode'].map(k => `<div class="nrow"><span>${NR_T[k]}${k === 'mode' ? '<small>公平＝標準手感；各自配＝都 50 級，各自選</small>' : ''}</span>${seg(k)}</div>`).join('')}</div>
-<button class="btn main" data-n="ready" style="width:100%">${M.ready[0] ? '已準備（再按取消）' : '準備'}</button>
-<p class="nst">兩個人都按「準備」就進到選配。房號 ${N.NET.code}${N.NET.rtt ? `・延遲 ${Math.round(N.NET.rtt * 1000)} 毫秒${N.NET.route === 'relay' ? '・繞中繼（較慢）' : N.NET.route === 'direct' ? '・直連' : ''}` : ''}</p>
-<button class="btn" data-n="cancel" style="width:100%;margin-top:8px">離開房間</button>`;
+  const R = M.room, host = N.NET.host, why = roomWhyNot(R), kind = roomKind(R);
+  const me0 = R.slots[M.slot] || {};
+  const card = i => {
+    const S = R.slots[i];
+    if (!S) return `<div class="nslot empty"><span class="nnm">空位</span><div class="nact">${M.slot !== i ? `<button data-seat="${i}">坐這裡</button>` : ''}${host ? `<button data-addcpu="${i}">放電腦</button>` : ''}</div></div>`;
+    if (S.k === 'c') return `<div class="nslot cpu"><span class="nnm">電腦 ${S.lv} 級</span>${host ? `<div class="nact">${R.cpuSame ? '' : `<button data-lv="${i}" data-d="-1" ${S.lv <= 1 ? 'disabled' : ''}>−</button><button data-lv="${i}" data-d="1" ${S.lv >= 10 ? 'disabled' : ''}>＋</button>`}<button data-rmcpu="${i}">拿掉</button></div>` : ''}</div>`;
+    return `<div class="nslot ${S.ready ? 'ok' : ''} ${i === M.slot ? 'me' : ''}"><span class="nnm">${escH(S.name)}${i === M.slot ? '（你）' : ''}</span><span class="tag2">${S.ready ? '準備好了' : '還沒準備'}</span></div>`;
+  };
+  const teams = [0, 1].map(t => `<div class="nteam"><b>${t ? '乙隊' : '甲隊'}</b>${card(t * 2)}${card(t * 2 + 1)}</div>`).join('<span class="nvs">VS</span>');
+  const seg = k => `<div class="nseg">${NR[k].map(([v, t]) => `<button data-nr="${k}" data-v="${v}" class="${R.rules[k] === v ? 'on' : ''}" ${!host ? 'disabled' : ''}>${t}</button>`).join('')}</div>`;
+  const hasCpu = R.slots.some(s => s && s.k === 'c');
+  const cpuRow = host ? `<div class="nrow"><span>電腦等級<small>${R.cpuSame ? '全部電腦同一個等級' : '每個電腦各自設（在上面的格子調）'}</small></span><div class="nseg">${R.cpuSame ? `<button data-cpulv="-1" ${R.cpuLv <= 1 ? 'disabled' : ''}>−</button><button disabled class="on">${R.cpuLv} 級</button><button data-cpulv="1" ${R.cpuLv >= 10 ? 'disabled' : ''}>＋</button>` : ''}<button data-cpusame="1" class="${R.cpuSame ? 'on' : ''}">都一樣</button></div></div>` : hasCpu ? `<div class="nrow"><span>電腦等級<small>房主決定</small></span><span>${R.cpuSame ? `${R.cpuLv} 級` : '各自設'}</span></div>` : '';
+  el.innerHTML = `<div class="ncard ncode-row"><div><small>房號</small><b class="ncode s">${escH(N.NET.code)}</b></div>${host ? '<button class="btn main" data-n="share">分享連結</button>' : ''}</div>
+<div class="nkind ${why ? 'bad' : ''}">${why || (kind === 'double' ? '雙打 2 對 2' : '單打 1 對 1')}</div>
+<div class="nteams">${teams}</div>
+<p class="nst">點空位就可以換邊${host ? '；沒人的位置可以放電腦' : ''}。</p>
+<div class="ncard"><h4>規則${host ? '' : '（房主決定）'}</h4>${['target', 'games', 'stamina', 'mode'].map(k => `<div class="nrow"><span>${NR_T[k]}${k === 'mode' ? `<small>公平＝標準手感；各自配＝都 50 級，各自選${kind === 'double' ? '（雙打沒有絕招）' : ''}</small>` : ''}</span>${seg(k)}</div>`).join('')}${cpuRow}</div>
+<button class="btn main" data-n="ready" style="width:100%">${me0.ready ? '已準備（再按取消）' : '準備'}</button>
+<p class="nst">所有人都按「準備」就進到選配。${N.NET.rtt && !host ? `延遲 ${Math.round(N.NET.rtt * 1000)} 毫秒${N.NET.route === 'relay' ? '・繞中繼（較慢）' : N.NET.route === 'direct' ? '・直連' : ''}` : ''}</p>
+<button class="btn" data-n="cancel" style="width:100%;margin-top:8px">${host ? '關掉房間' : '離開房間'}</button>${err}`;
 }
 $('#nbody').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (NETM && NETM.picking && netPickClick(b)) return;
-  if (!b.dataset.n && !b.dataset.nr) return;
-  if (b.dataset.nr) { // 房主改規則：兩個人的準備都取消
-    const k = b.dataset.nr, v = k === 'mode' ? b.dataset.v : Number(b.dataset.v);
-    NETM.rules[k] = v; NETM.ready = [0, 0]; N.send('rules', { rules: NETM.rules }); N.send('ready', { on: 0 }); buildOnline(); return;
+  const d = b.dataset, R = NETM && NETM.room, host = N.NET.host;
+  if (R && host) { // 房主管房間
+    if (d.nr) { const k = d.nr; R.rules[k] = k === 'mode' ? d.v : Number(d.v); resetReady(R); roomPush(); return; }
+    if (d.addcpu !== undefined) { R.slots[+d.addcpu] = { k: 'c', lv: R.cpuLv }; resetReady(R); roomPush(); return; }
+    if (d.rmcpu !== undefined) { R.slots[+d.rmcpu] = null; resetReady(R); roomPush(); return; }
+    if (d.cpulv) { R.cpuLv = clamp(R.cpuLv + Number(d.cpulv), 1, 10); for (const s of R.slots) if (s && s.k === 'c') s.lv = R.cpuLv; roomPush(); return; }
+    if (d.cpusame) { R.cpuSame = R.cpuSame ? 0 : 1; if (R.cpuSame) for (const s of R.slots) if (s && s.k === 'c') s.lv = R.cpuLv; roomPush(); return; }
+    if (d.lv !== undefined) { const s = R.slots[+d.lv]; if (s && s.k === 'c') s.lv = clamp(s.lv + Number(d.d), 1, 10); roomPush(); return; }
   }
-  const n = b.dataset.n;
-  if (n === 'host') { NETM = netNew(); buildOnline(); await N.host(N_HANDLERS); buildOnline(); }
+  if (R && d.seat !== undefined) { netReq('seat', { slot: +d.seat }); return; }
+  const n = d.n; if (!n) return;
+  if (n === 'host') { NETM = netNew(); buildOnline(); await N.host(N_HANDLERS); if (N.NET.st === 'waiting') { NETM.room = roomNew(); roomApply(NETM.room); } buildOnline(); }
   if (n === 'join') {
     const code = ($('#ncode').value || '').replace(/\D/g, '');
     if (code.length !== 4) { NETM = netNew(); NETM.err = '房號是 4 個數字'; buildOnline(); return; }
     NETM = netNew(); NETM.code = code; buildOnline(); await N.join(code, N_HANDLERS); buildOnline();
   }
-  if (n === 'cancel') { if (N.NET.conn) N.send('bye'); setTimeout(() => N.close(), 100); const hadRig = NETM && NETM.rigFor !== undefined; NETM = null; if (hadRig) loadOpponent(); buildOnline(); }
+  if (n === 'cancel') { N.send('bye'); setTimeout(() => N.close(), 100); NETM = null; for (const a of [cpu, mate, cpu2]) { a.netLook = null; } loadOpponent(); mate.rigURL = cpu2.rigURL = ''; buildOnline(); }
   if (n === 'share') {
     const url = `${/github\.io$/.test(location.hostname) ? location.origin + location.pathname : 'https://yoe2318.github.io/badminton-story/'}?room=${N.NET.code}`, text = `來跟我打羽球物語！房號 ${N.NET.code}`; // 私人版開的房間：朋友用正式版的網址加入
     try { if (navigator.share) await navigator.share({ title: '羽球物語', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); b.textContent = '已複製連結'; } } catch (e2) {}
   }
-  if (n === 'ready') { NETM.ready[0] = NETM.ready[0] ? 0 : 1; N.send('ready', { on: NETM.ready[0] }); buildOnline(); netGoCheck(); }
+  if (n === 'ready' && R) { const S = R.slots[NETM.slot]; netReq('ready', { on: S && S.ready ? 0 : 1 }); }
 });
 // ---------------- 選配（開打前；公平只有外觀，各自配多能力和裝備） ----------------
 const PICK_T = ['能力', '裝備和絕招', '外觀'];
@@ -3239,26 +3441,22 @@ function loadClick(L, d, own, step, noSk) {
   return false;
 }
 function buildPick(el) {
-  const M = NETM, L = M.load, own = M.rules.mode === 'own', locked = !!M.done[0], C = cfg();
+  const M = NETM, L = M.load, R = M.room, own = R.rules.mode === 'own', locked = !!(R.slots[M.slot] || {}).done, C = cfg(), noSk = roomKind(R) === 'double';
   const steps = own ? [0, 1, 2] : [2];
   const head = `<div class="npick-top">${steps.map((s, i) => `<button data-step="${s}" class="${M.step === s ? 'on' : ''}">${own ? i + 1 + '. ' : ''}${PICK_T[s]}</button>`).join('')}</div>`;
-  const who = `<div class="nplayers"><div class="npl ${M.done[0] ? 'ok' : ''}"><b>你</b><span class="tag2">${M.done[0] ? '選好了' : '選配中'}</span></div><span class="nvs">VS</span><div class="npl ${M.done[1] ? 'ok' : ''}"><b>${M.foe ? M.foe.name : '…'}</b><span class="tag2">${M.done[1] ? '選好了' : '選配中'}</span></div></div>`;
+  const who = `<div class="npickwho">${roomHumans(R).map(h => `<span class="${h.done ? 'ok' : ''}">${escH(h.cid === N.NET.cid ? '你' : h.name)}・${h.done ? '選好了' : '選配中'}</span>`).join('')}</div>`;
   const cfgRow = `<div class="ncfg"><span>我的配置</span>${C.list.map((c, i) => `<button data-cfg="${i}" class="${M.cfgI === i ? 'on' : ''}" ${locked ? 'disabled' : ''}>${escH(c.name)}</button>`).join('')}<button class="nsave" data-n="savecfg" ${locked ? 'disabled' : ''}>存回「${escH(C.list[M.cfgI] ? C.list[M.cfgI].name : '')}」</button></div>`;
   const at = steps.indexOf(M.step), nextS = steps[at + 1];
-  el.innerHTML = `${who}${cfgRow}${head}${pickBodyHTML(L, M.step, own, locked)}<div class="npick-foot"><button class="btn" data-n="allrnd" ${locked ? 'disabled' : ''}>全部隨機</button>${nextS !== undefined ? `<button class="btn main" data-step="${nextS}">下一步：${PICK_T[nextS]}</button>` : ''}<button class="btn main" data-n="done">${locked ? '已完成（再按取消）' : '完成'}</button></div><p class="nst">已經帶入「${escH(C.list[M.cfgI] ? C.list[M.cfgI].name : '')}」，不想改直接按「完成」。</p><button class="btn" data-n="unpick" style="width:100%;margin-top:8px">回到房間</button>`;
+  el.innerHTML = `${who}${cfgRow}${head}${pickBodyHTML(L, M.step, own, locked, noSk)}<div class="npick-foot"><button class="btn" data-n="allrnd" ${locked ? 'disabled' : ''}>全部隨機</button>${nextS !== undefined ? `<button class="btn main" data-step="${nextS}">下一步：${PICK_T[nextS]}</button>` : ''}<button class="btn main" data-n="done">${locked ? '已完成（再按取消）' : '完成'}</button></div><p class="nst">已經帶入「${escH(C.list[M.cfgI] ? C.list[M.cfgI].name : '')}」，不想改直接按「完成」。</p><button class="btn" data-n="unpick" style="width:100%;margin-top:8px">回到房間</button>`;
 }
 function netPickClick(b) {
-  const M = NETM, L = M.load, own = M.rules.mode === 'own', d = b.dataset;
+  const M = NETM, L = M.load, R = M.room, own = R.rules.mode === 'own', d = b.dataset, S = R.slots[M.slot] || {}, noSk = roomKind(R) === 'double';
   if (d.step !== undefined) { M.step = +d.step; buildOnline(); return true; }
-  if (d.cfg !== undefined) { if (!M.done[0]) netUseCfg(+d.cfg); buildOnline(); return true; }
+  if (d.cfg !== undefined) { if (!S.done) netUseCfg(+d.cfg); buildOnline(); return true; }
   if (d.n === 'savecfg') { const C = cfg(); if (C.list[M.cfgI]) { C.list[M.cfgI].load = cloneLoad(L); netCfgSave(); b.textContent = '已存回'; } return true; }
-  if (d.n === 'done') {
-    M.done[0] = M.done[0] ? 0 : 1;
-    N.send('done', { on: M.done[0], load: L, man: !!settings.skMode && !window.__netAuto }); /* 手按還是自動：對手的反應型絕招是在擊球那一方的手機決定的 */
-    buildOnline(); netGoCheck(); return true;
-  }
-  if (d.n === 'unpick') { N.send('unpick'); netPickCancel(); return true; }
-  if (M.done[0] || !loadClick(L, d, own, M.step)) return false;
+  if (d.n === 'done') { netReq('done', { on: S.done ? 0 : 1, load: L, man: !!settings.skMode && !window.__netAuto }); return true; } // 手按還是自動：對手的反應型絕招是在擊球那一方的手機決定的
+  if (d.n === 'unpick') { netReq('unpick'); return true; }
+  if (S.done || !loadClick(L, d, own, M.step, noSk)) return false;
   buildOnline(); return true;
 }
 // ---------------- 「球員」分頁：連線配置（先看再編輯） ----------------
@@ -3332,7 +3530,7 @@ function jumpSample(dt) { // 這一格看到的位移比正常的飛行／跑步
   jmpPrev = { b, f };
 }
 let pumpT = 0;
-window.__net = { N, NL, cfg, get cfgEdit() { return cfgEdit; }, get sk() { return { mine: mSk, foe: cSk, gv: k => [gv(me, k), gv(cpu, k)], boss: bossSk, own: netOwn() }; }, get m() { return NETM; }, build: buildOnline, start: netStart, leave: netLeave, pump: on => { pumpT = on ? 1 : 0; window.__recording = !!on; if (!on) return; let lastP = performance.now(), acc2 = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (!pumpT) return; const t = performance.now(); if (t - lastP >= 8) { const dt = Math.min(0.25, (t - lastP) / 1000); lastP = t; if (!(NETM && NETM.frozen)) { acc2 += dt; let g = 0; while (acc2 >= DT && g++ < 240) { fixed(); acc2 -= DT; } jumpSample(dt); } } ch.port2.postMessage(0); }; ch.port2.postMessage(0); } }; // 測試用（pump：背景分頁的 requestAnimationFrame 和計時器都會被壓慢，測試改用 MessageChannel 推）
+window.__net = { N, NL, cfg, get cfgEdit() { return cfgEdit; }, get sk() { return { mine: mSk, foe: cSk, gv: k => [gv(me, k), gv(cpu, k)], boss: bossSk, own: netOwn() }; }, get m() { return NETM; }, get who() { return actors.map(a => ({ slot: a.slot, name: netNameOf(a), side: a.side, remote: !!a.remote, cpu: !!a.netCpu, auto: auto(a) })); }, build: buildOnline, start: netStart, leave: netLeave, pump: on => { pumpT = on ? 1 : 0; window.__recording = !!on; if (!on) return; let lastP = performance.now(), acc2 = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (!pumpT) return; const t = performance.now(); if (t - lastP >= 8) { const dt = Math.min(0.25, (t - lastP) / 1000); lastP = t; if (!(NETM && NETM.frozen)) { acc2 += dt; let g = 0; while (acc2 >= DT && g++ < 240) { fixed(); acc2 -= DT; } jumpSample(dt); } } ch.port2.postMessage(0); }; ch.port2.postMessage(0); } }; // 測試用（pump：背景分頁的 requestAnimationFrame 和計時器都會被壓慢，測試改用 MessageChannel 推）
 
 // ---------------- 新手引導（企劃 §13.11，2026-12-04）：第一次開遊戲時，從下方一步一步把操作設好，最後接到新手訓練第 1 課 ----------------
 const onbEl = document.createElement('div'); onbEl.id = 'onb'; onbEl.className = 'hidden'; frame.appendChild(onbEl);
