@@ -773,14 +773,23 @@ export class Rig {
     }
     // 平滑：上半身姿勢之間不要用跳的；只有擊球前後一瞬間保持俐落
     const crisp = sp && (Math.abs(d) < 0.1 || (KINDS[kind] && KINDS[kind].drop && d > -0.16 && d < 0.1));
-    const k = crisp ? 1 : 1 - Math.exp(-dt * 16);
+    const k = crisp || this.settled === undefined ? 1 : 1 - Math.exp(-dt * 16);
     this.smoothBones.forEach((n, i) => { const tgt = n.quaternion.clone(); n.quaternion.copy(prevQ[i]).slerp(tgt, k); });
     this.root.position.set(rootPos.x, rootPos.y, rootPos.z);
     // 魚躍：整個人往前倒（繞身體左右軸轉）
     const face = this.faceRot > 1 ? -1 : 1;
     this.root.rotation.set(face * (dv ? dv.p : 0), this.yaw, dv && dv.r ? face * dv.side * dv.r : 0, 'YXZ');
     this.vrm.scene.rotation.y = this.faceRot + (this.v0 ? Math.PI : 0) + (dv && dv.s ? dv.side * dv.s : 0); // 側撲落地後沿身體長軸翻到背上
+    const G = this.stage; // 「球員」分頁的展示：站在固定位置、轉到指定角度（要在頭髮、裙子的物理之前轉，不然會甩歪）
+    if (G) { this.root.position.set(G.x, rootPos.y, G.z); this.root.rotation.set(0, G.yaw, 0);
+      const dy = (G.yaw - (this.stageYaw ?? G.yaw)) * 0.85; this.stageYaw = G.yaw; // 用手指轉的時候，頭髮跟著身體轉 85%，只留一點點甩動
+      if (dy) for (const j of this.vrm.springBoneManager?.joints || []) for (const t of [j._currentTail, j._prevTail]) if (t) { const x = t.x - G.x, z = t.z - G.z, c = Math.cos(dy), s = Math.sin(dy); t.x = G.x + x * c + z * s; t.z = G.z - x * s + z * c; }
+    } else this.stageYaw = undefined;
     this.flipV0(); // 算完換成舊版方向給模型用
+    if (this.settled !== !!G) { // 第一次出現、切換展示：頭髮和裙子直接歸位，不要從反方向掉下來
+      this.settled = !!G; this.vrm.humanoid.update(); this.root.updateMatrixWorld(true); this.vrm.springBoneManager?.reset();
+      for (let i = 0; i < 30; i++) this.vrm.update(1 / 30);
+    }
     this.vrm.update(dt);
   }
 

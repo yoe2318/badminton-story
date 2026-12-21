@@ -2818,7 +2818,7 @@ window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins,
 
 // ---------------- 我的角色（「球員」分頁最上面，2026-12-22 使用者要求） ----------------
 // 不另外開 3D 畫面：主選單蓋住比賽畫面時，鏡頭改拍自己的角色，再把畫好的圖貼到卡片裡（場館、球拍都是真的裝備中的）
-var hero = { page: 'char', yaw: -0.15, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
+var hero = { page: 'char', yaw: -0.75, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
 const HERO_KINDS = ['racket', 'string', 'shoes', 'paint', 'face', 'trail', 'land', 'bg'];
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
 const heroOn = () => hero.page === 'char' && !skPrev && !homeEl.classList.contains('hidden') && !homeEl.querySelector('[data-tab="mine"].tab').hidden && !!me.rig;
@@ -2827,7 +2827,6 @@ function heroStage() { // render() 裡、畫之前：只留自己，站在中場
   const keep = [[shuttleMesh, shuttleMesh.visible], [trail, trail.visible], [groundMark, groundMark.visible], [innerRing, innerRing.visible], [outerRing, outerRing.visible]];
   for (const a of [cpu, mate, cpu2]) { const o = a.rig ? a.rig.root : a.mesh; if (o) keep.push([o, o.visible]); }
   for (const [o] of keep) o.visible = false;
-  const R = me.rig.root; R.position.x = 0; R.position.z = 4.2; R.rotation.set(0, Math.PI + hero.yaw, 0);
   const r = heroCv.getBoundingClientRect(), S = renderer.domElement, dpr = Math.min(2, window.devicePixelRatio || 1);
   const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (w && h && (heroCv.width !== w || heroCv.height !== h)) { heroCv.width = w; heroCv.height = h; }
   const sw = Math.min(S.width, S.height * r.width / r.height), sh = sw * r.height / r.width; // 從比賽畫面中間裁一塊跟卡片一樣比例的
@@ -3985,6 +3984,7 @@ function placeCamera(rdt) {
   camera.position.copy(camPos); camera.lookAt(camAt);
 }
 function render(rdt) {
+  if (me.rig) me.rig.stage = window.__hero && heroOn() ? { x: 0, z: 4.2, yaw: Math.PI + hero.yaw } : null;
   for (const a of actors) {
     const jy = jumpOf(a).y;
     updateAnim(a);
