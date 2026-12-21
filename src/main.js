@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1350';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1350';
-import { attachGesture, chargeOf } from './gesture.js?v=1350';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1350';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1350';
-import { buildArena } from './arena.js?v=1350';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1350';
-import * as TN from './tourney.js?v=1350';
-import { drawBracket, matchAt } from './bracket.js?v=1350';
-import * as GR from './growth.js?v=1350';
-import * as CR from './career.js?v=1350';
-import * as AC from './achieve.js?v=1350';
-import * as SH from './shop.js?v=1350';
-import * as SK from './skill.js?v=1350';
-import * as DY from './daily.js?v=1350';
-import * as N from './net.js?v=1350';
-import * as NL from './netload.js?v=1350';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1350';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1360';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1360';
+import { attachGesture, chargeOf } from './gesture.js?v=1360';
+import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1360';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1360';
+import { buildArena } from './arena.js?v=1360';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1360';
+import * as TN from './tourney.js?v=1360';
+import { drawBracket, matchAt } from './bracket.js?v=1360';
+import * as GR from './growth.js?v=1360';
+import * as CR from './career.js?v=1360';
+import * as AC from './achieve.js?v=1360';
+import * as SH from './shop.js?v=1360';
+import * as SK from './skill.js?v=1360';
+import * as DY from './daily.js?v=1360';
+import * as N from './net.js?v=1360';
+import * as NL from './netload.js?v=1360';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1360';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -282,8 +282,8 @@ const kindOf = y => (y >= 2.0 ? 'over' : y >= 1.0 ? 'side' : 'under');
 const OPP_MODELS = ['models/cc0_D.vrm', 'models/cc0_E.vrm', 'models/cc0_F.vrm', 'models/cc0_G.vrm'];
 let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
-let SPORT_URL = 'models/player_sport_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
-const HAYATE_URL = 'models/cc0_S.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
+let SPORT_URL = 'models/player_sport2_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
+const HAYATE_URL = 'models/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
 const charURL = id => (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
 const meId = () => (settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0);
 const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
@@ -1998,7 +1998,7 @@ function showTab(tab) {
   if (tab === 'shop') { shopSel = shopAsk = null; buildShop(); }
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') { growEdit = null; skEdit = null; cfgEdit = null; buildGrow(); buildCfg(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
+  if (tab === 'mine') { growEdit = null; skEdit = null; cfgEdit = null; hero.kind = null; buildGrow(); buildHero(); buildCfg(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
   growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
@@ -2815,6 +2815,71 @@ $('#shop-tab').addEventListener('click', e => {
   shopSel = shopSel === it.id ? null : it.id; shopAsk = null; buildShop();
 });
 window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins, build: () => buildShop() }; // 測試用
+
+// ---------------- 我的角色（「球員」分頁最上面，2026-12-22 使用者要求） ----------------
+// 不另外開 3D 畫面：主選單蓋住比賽畫面時，鏡頭改拍自己的角色，再把畫好的圖貼到卡片裡（場館、球拍都是真的裝備中的）
+var hero = { page: 'char', yaw: -0.15, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
+const HERO_KINDS = ['racket', 'string', 'shoes', 'paint', 'face', 'trail', 'land', 'bg'];
+const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
+const heroOn = () => hero.page === 'char' && !skPrev && !homeEl.classList.contains('hidden') && !homeEl.querySelector('[data-tab="mine"].tab').hidden && !!me.rig;
+const meBtns = () => [...document.querySelector('.seg[data-k="me"]').querySelectorAll('button')];
+function heroStage() { // render() 裡、畫之前：只留自己，站在中場面向鏡頭
+  const keep = [[shuttleMesh, shuttleMesh.visible], [trail, trail.visible], [groundMark, groundMark.visible], [innerRing, innerRing.visible], [outerRing, outerRing.visible]];
+  for (const a of [cpu, mate, cpu2]) { const o = a.rig ? a.rig.root : a.mesh; if (o) keep.push([o, o.visible]); }
+  for (const [o] of keep) o.visible = false;
+  const R = me.rig.root; R.position.x = 0; R.position.z = 4.2; R.rotation.set(0, Math.PI + hero.yaw, 0);
+  const r = heroCv.getBoundingClientRect(), S = renderer.domElement, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.round(r.width * dpr), h = Math.round(r.height * dpr); if (w && h && (heroCv.width !== w || heroCv.height !== h)) { heroCv.width = w; heroCv.height = h; }
+  const sw = Math.min(S.width, S.height * r.width / r.height), sh = sw * r.height / r.width; // 從比賽畫面中間裁一塊跟卡片一樣比例的
+  const d = 2.2 / (2 * Math.tan(camera.fov * Math.PI / 360) * (sh / S.height)); // 裁下來的那塊剛好 2.2 公尺高
+  camera.up.set(0, 1, 0); camera.position.set(0, 1.2, 4.2 + d); camera.lookAt(0, 0.88, 4.2);
+  return () => { heroCtx.drawImage(S, (S.width - sw) / 2, (S.height - sh) / 2, sw, sh, 0, 0, heroCv.width, heroCv.height); for (const [o, v] of keep) o.visible = v; };
+}
+{ let px = null; // 手指左右拖＝轉角色；上下還是捲頁面（touch-action: pan-y）
+  heroCv.addEventListener('pointerdown', e => { px = e.clientX; try { heroCv.setPointerCapture(e.pointerId); } catch (x) {} });
+  heroCv.addEventListener('pointermove', e => { if (px === null) return; hero.yaw += (e.clientX - px) * 0.012; px = e.clientX; });
+  for (const ev of ['pointerup', 'pointercancel']) heroCv.addEventListener(ev, () => { px = null; }); }
+function buildHero() {
+  const lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col }, left = GR.pointsOf(growLv().lv) - GR.used(grow.pts);
+  document.querySelectorAll('#ptabs [data-p]').forEach(b => { b.classList.toggle('on', b.dataset.p === hero.page); if (b.dataset.p === 'grow') b.classList.toggle('dot', left > 0); });
+  $('#charbox').hidden = hero.page !== 'char'; $('#growbox').hidden = hero.page !== 'grow';
+  const id = meId(), nm = meBtns().find(b => +b.dataset.v === id), K = hero.kind;
+  $('#heroname').textContent = hero.busy ? '換角色中…' : nm ? nm.textContent : '';
+  if (!K) { // 只看：8 格裝備，點哪一格就換哪一格
+    $('#heroslots').innerHTML = `<div class="hgrid">${HERO_KINDS.map(k => { const it = SH.equipped(shop, career, k); return `<button class="hs" data-hk="${k}" aria-label="換${kindName(k)}，現在是${it.t}">${SH.thumb(it, lk)}<small>${kindName(k)}</small><b>${it.t}</b></button>`; }).join('')}</div><p class="dim htip">點一格就能換</p>`;
+    return;
+  }
+  const eq = K === 'me' ? null : SH.equipped(shop, career, K), items = K === 'me' ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
+  const cards = K === 'me'
+    ? meBtns().map(b => `<button class="hc tx ${+b.dataset.v === id ? 'on' : ''}" data-hme="${b.dataset.v}" ${b.disabled ? 'disabled' : ''}><b>${b.textContent}</b>${b.disabled ? '<small>打贏全國冠軍</small>' : +b.dataset.v === id ? '<small>使用中</small>' : ''}</button>`)
+    : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === eq ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
+  const fx = eq ? SH.fxList(K === 'string' ? SH.stringFx(eq, grow.pts.pow) : eq.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') : '';
+  const old = $('#heroslots .hstrip'), x = old && old.dataset.k === K ? old.scrollLeft : null;
+  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
+  const st = $('#heroslots .hstrip'), on = st.querySelector('.on'); // 換了之後停在原來的位置；剛打開時捲到使用中的那個
+  st.scrollLeft = x !== null ? x : on ? on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2 : 0;
+}
+async function heroMe(v) { // 換角色（跟「比賽」分頁的「我的角色」同一個設定）
+  const b = meBtns().find(x => +x.dataset.v === v); if (!b || b.disabled) return;
+  const n = hero.busy = Date.now(); settings.me = v; saveSettings(); syncSettingsUI(); buildHero(); await loadMe(); if (dbl()) loadDoublesRigs();
+  if (hero.busy === n) { hero.busy = 0; buildHero(); }
+}
+$('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
+$('#charbox').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+  if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meId()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
+  if (D.hme) { heroMe(+D.hme); return; }
+  if (D.hx) hero.kind = null;
+  else if (D.hk) hero.kind = hero.kind === D.hk ? null : D.hk;
+  else if (D.hit) {
+    const it = SH.BY[D.hit];
+    if (!SH.owns(shop.own, career, it)) { shopKind = it.kind; showTab('shop'); shopSel = it.id; buildShop(); const r = $(`#shopbody [data-id="${it.id}"]`); if (r) r.scrollIntoView({ block: 'center' }); return; } // 還沒有的：直接帶到商店那一件
+    shop.eq[it.kind] = it.id; saveShop(); if (['racket', 'paint', 'face'].includes(it.kind)) loadMe(); if (it.kind === 'bg') applyBg();
+  }
+  buildHero();
+  if (D.hk && hero.kind) { const T = homeEl.querySelector('.tab[data-tab="mine"]'), a = $('#charbox').getBoundingClientRect(), t = T.getBoundingClientRect(); if (a.bottom > t.bottom || a.top < t.top) T.scrollTop += a.top - t.top - 8; } // 角色和選項一起留在畫面裡
+});
+window.__hero = { s: hero, on: heroOn, build: buildHero }; // 測試用
 
 // ---------------- 成就（內容和規則在 achieve.js） ----------------
 try { const a = JSON.parse(localStorage.getItem('bm-ach') || '{}'); ach.got = a.got || {}; ach.n = a.n || {}; } catch (e) {}
@@ -3984,7 +4049,8 @@ function render(rdt) {
   renderHawk(rdt);
   const co = window.__camOverride || (skPrev && skPrev.cam); // 測試用特寫鏡頭
   if (co) { camera.position.set(...co.pos); camera.lookAt(...co.at); }
-  effect.render(scene, camera);
+  const shot = window.__hero && heroOn() ? heroStage() : null; // 「球員」分頁：改拍自己的角色
+  effect.render(scene, camera); if (shot) shot();
   drawSwipe(rdt);
 }
 
