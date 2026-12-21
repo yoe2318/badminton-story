@@ -295,7 +295,7 @@ const ROOM_Q = (() => { try { const r = new URLSearchParams(location.search).get
 var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
 async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
-  const vrm = await loadVRM(url);
+  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/(cc0_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
   if (token !== a.rigToken) return;
   const rig = new Rig(vrm, makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined), a.side > 0 ? -1 : 1);
   if (a.rig) scene.remove(a.rig.root);
@@ -2855,7 +2855,7 @@ function buildHero() {
     : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === eq ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
   const fx = eq ? SH.fxList(K === 'string' ? SH.stringFx(eq, grow.pts.pow) : eq.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') : '';
   const old = $('#heroslots .hstrip'), x = old && old.dataset.k === K ? old.scrollLeft : null;
-  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
+  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip ${K === 'me' ? 'all' : ''}" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
   const st = $('#heroslots .hstrip'), on = st.querySelector('.on'); // 換了之後停在原來的位置；剛打開時捲到使用中的那個
   st.scrollLeft = x !== null ? x : on ? on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2 : 0;
 }
@@ -2879,6 +2879,12 @@ $('#charbox').addEventListener('click', e => {
   buildHero();
   if (D.hk && hero.kind) { const T = homeEl.querySelector('.tab[data-tab="mine"]'), a = $('#charbox').getBoundingClientRect(), t = T.getBoundingClientRect(); if (a.bottom > t.bottom || a.top < t.top) T.scrollTop += a.top - t.top - 8; } // 角色和選項一起留在畫面裡
 });
+{ let d = null, moved = false; const box = $('#heroslots'); // 電腦：裝備那排用滑鼠拖、滾輪也能滑（手機本來就能滑）
+  box.addEventListener('pointerdown', e => { moved = false; const s = e.pointerType === 'mouse' && e.target.closest('.hstrip'); d = s ? { s, x: e.clientX, l: s.scrollLeft } : null; });
+  window.addEventListener('pointermove', e => { if (!d) return; if (Math.abs(e.clientX - d.x) > 5) moved = true; if (moved) d.s.scrollLeft = d.l - (e.clientX - d.x); });
+  window.addEventListener('pointerup', () => { d = null; });
+  box.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, true); // 拖完放開不算點
+  box.addEventListener('wheel', e => { const s = e.target.closest('.hstrip'); if (!s || s.scrollWidth <= s.clientWidth || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; e.preventDefault(); s.scrollLeft += e.deltaY; }, { passive: false }); }
 window.__hero = { s: hero, on: heroOn, build: buildHero }; // 測試用
 
 // ---------------- 成就（內容和規則在 achieve.js） ----------------
