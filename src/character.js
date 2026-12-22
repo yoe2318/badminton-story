@@ -361,7 +361,12 @@ const FEET = {
 };
 const LUNGE_KINDS = new Set(['under', 'bunder', 'lift', 'blift', 'kill', 'bkill', 'side', 'bside', 'net', 'bnet', 'dive']);
 
+export function disposeVRM(vrm) { VRMUtils.deepDispose(vrm.scene); } // 不用的角色：還給 GPU 記憶體
 export class Rig {
+  setRacket(r) { // 換球拍顏色：只換拍子，不用重新載入整個角色
+    r.rotation.copy(this.racket.rotation); r.scale.copy(this.racket.scale); r.position.copy(this.racket.position);
+    this.holder.remove(this.racket); this.racket.traverse(o => { if (o.geometry) o.geometry.dispose(); }); this.holder.add(r); this.racket = r;
+  }
   constructor(vrm, racket, facing) {
     this.vrm = vrm;
     this.root = new THREE.Group();
@@ -397,7 +402,7 @@ export class Rig {
     // （原本握把從指關節直直伸出去，像捏著棍子的尾端，看起來握把很長）
     const GA = GRIP_ANGLE, GS = 0.05; // 拍子和前臂的夾角（往拇指那側）、握把尾端往掌根移多少
     const holder = new THREE.Group(); holder.position.set(-0.06 + GS * Math.cos(GA), -0.015, -GS * Math.sin(GA)); holder.rotation.y = GA;
-    holder.add(racket);
+    holder.add(racket); this.holder = holder; this.racket = racket;
     if (this.v0) { const fix = new THREE.Group(); fix.rotation.y = Math.PI; fix.add(holder); this.b.rH.add(fix); } // 舊版手的座標轉 180°
     else this.b.rH.add(holder);
     this.yaw = 0;

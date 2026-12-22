@@ -1,23 +1,23 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1360';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1360';
-import { attachGesture, chargeOf } from './gesture.js?v=1360';
-import { loadVRM, Rig, DIVE_LEN } from './character.js?v=1360';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1360';
-import { buildArena } from './arena.js?v=1360';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1360';
-import * as TN from './tourney.js?v=1360';
-import { drawBracket, matchAt } from './bracket.js?v=1360';
-import * as GR from './growth.js?v=1360';
-import * as CR from './career.js?v=1360';
-import * as AC from './achieve.js?v=1360';
-import * as SH from './shop.js?v=1360';
-import * as SK from './skill.js?v=1360';
-import * as DY from './daily.js?v=1360';
-import * as N from './net.js?v=1360';
-import * as NL from './netload.js?v=1360';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1360';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1361';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1361';
+import { attachGesture, chargeOf } from './gesture.js?v=1361';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1361';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1361';
+import { buildArena } from './arena.js?v=1361';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1361';
+import * as TN from './tourney.js?v=1361';
+import { drawBracket, matchAt } from './bracket.js?v=1361';
+import * as GR from './growth.js?v=1361';
+import * as CR from './career.js?v=1361';
+import * as AC from './achieve.js?v=1361';
+import * as SH from './shop.js?v=1361';
+import * as SK from './skill.js?v=1361';
+import * as DY from './daily.js?v=1361';
+import * as N from './net.js?v=1361';
+import * as NL from './netload.js?v=1361';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1361';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -293,11 +293,35 @@ var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
 var NETM = null, visOff = null; // 連線對打的狀態（企劃 §13.8）；visOff＝收到對手擊球後，球從原本看到的位置滑到新位置的畫面位移（300 毫秒）
 const ROOM_Q = (() => { try { const r = new URLSearchParams(location.search).get('room'); return /^\d{4}$/.test(r || '') ? r : ''; } catch (e) { return ''; } })(); // 朋友的分享連結 ?room=1234
 var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
+const RIG_KEEP = 2; // 每個人另外留幾個用過的角色在記憶體（換回去不用重新載入；手機記憶體有限，不多留）
+const rackOf = a => makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined);
+async function rigFor(a, url) { // 拿這個角色：用過的直接拿，沒有才載入
+  const C = a.rigCache ||= new Map(), P = a.rigLoad ||= new Map(), key = url + (a.side > 0 ? 'b' : 'f'), old = C.get(key);
+  if (old) { C.delete(key); C.set(key, old); return old; }
+  if (P.has(key)) return P.get(key); // 背景正在載這個：等它就好，不要載第二次
+  const p = rigMake(a, url, key).finally(() => P.delete(key)); P.set(key, p); return p;
+}
+async function rigMake(a, url, key) {
+  const C = a.rigCache;
+  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/(cc0_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
+  if (C.has(key)) return C.get(key); // 同時載了兩次
+  const rig = new Rig(vrm, rackOf(a), a.side > 0 ? -1 : 1); rig.key = key; C.set(key, rig);
+  try { const T = new Set(); rig.root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v && v.isTexture) T.add(v); }); // 貼圖先送進顯示卡、著色器先編好，第一次出現才不會卡
+    for (const t of T) renderer.initTexture(t); await renderer.compileAsync(rig.root, camera, scene);
+    if (!rig.root.parent) { const rt = rigMake.rt ||= new THREE.WebGLRenderTarget(4, 4), prev = renderer.getRenderTarget(); scene.add(rig.root); renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(prev); scene.remove(rig.root); } // 描邊也先建好（畫在看不到的小畫布上）
+  } catch (e) {}
+  const keep = a.rigKeep || new Set(); // 正在用的、剛載好的、左右兩個鄰居都不清
+  for (const [k, r] of C) if (C.size > RIG_KEEP + 1 && r !== a.rig && r !== rig && !keep.has(k)) { C.delete(k); disposeVRM(r.vrm); }
+  return rig;
+}
+function warmRig(a, url) { return rigFor(a, url).catch(() => {}); } // 先在背景準備好（不換上）
 async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
-  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/(cc0_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
+  if (a.rig && a.rigURL === url && a.rig.key === url + (a.side > 0 ? 'b' : 'f')) { a.rig.setRacket(rackOf(a)); return; } // 同一個角色：只換球拍
+  const rig = await rigFor(a, url);
   if (token !== a.rigToken) return;
-  const rig = new Rig(vrm, makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined), a.side > 0 ? -1 : 1);
+  rig.setRacket(rackOf(a)); rig.settled = undefined; rig.feet = null; // 球拍顏色可能換過；頭髮、腳步重新歸位
+  if (a.rig === rig) return;
   if (a.rig) scene.remove(a.rig.root);
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
@@ -1998,7 +2022,7 @@ function showTab(tab) {
   if (tab === 'shop') { shopSel = shopAsk = null; buildShop(); }
   if (tab === 'events') { const n = CR.ALL.reduce((s, m) => s + CR.stars(career, m.id), 0); $('#cval').textContent = n ? `${n} 星 ›` : '›'; }
   if (tab === 'events') $('#tval').textContent = tour.cur && !tour.cur.done ? '進行中 ›' : '›';
-  if (tab === 'mine') { growEdit = null; skEdit = null; cfgEdit = null; hero.kind = null; buildGrow(); buildHero(); buildCfg(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
+  if (tab === 'mine') { growEdit = null; skEdit = null; cfgEdit = null; hero.kind = null; buildGrow(); buildHero(); setTimeout(heroWarm, 1200); buildCfg(); buildTrophies(); $('#achval').textContent = `${Object.keys(ach.got).filter(k => AC.BY[k]).length} / ${AC.LIST.length} ›`; }
   growDot();
   homeEl.querySelectorAll('.tab').forEach(t => { if (!t.hidden) t.scrollTop = 0; });
 }
@@ -2862,6 +2886,13 @@ async function heroMe(v) { // 換角色（跟「比賽」分頁的「我的角�
   const b = meBtns().find(x => +x.dataset.v === v); if (!b || b.disabled) return;
   const n = hero.busy = Date.now(); settings.me = v; saveSettings(); syncSettingsUI(); buildHero(); await loadMe(); if (dbl()) loadDoublesRigs();
   if (hero.busy === n) { hero.busy = 0; buildHero(); }
+  setTimeout(heroWarm, 400);
+}
+async function heroWarm() { // 換好之後，在背景把左右兩個角色先準備好（按 ‹ › 就不用等）
+  if (hero.busy || !heroOn()) return;
+  const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(meId());
+  const nb = [L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]].map(charURL); me.rigKeep = new Set(nb.map(u => u + (me.side > 0 ? 'b' : 'f')));
+  for (const u of nb) { if (hero.busy || !heroOn()) return; await warmRig(me, u); }
 }
 $('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
 $('#charbox').addEventListener('click', e => {

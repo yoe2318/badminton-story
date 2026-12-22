@@ -1,9 +1,9 @@
 // 連線「選配」（企劃 §13.8，2026-12-10）：純規則，不碰畫面
 // load＝{ pts: 六項點數, sk: 帶的絕招（最多 2 個）, gear: { racket, string, shoes }, look: { paint, face, trail, land } }
 // 公平模式只看 look 和 gear.racket（球拍顏色）；各自配模式才看 pts、sk、裝備效果。
-import * as GR from './growth.js?v=1360';
-import * as SK from './skill.js?v=1360';
-import * as SH from './shop.js?v=1360';
+import * as GR from './growth.js?v=1361';
+import * as SK from './skill.js?v=1361';
+import * as SH from './shop.js?v=1361';
 
 export const POINTS = 100;                                   // 兩個人都當 50 級
 export const GEAR = ['racket', 'string', 'shoes'], LOOK = ['paint', 'face', 'trail', 'land'];
