@@ -2,10 +2,10 @@
 // 裝備效果 fx 跟能力值同一把尺：1＝能力值 10 點的差（力量 7.5%、反應 40 毫秒…），每一件都有好有壞
 // 遊戲幣不另外存：賺到的＝從比賽經驗、生涯星星、成就、錦標賽名次算出來；餘額＝賺到的－買過的。兩支手機不會多算或少算
 const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
-export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色'], ['land', '落地特效'], ['bg', '場館背景'], ['dye', '衣服顏色']];
+export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色'], ['land', '落地特效'], ['bg', '場館背景'], ['dye', '衣服顏色'], ['hat', '頭飾'], ['wrist', '護腕'], ['eye', '眼鏡'], ['neck', '毛巾']];
 export const GROUPS = [
   { id: 'gear', t: '裝備', d: '會改變能力', kinds: ['racket', 'string', 'shoes'] },
-  { id: 'look', t: '外觀', d: '只有樣子', kinds: ['dye', 'paint', 'face', 'trail', 'land', 'bg'] },
+  { id: 'look', t: '外觀', d: '只有樣子', kinds: ['dye', 'hat', 'wrist', 'eye', 'neck', 'paint', 'face', 'trail', 'land', 'bg'] },
 ];
 export const ITEMS = [
   racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),
@@ -68,9 +68,20 @@ export const ITEMS = [
   { id: 'l6', kind: 'land', t: '煙火', eff: 'firework', col: 0xb58bff, price: 600, d: '升空炸開三種顏色' },
   { id: 'l7', kind: 'land', t: '金幣雨', eff: 'coin', col: 0xffc93c, price: 800, d: '噴出一地金幣', need: '1-6' },
 
-  // 衣服顏色（2026-12-23 使用者要求的變裝）：染上衣（洋裝整件），買一次所有角色都能穿；染法在 dye.js
-  ...[['d0', '原色', null, 0, '每個角色本來的衣服'], ['d1', '紅', 0xd63a3a, 500], ['d2', '橘', 0xf07f2a, 500], ['d3', '黃', 0xe9c22a, 500], ['d4', '綠', 0x2e9e5b, 500], ['d5', '青', 0x2fb3c9, 500], ['d6', '藍', 0x2f6fd8, 500],
-    ['d7', '紫', 0x8a4fd0, 500], ['d8', '粉紅', 0xf07aa8, 500], ['d9', '黑', 0x262a33, 700], ['d10', '白', 0xf2f2f0, 700], ['d11', '金', 0xd9a530, 900]].map(([id, t, col, price, d]) => ({ id, kind: 'dye', t, col, price, d: d || '所有角色的上衣都換成這個顏色' })),
+  // 衣服顏色（2026-12-23 使用者要求的變裝）：染上衣（洋裝整件），免費、全部一開始就能用（2026-12-23 使用者：改顏色不用賣錢）；染法在 dye.js
+  ...[['d0', '原色', null, 0, '每個角色本來的衣服'], ['d1', '紅', 0xd63a3a, 0], ['d2', '橘', 0xf07f2a, 0], ['d3', '黃', 0xe9c22a, 0], ['d4', '綠', 0x2e9e5b, 0], ['d5', '青', 0x2fb3c9, 0], ['d6', '藍', 0x2f6fd8, 0],
+    ['d7', '紫', 0x8a4fd0, 0], ['d8', '粉紅', 0xf07aa8, 0], ['d9', '黑', 0x262a33, 0], ['d10', '白', 0xf2f2f0, 0], ['d11', '金', 0xd9a530, 0]].map(([id, t, col, price, d]) => ({ id, kind: 'dye', t, col, price, d: d || '所有角色的上衣都換成這個顏色' })),
+
+  // 配件（2026-12-23 使用者要求）：形狀在 acc.js，照每個角色的頭、手腕、脖子量好再做；頭帶和帽子都戴在頭上，同時只能一個
+  { id: 'hd0', kind: 'hat', t: '沒有', price: 0, d: '不戴' },
+  ...[['hd1', '紅頭帶', 0xd63a3a], ['hd2', '白頭帶', 0xf2f2f0], ['hd3', '黑頭帶', 0x22252b], ['hd4', '藍頭帶', 0x2f6fd8]].map(([id, t, col]) => ({ id, kind: 'hat', shape: 'headband', t, col, price: 250, d: '綁在額頭，擋汗' })),
+  ...[['hd5', '海軍藍運動帽', 0x1f3a6e, 0xf2f2f0], ['hd6', '白色運動帽', 0xf2f2f0, 0x2f6fd8], ['hd7', '紅色運動帽', 0xd63a3a, 0x22252b], ['hd8', '黑色運動帽', 0x22252b, 0xd9a530]].map(([id, t, col, col2]) => ({ id, kind: 'hat', shape: 'cap', t, col, col2, price: 450, d: '帽簷朝前；帽子蓋住頭髮，貓耳會露出來' })),
+  { id: 'wb0', kind: 'wrist', t: '沒有', price: 0, d: '不戴' },
+  ...[['wb1', '紅護腕', 0xd63a3a], ['wb2', '白護腕', 0xf2f2f0], ['wb3', '黑護腕', 0x22252b], ['wb4', '藍護腕', 0x2f6fd8]].map(([id, t, col]) => ({ id, kind: 'wrist', shape: 'wrist', t, col, price: 200, d: '兩手手腕各一個' })),
+  { id: 'gl0', kind: 'eye', t: '沒有', price: 0, d: '不戴' },
+  ...[['gl1', '橘色運動眼鏡', 0x22252b, 0xff8a3a], ['gl2', '藍色運動眼鏡', 0xf2f2f0, 0x3fa8ff], ['gl3', '黑色運動眼鏡', 0x22252b, 0x30333a]].map(([id, t, col, col2]) => ({ id, kind: 'eye', shape: 'glasses', t, col, col2, price: 400, d: '包覆式鏡片' })),
+  { id: 'tw0', kind: 'neck', t: '沒有', price: 0, d: '不戴' },
+  ...[['tw1', '白毛巾', 0xf2f2f0], ['tw2', '藍毛巾', 0x2f6fd8], ['tw3', '粉紅毛巾', 0xf07aa8]].map(([id, t, col]) => ({ id, kind: 'neck', shape: 'towel', t, col, price: 300, d: '掛在脖子上，兩端垂在胸前' })),
 
   { id: 'b0', kind: 'bg', t: '體育館', theme: 'gym', sw: ['#3b4a66', '#2f5d8a', '#3f9e74'], price: 0, d: '標準' },
   { id: 'b1', kind: 'bg', t: '藍色球館', theme: 'blue', sw: ['#2a4a7a', '#23667a', '#3478b8'], price: 400, d: '藍色場地和看台' },
@@ -81,7 +92,7 @@ export const ITEMS = [
   { id: 'b6', kind: 'bg', t: '城市星空', theme: 'city', sw: ['#101a3a', '#ffd98a', '#2f5f8f'], price: 1200, d: '戶外，大樓夜景和星星', need: '1-6' },
 ];
 export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0', land: 'l0', bg: 'b0', dye: 'd0' };
+export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0', land: 'l0', bg: 'b0', dye: 'd0', hat: 'hd0', wrist: 'wb0', eye: 'gl0', neck: 'tw0' };
 export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
 export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
 export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
@@ -106,6 +117,10 @@ const TXT = {
 export const fxList = fx => Object.entries(fx || {}).filter(([, g]) => g).sort((a, b) => b[1] - a[1]).map(([k, g]) => ({ t: TXT[k](g), good: g > 0 }));
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 export function thumb(it, L) { // L＝現在球拍的顏色（拍框、拍線的小圖畫在你現在的拍子上）
+  if (it.kind === 'hat') return `<svg class="th" viewBox="0 0 40 40">${!it.shape ? '<circle cx="20" cy="20" r="11" fill="none" stroke="#b9c3d0" stroke-width="2"/><path d="M12 28L28 12" stroke="#b9c3d0" stroke-width="2"/>' : it.shape === 'headband' ? `<circle cx="20" cy="22" r="11" fill="#e9c9a8"/><path d="M8 19h24v6H8z" fill="${hex(it.col)}" stroke="#4b5a6b" stroke-width="1.2"/>` : `<path d="M8 24c0-9 5-14 12-14s12 5 12 14z" fill="${hex(it.col)}" stroke="#4b5a6b" stroke-width="1.2"/><path d="M20 24h16c0 2-3 3-6 3H20z" fill="${hex(it.col2)}" stroke="#4b5a6b" stroke-width="1.2"/>`}</svg>`;
+  if (it.kind === 'wrist') return `<svg class="th" viewBox="0 0 40 40">${it.shape ? `<path d="M6 17h28v4H6z" fill="#e9c9a8"/><rect x="14" y="13" width="9" height="12" rx="2" fill="${hex(it.col)}" stroke="#4b5a6b" stroke-width="1.2"/>` : '<circle cx="20" cy="20" r="11" fill="none" stroke="#b9c3d0" stroke-width="2"/><path d="M12 28L28 12" stroke="#b9c3d0" stroke-width="2"/>'}</svg>`;
+  if (it.kind === 'eye') return `<svg class="th" viewBox="0 0 40 40">${it.shape ? `<path d="M5 16c10-3 20-3 30 0v5c-3 5-9 6-13 3h-4c-4 3-10 2-13-3z" fill="${hex(it.col2)}" opacity=".8" stroke="${hex(it.col)}" stroke-width="2.2" stroke-linejoin="round"/>` : '<circle cx="20" cy="20" r="11" fill="none" stroke="#b9c3d0" stroke-width="2"/><path d="M12 28L28 12" stroke="#b9c3d0" stroke-width="2"/>'}</svg>`;
+  if (it.kind === 'neck') return `<svg class="th" viewBox="0 0 40 40">${it.shape ? `<path d="M11 6c2 6 16 6 18 0l3 2c-1 4-3 6-5 7v20h-6V17h-2v18h-6V15c-2-1-4-3-5-7z" fill="${hex(it.col)}" stroke="#4b5a6b" stroke-width="1.2" stroke-linejoin="round"/>` : '<circle cx="20" cy="20" r="11" fill="none" stroke="#b9c3d0" stroke-width="2"/><path d="M12 28L28 12" stroke="#b9c3d0" stroke-width="2"/>'}</svg>`;
   if (it.kind === 'dye') return `<svg class="th" viewBox="0 0 40 40"><path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="${it.col === null ? 'url(#dyeAll)' : hex(it.col)}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>${it.col === null ? '<defs><linearGradient id="dyeAll" x1="0" x2="1"><stop offset="0" stop-color="#d63a3a"/><stop offset=".5" stop-color="#e9c22a"/><stop offset="1" stop-color="#2f6fd8"/></linearGradient></defs>' : ''}</svg>`;
   if (it.kind === 'face') return `<svg class="th" viewBox="0 0 40 40"><ellipse cx="20" cy="20" rx="14" ry="17" fill="#3d7a5c"/><path d="M10 8v24M15 4v32M20 3v34M25 4v32M30 8v24M7 12h26M6 17h28M6 22h28M8 27h24M12 32h16M12 7h16" stroke="${hex(it.col)}" stroke-width="1.1"/><ellipse cx="20" cy="20" rx="14" ry="17" fill="none" stroke="${hex(L.col[0])}" stroke-width="3"/></svg>`;
   if (it.kind === 'bg') return `<svg class="th" viewBox="0 0 40 40"><rect width="40" height="17" fill="${it.sw[0]}"/><rect y="13" width="40" height="9" fill="${it.sw[1]}"/><path d="M8 22h24l8 18H0z" fill="${it.sw[2]}"/><path d="M11 22L4 40M29 22l7 18M20 22v18M5 33h30" stroke="#fff" stroke-width="1" opacity=".8"/></svg>`;
