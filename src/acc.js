@@ -73,7 +73,7 @@ export function measure(vrm, opts = {}) {
   for (const e of H0.entries) { const a = e.attr; e.orig = Float32Array.from(a.array); e.ear = Uint8Array.from(e.list.map(i => (inEar(V().fromBufferAttribute(a, i).applyMatrix4(e.mw)) ? 1 : 0))); }
   const joints = [...(vrm.springBoneManager?.joints || [])].map(j => { j.settings = { ...j.settings }; return { j, y: j.bone.getWorldPosition(V()).y, s: { ...j.settings } }; }); // 每個關節自己一份設定（原本可能共用，改一個會改到全部） // 頭髮的物理（戴帽子時，帽子底下的髮絲不晃）
   return { vrm, hb, rest, hair, face, eyes, body, H, N, c, f, sd, eyeY, top, skull, unit, ears, skullPts: SK, isEar: inEar, edits: H0.entries, tucks: new Map(), joints, freezes: new Map(),
-    hand: { L: wp('leftHand'), R: wp('rightHand') }, low: { L: wp('leftLowerArm'), R: wp('rightLowerArm') } };
+    arm: { L: wp('leftUpperArm'), R: wp('rightUpperArm') }, hand: { L: wp('leftHand'), R: wp('rightHand') }, low: { L: wp('leftLowerArm'), R: wp('rightLowerArm') } };
 }
 
 // 把所有戴著的配件對頭髮的修改重算一次（先還原，再照順序套）
@@ -128,6 +128,7 @@ function fabric(kind) {
     if (kind === 'rib') v = 0.86 + 0.12 * Math.sin(i / N * 2 * Math.PI * 16) + (rnd() - 0.5) * 0.05;
     if (kind === 'cap') { v = 0.93 + 0.04 * Math.sin((i + j) / N * 2 * Math.PI * 40) + (rnd() - 0.5) * 0.04; const u = i / N * 6 % 1; if (u < 0.012 || u > 0.988) v = 0.45; else if ((u < 0.04 || u > 0.96) && j % 8 < 4) v = 0.6; if (j < 14 && j > 9 && i % 10 < 6) v = 0.55; }
     if (kind === 'brim') { v = 0.94 + (rnd() - 0.5) * 0.05; for (const r0 of [0.2, 0.4, 0.6, 0.8]) if (Math.abs(j / N - r0) < 0.008 && i % 10 < 6) v = 0.6; }
+    if (kind === 'strip') { v = 0.95 + rnd() * 0.05; if (rnd() < 0.05) v -= 0.07; const e = Math.min(i, N - 1 - i) / N; if (e < 0.012) v *= 0.82; else if (Math.abs(e - 0.05) < 0.012 || Math.abs(e - 0.075) < 0.006) v *= 0.72; if (j < 5 || j > N - 6) v *= 0.88; } // 毛巾布＋兩端各兩條織線＋收邊
     if (kind === 'terry' || kind === 'ends') { v = 0.94 + rnd() * 0.06; if (rnd() < 0.06) v -= 0.08; /* 毛巾布：亮一點（白毛巾才不會變灰） */ if (kind === 'ends' && (Math.abs(j / N - 0.72) < 0.03 || Math.abs(j / N - 0.84) < 0.015)) v *= 0.7; }
     const k = 4 * (j * N + i), c = Math.max(0, Math.min(255, v * 255)); a[k] = a[k + 1] = a[k + 2] = c; a[k + 3] = 255;
   }
@@ -183,12 +184,17 @@ const KIT = {
       let rf = Math.max(M.unit * 0.2, ...df), rb = Math.max(M.unit * 0.2, ...df.map(x => -x)), rs = Math.max(M.unit * 0.2, ...dl.map(Math.abs));
       let k = 1; df.forEach((x, q) => { k = Math.max(k, Math.hypot(x / (x > 0 ? rf : rb), dl[q] / rs)); }); rf *= k; rb *= k; rs *= k; // 斜角的點也要包住
       const r = new Float32Array(BINS); for (let b = 0; b < BINS; b++) { const a = b / BINS * 2 * Math.PI, c = Math.cos(a), sn = Math.sin(a); r[b] = 1 / Math.hypot(c / (c > 0 ? rf : rb), sn / rs); }
-      L.push({ y, R: { r, a0: a0r, med: rs } }); }
+      L.push({ y, R: { r, a0: a0r, med: rs }, e: [rf, rb, rs] }); }
     for (let j = L.length - 2; j >= 0; j--) L[j].R.r = L[j].R.r.map((x, b) => Math.max(x, L[j + 1].R.r[b])); // 越往下越寬（不會中間凹進去）
     if (L.length < 2) return {};
     const last = L[L.length - 1], apexY = yS + thick * 1.5, f = M.f; // 頂端多留一點（頭皮最高那幾點才包得住）
-    const shellR = (y, dx, dz) => { if (y <= L[0].y) return rAt(L[0].R, dx, dz) + thick; for (let j = 1; j < L.length; j++) if (y <= L[j].y) { const u = (y - L[j - 1].y) / (L[j].y - L[j - 1].y); return rAt(L[j - 1].R, dx, dz) * (1 - u) + rAt(L[j].R, dx, dz) * u + thick; }
-      const u = Math.min(1, (y - last.y) / (apexY - last.y)); return (rAt(last.R, dx, dz) + thick) * Math.pow(Math.max(0, 1 - u * u), 0.35); }; // 上面收得比圓球慢一點（帽頂比較飽） // 最上面圓圓的收起來
+    // 帽身（2026-12-23 使用者：帽頂要圓弧、不要凹凸；每個人頭型不同戴起來有的醜）：不再一層一層照頭骨疊（每層寬窄不同會凹凸），
+    // 改成每個角色只量一次頭的前、後、兩側最寬多少，套同一個平滑的圓頂（超橢圓），再整個放大到剛好包住頭骨
+    const E0 = [0, 1, 2].map(q => Math.max(...L.map(l => l.e[q]))), P = 2.6, HB = apexY - yB;
+    const base = (dx, dz) => { const d = Math.hypot(dx, dz) || 1, c = (dx * fw.x + dz * fw.z) / d, sn = (dx * sdv.x + dz * sdv.z) / d; return 1 / Math.hypot(c / (c > 0 ? E0[0] : E0[1]), sn / E0[2]); };
+    const prof = y => { const h = Math.min(1, Math.max(0, (y - yB) / HB)); return Math.pow(1 - Math.pow(h, P), 1 / P); };
+    let K = 1; for (const p of M.skullPts) { if (p.y <= yB || (p.y - yB) / HB > 0.88) continue; const dx = p.x - M.c.x, dz = p.z - M.c.z; K = Math.max(K, (Math.hypot(dx, dz) + thick) / (base(dx, dz) * prof(p.y))); }
+    const shellR = (y, dx, dz) => K * base(dx, dz) * prof(y);
     const NY = 8, Ys = [...L.map(l => l.y), ...Array.from({ length: NY }, (_, i) => last.y + (apexY - last.y) * (i + 1) / (NY + 1))], pos = [], ix = [], uv = [];
     Ys.forEach((y, j) => { for (let k = 0; k <= BINS; k++) { const d = dirAt(L[0].R, k % BINS), r = shellR(y, d.x, d.z); pos.push(M.c.x + d.x * r, y, M.c.z + d.z * r); uv.push(k / BINS, j / (Ys.length - 1)); } });
     const inEar = (x, z) => M.ears.some(e => Math.hypot(x - e.x, z - e.z) < e.r);
@@ -250,47 +256,63 @@ const KIT = {
       return { parts: ms.map(m => [M.hb('head'), m]), tuck, out, skinPts: [...M.face, ...M.eyes] }; }
     return { parts: [[M.hb('head'), lens], [M.hb('head'), frame], [M.hb('head'), rimB], [M.hb('head'), side]], tuck, out, skinPts: [...M.face, ...M.eyes] };
   },
-  towel(M, mat) { // 捲起來的毛巾（圓管）搭在脖子和肩膀上：每個角度照那裡身體最高的地方往下搭；兩端有厚度垂在胸前；壓到的頭髮推到毛巾外面
-    const C = V(M.N.x, 0, M.N.z), yN = M.N.y - M.unit * 0.05, Rn = ring(M.body, C, yN, M.unit * 0.06, M.f, M.unit * 0.55, null, false); if (!Rn) return {};
-    const tr = M.unit * 0.09, cen = [], a0 = Rn.a0;
-    for (let k = 0; k < BINS; k++) { const d = dirAt(Rn, k), rin = Rn.r[k] + M.unit * 0.01; let top = -Infinity;
-      for (const p of M.body) { const dx = p.x - C.x, dz = p.z - C.z, r = Math.hypot(dx, dz); if (r < rin - M.unit * 0.02 || r > rin + tr * 2.4 || p.y > M.N.y + M.unit * 0.1 || binOf(a0, dx, dz) !== k) continue; if (p.y > top) top = p.y; }
-      cen.push({ d, r: rin + tr, y: top }); }
-    for (let k = 0; k < BINS; k++) if (cen[k].y === -Infinity) { let a = 1; while (a < BINS && cen[(k + a) % BINS].y === -Infinity && cen[(k - a + BINS) % BINS].y === -Infinity) a++; const L2 = cen[(k - a + BINS) % BINS].y, R2 = cen[(k + a) % BINS].y; cen[k].fill = Math.max(L2, R2) > -Infinity ? Math.max(L2, R2) : yN; } // 量不到的角度用左右補（不然會往下戳一根）
-    cen.forEach(c => { if (c.fill !== undefined) c.y = c.fill; });
-    { const rm = cen.map((_, k) => Math.max(...[-2, -1, 0, 1, 2].map(j => cen[(k + j + BINS) % BINS].r))); // 半徑也要平滑（衣領、頭髮的點高低不平，毛巾圈會跟著凹凸像鋸齒）：先取附近最大的（不會壓進身體），再大範圍平均
-      const rs = rm.map((_, k) => { let t = 0, w = 0; for (let j = -6; j <= 6; j++) { const q = Math.cos(j / 7 * Math.PI / 2); t += rm[(k + j + BINS) % BINS] * q; w += q; } return t / w; });
-      cen.forEach((c, k) => { c.r = Math.max(rs[k], c.r - tr * 0.3); }); }
-    const ys = cen.map((_, k) => Math.max(cen[(k + BINS - 1) % BINS].y, cen[k].y, cen[(k + 1) % BINS].y)); const y2 = ys.map((_, k) => { let t = 0, w = 0; for (let j = -6; j <= 6; j++) { const q = Math.cos(j / 7 * Math.PI / 2); t += ys[(k + j + BINS) % BINS] * q; w += q; } return t / w; }); // 大範圍平滑：背後拉成一條順的弧線（不要 W 形）
-    const lift = Math.max(0, ...ys.map((y, k) => y - y2[k])); cen.forEach((c, k) => { c.y = y2[k] + Math.min(lift, tr * 0.6) + tr * 1.05; }); // 整條抬高到蓋過大部分的高點 // 取左右三格最高的（平均會把局部高點蓋掉），管子中心在它上面
-    const NS = 12, pos = [], ix = [], uv = [];
-    for (let k = 0; k <= BINS; k++) { const c = cen[k % BINS]; for (let i = 0; i <= NS; i++) { const a = i / NS * 2 * Math.PI, rr = c.r + Math.cos(a) * tr; pos.push(C.x + c.d.x * rr, c.y + Math.sin(a) * tr * 0.85, C.z + c.d.z * rr); uv.push(k / BINS * 10, i / NS); } }
-    for (let k = 0; k < BINS; k++) for (let i = 0; i < NS; i++) { const a = k * (NS + 1) + i, b = a + 1; ix.push(a, a + NS + 1, b, b, a + NS + 1, b + NS + 1); }
-    const P = [], I = [], U = [], add = (a, b, c2, d, uq = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { const o = P.length / 3; P.push(...a, ...b, ...c2, ...d); U.push(...uq.flat()); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
-    const ENDS = {};
-    for (const s of [-1, 1]) { // 兩端：從前面左右兩邊的管子底下，貼著胸口往下
-      const k = ((Math.round(s * BINS * 0.08)) % BINS + BINS) % BINS, c0 = cen[k], d = c0.d, w = M.unit * 0.34, Lh = M.unit * 2.5, NE = 12, side = V(d.z, 0, -d.x).multiplyScalar(w / 2), th = M.unit * 0.07, pts = [];
-      let prev = c0.r - tr * 0.3; // 垂下來的路徑：貼著胸口往下，過了胸口最高點就直直掉（布受重力，不會再往肚子貼回去）
-      for (let i = 0; i <= NE; i++) { const yy = c0.y - tr * 0.5 - Lh * i / NE, Rb = ring(M.body, C, yy, M.unit * 0.08, M.f, M.unit * 1.8, null, false), rb = Rb ? rAt(Rb, d.x, d.z) + M.unit * 0.02 : 0, rr = Math.max(rb, prev - M.unit * 0.015 * (i > 0)); prev = rr; pts.push(V(C.x + d.x * rr, yy, C.z + d.z * rr)); }
-      ENDS[s] = { pts, side, d, th };
-      for (let i = 0; i < NE; i++) { const a = pts[i], b = pts[i + 1], q = (p, sg, o) => [p.x + side.x * sg + d.x * o, p.y, p.z + side.z * sg + d.z * o], v0 = i / NE, v1 = (i + 1) / NE;
-        add(q(a, -1, th), q(a, 1, th), q(b, 1, th), q(b, -1, th), [[0, v0], [1, v0], [1, v1], [0, v1]]); add(q(a, 1, 0), q(a, -1, 0), q(b, -1, 0), q(b, 1, 0)); add(q(a, 1, 0), q(b, 1, 0), q(b, 1, th), q(a, 1, th)); add(q(a, -1, th), q(b, -1, th), q(b, -1, 0), q(a, -1, 0)); }
-      const z = pts[NE], q2 = (sg, o) => [z.x + side.x * sg + d.x * o, z.y, z.z + side.z * sg + d.z * o]; add(q2(-1, 0), q2(1, 0), q2(1, th), q2(-1, th));
-    }
-    const near = p => { const dx = p.x - C.x, dz = p.z - C.z, c = cen[binOf(a0, dx, dz)], vr = Math.hypot(dx, dz) - c.r, vy = p.y - c.y; return [c, vr, vy, Math.hypot(vr, vy / 0.85)]; };
-    const bone = M.hb('upperChest') || M.hb('chest'), m = M.unit * 0.05, endsG = geo(P, I, U);
-    const piv = V(C.x, cen[0].y - tr * 0.5, C.z).addScaledVector(M.f, cen[0].r); endsG.translate(-piv.x, -piv.y, -piv.z); // 兩端掛在胸前的支點上，跟著身體晃
-    const tuck = p => { const [c, vr, vy, dist] = near(p); if (dist >= tr + m) return false; const k = (tr + m) / (dist || 1e-6); setR(p, C, c.r + vr * k); p.y = c.y + vy * k; return true; }; // 推到管子外面
-    const out = (p, kind) => { const [, , , dist] = near(p); return dist < tr ? tr - dist : 0; }; // 檢查用：在毛巾管子裡面多深
-    if (useTpl('towel')) { const af = Math.atan2(M.f.x, M.f.z), k2 = tr / 0.22; // Blender 的毛巾：管子沿著量到的那一圈（中心半徑 1、管半徑 0.22）；兩端（寬 1、長 3）沿著胸前的路徑
-      const cAt = th => { const t = ((((th - a0) / (2 * Math.PI)) % 1) + 1) % 1 * BINS, k = Math.floor(t) % BINS, u = t - Math.floor(t), A = cen[k], B = cen[(k + 1) % BINS]; return [A.r * (1 - u) + B.r * u, A.y * (1 - u) + B.y * u]; };
-      const ms = tplMesh('towel', () => mat.main, (x, yy, z, T) => {
-        if (/End/.test(T.name)) { const E = ENDS[/EndL/.test(T.name) ? -1 : 1], N = E.pts.length - 1, t = Math.min(1, Math.max(0, -yy / 3)) * N, i = Math.min(N - 1, Math.floor(t)), p = E.pts[i].clone().lerp(E.pts[i + 1], t - i), o = E.th * (0.5 + z / 0.22);
-          return [p.x + E.side.x * 2 * x + E.d.x * o - piv.x, p.y - piv.y, p.z + E.side.z * 2 * x + E.d.z * o - piv.z]; }
-        const th = af + Math.atan2(x, z), [r, cy] = cAt(th), ea = Math.atan2(yy, Math.hypot(x, z) - 1), d2 = r + Math.cos(ea) * tr; return [C.x + Math.sin(th) * d2, cy + Math.sin(ea) * tr * 0.85, C.z + Math.cos(th) * d2]; }); // 剖面用正圓（範本上的皺看起來像鋸齒）
-      const g = new THREE.Group(); ms.filter(m => /End/.test(m.name)).forEach(m => g.add(m));
-      return { parts: ms.filter(m => !/End/.test(m.name)).map(m => [bone, m]), swing: { bone, piv, mesh: g }, tuck, out, skinPts: M.body.filter(p => p.y > yN - M.unit * 0.8) }; }
-    return { parts: [[bone, tagged(new THREE.Mesh(geo(pos, ix, uv), mat.main), 'terry')]], swing: { bone, piv, mesh: tagged(new THREE.Mesh(endsG, mat.main), 'ends') }, tuck, out, skinPts: M.body.filter(p => p.y > yN - M.unit * 0.8) };
+  towel(M, mat) { // 運動毛巾（2026-12-23 重做，照真的毛巾）：一整條平的布（有厚度），從左胸往上、貼著肩膀斜坡繞過脖子後面、再垂到右胸；喉嚨前面是空的。兩端照胸口的弧度往下掉、有一點縱向布紋，跟著身體晃
+    const u = M.unit, C = V(M.N.x, 0, M.N.z), yN = M.N.y - u * 0.05, af = Math.atan2(M.f.x, M.f.z);
+    const Rn = ring(M.body, C, yN, u * 0.06, M.f, u * 0.55, null, false); if (!Rn) return {};
+    const W = u * 0.55, TH = u * 0.045, clr = u * 0.035, NW = 8, yCap = yN + u * 0.12, te = 0.62, NS = 30, NE = 14, Lh = u * 2.5;
+    const cs = (A, h) => A.map((_, k) => { let t = 0, w = 0; for (let j = -h; j <= h; j++) { const q = Math.cos(j / (h + 1) * Math.PI / 2); t += A[(k + j + A.length) % A.length] * q; w += q; } return t / w; }); // 繞一圈平滑
+    const rn = cs(Array.from(Rn.r), 4), rIn = rel => { const t = ((rel / (2 * Math.PI)) % 1 + 1) % 1 * BINS, k = Math.floor(t) % BINS, f = t - Math.floor(t); return rn[k] * (1 - f) + rn[(k + 1) % BINS] * f + u * 0.05; };
+    const dirR = rel => V(Math.sin(af + rel), 0, Math.cos(af + rel));
+    const latOf = (x, z) => Math.abs((x - C.x) * M.sd.x + (z - C.z) * M.sd.z), armLat = Math.min(...['L', 'R'].map(k => M.arm[k] ? latOf(M.arm[k].x, M.arm[k].z) : Infinity)) * 0.85; // 肩膀尖端（上臂關節）以外不算：模型是 T 字站姿時手臂是平的，布會一路鋪到手臂上
+    const BP = Array.from({ length: BINS }, () => []); // 每個角度：身體上半部的點 [離脖子多遠, 高度]
+    for (const p of M.body) { if (p.y > yCap + u * 0.3 || p.y < yN - u * 4 || latOf(p.x, p.z) > armLat) continue; const dx = p.x - C.x, dz = p.z - C.z, rel = Math.atan2(dx, dz) - af; BP[Math.floor((((rel / (2 * Math.PI)) % 1) + 1) % 1 * BINS) % BINS].push([Math.hypot(dx, dz), p.y]); }
+    const near3 = k => [k, (k + 1) % BINS, (k + BINS - 1) % BINS];
+    const topAt = (k, r, y0, y1) => { let y = -Infinity; for (const q of near3(k)) for (const [rr, yy] of BP[q]) if (Math.abs(rr - r) < u * 0.06 && yy <= y1 && yy >= y0 && yy > y) y = yy; return y; }; // r 那裡、y0～y1 之間身體最高的地方
+    const radAt = (k, y) => { let r = 0; for (const q of near3(k)) for (const [rr, yy] of BP[q]) if (Math.abs(yy - y) < u * 0.06 && rr > r) r = rr; return r; }; // 那個高度身體最外面
+    // 肩膀、脖子後面那一段：每個角度一個橫切面，像真的布一樣從脖子開始一小步一小步往外鋪（每步一樣長，總寬 W）：前面還有身體就貼著走，超出身體的邊緣就直直往下垂
+    const SH = [], st = W / NW;
+    for (let i = 0; i <= NS; i++) { const rel = te + (2 * Math.PI - 2 * te) * i / NS, k = Math.floor((((rel / (2 * Math.PI)) % 1) + 1) % 1 * BINS) % BINS, d = dirR(rel);
+      let r = rIn(rel), y = Math.min(yCap + u * 0.08, Math.max(topAt(k, r, yN - u * 0.6, yCap + u * 0.3), yN - u * 0.2)); const row = [[r, y]];
+      for (let j = 1; j <= NW; j++) { const y2 = topAt(k, r + st, y - st * 2.5, y + st * 0.3);
+        const past = latOf(C.x + d.x * (r + st), C.z + d.z * (r + st)) >= armLat; if (past) { y -= st * 0.12; row.push([r, y]); continue; } // 到肩膀尖端就停（不越過手臂往下垂）
+        if (y2 > -Infinity) { const dy = y2 - y, L = Math.hypot(st, dy), sc = st / L; r += st * sc; y += dy * sc; } // 還在肩膀上：沿著斜坡走一步
+        else { y -= st; r = Math.max(r, radAt(k, y) + clr); } // 超出邊緣：往下垂（離衣服留整個間距：背心比較厚）
+        row.push([r, y]); }
+      SH.push({ d, row }); }
+    for (let j = 0; j <= NW; j++) { const rs = cs(SH.map(s => s.row[j][0]), 3); SH.forEach((s, i) => { s.row[j][0] = Math.max(rs[i], s.row[j][0]); }); } // 平滑只往外推，不往內拉（不然會陷進衣服）
+    for (let j = 0; j <= NW; j++) { const o = SH.map(s => s.row[j][1]), y1 = cs(o, 3).map((y, i) => Math.max(y, o[i])), y2 = cs(y1, 2); SH.forEach((s, i) => { s.row[j][1] = Math.max(y2[i], o[i]); }); } // 沿著繞的方向平滑；但不低於量到的高度（衣領、肩膀的小凸起才不會穿出來） // 沿著繞的方向平滑（不要一格一格高低不平）
+    const shoulder = SH.map(({ d, row }) => row.map(([r, y]) => V(C.x + d.x * r, y + clr, C.z + d.z * r)));
+    // 兩端：從鎖骨那裡垂下來；寬度方向慢慢轉成左右（面向前），照胸口的弧度往外推、過了胸口就直直往下掉
+    const hang = (rel, top) => { const lat = V(M.f.z, 0, -M.f.x); if (lat.dot(dirR(rel)) < 0) lat.negate(); const cen = top[NW >> 1].clone(), y0 = top.reduce((a, p) => a + p.y, 0) / top.length, out = [top], prev = top.map(p => Math.hypot(p.x - C.x, p.z - C.z));
+      for (let i = 1; i <= NE; i++) { const t = i / NE, b = ss(0, 0.3, t), y = y0 - Lh * t, Rb = ring(M.body, C, y, u * 0.08, M.f, u * 1.8, null, false), row = [];
+        for (let j = 0; j <= NW; j++) { const v = j / NW - 0.5, tp = top[j], tg = cen.clone().addScaledVector(lat, v * W * (1 + 0.1 * t)), p = V(tp.x + (tg.x - tp.x) * b, tp.y + (y - tp.y) * Math.min(1, t * 6), tp.z + (tg.z - tp.z) * b);
+          const dx = p.x - C.x, dz = p.z - C.z, d = Math.hypot(dx, dz) || 1e-6, need = Math.max(Rb ? rAt(Rb, dx, dz) + clr : 0, prev[j] - u * 0.012), fold = u * 0.018 * Math.sin((v + 0.5) * Math.PI * 3 + 0.7) * ss(0.15, 0.7, t); // 縱向布紋
+          const r2 = Math.max(d, need) + fold; prev[j] = r2 - fold; p.x = C.x + dx / d * r2; p.z = C.z + dz / d * r2; row.push(p); }
+        out.push(row); }
+      return out; };
+    const hA = hang(te, shoulder[0]), hB = hang(2 * Math.PI - te, shoulder[NS]);
+    const rows = [...hA.slice(1).reverse(), ...shoulder, ...hB.slice(1)], NR = rows.length, nA = NE; // 從 A 端底下 → 繞過脖子 → B 端底下
+    const hW = rows.map((_, i) => (i < nA ? (nA - i) / NE : i >= NR - NE ? (i - (NR - NE - 1)) / NE : 0) * Lh); // 每一排在接點下面多深（晃的時候用）
+    // 布的上面＝貼身那面＋法線×厚度；兩面加上邊緣，接成一整條有厚度的布
+    const len = [0]; for (let i = 1; i < NR; i++) len.push(len[i - 1] + rows[i][NW >> 1].distanceTo(rows[i - 1][NW >> 1]));
+    const pos = [], uv = [], ix = [], hh = [], ref = V(C.x, yN - u * 1.4, C.z), RW = 2 * (NW + 1);
+    for (let i = 0; i < NR; i++) { const a = rows[Math.max(0, i - 1)], b = rows[Math.min(NR - 1, i + 1)], ring2 = [];
+      for (let j = 0; j <= NW; j++) { const du = b[j].clone().sub(a[j]), dv = rows[i][Math.min(NW, j + 1)].clone().sub(rows[i][Math.max(0, j - 1)]), n = du.cross(dv).normalize(); if (n.dot(rows[i][j].clone().sub(ref)) < 0) n.negate(); ring2.push([rows[i][j].clone().addScaledVector(n, TH), j]); }
+      for (let j = NW; j >= 0; j--) ring2.push([rows[i][j].clone(), j]);
+      for (const [p, j] of ring2) { pos.push(p.x, p.y, p.z); uv.push(len[i] / len[NR - 1], j / NW); hh.push(hW[i]); } }
+    for (let i = 0; i < NR - 1; i++) for (let q = 0; q < RW; q++) { const a = i * RW + q, b = i * RW + (q + 1) % RW, a2 = a + RW, b2 = b + RW; ix.push(a, a2, b, b, a2, b2); }
+    for (const i of [0, NR - 1]) for (let q = 1; q < RW - 1; q++) i ? ix.push(i * RW, i * RW + q, i * RW + q + 1) : ix.push(0, q + 1, q); // 兩端封起來
+    const g = geo(pos, ix, uv), bone = M.hb('upperChest') || M.hb('chest');
+    // 頭髮：壓在布底下的推到布外面；檢查：在布裡面多深（用貼身那面的點，空間格子加速）
+    const B = [], cell = u * 0.12, HS = new Map(), key = (x, y, z) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+    for (let i = 0; i < NR; i++) for (let j = 0; j <= NW; j++) { const o = (i * RW + (2 * NW + 1 - j)) * 3, t = (i * RW + j) * 3, p = V(pos[o], pos[o + 1], pos[o + 2]), n = V(pos[t] - pos[o], pos[t + 1] - pos[o + 1], pos[t + 2] - pos[o + 2]).divideScalar(TH); B.push([p, n]); const k2 = key(p.x, p.y, p.z); (HS.get(k2) || HS.set(k2, []).get(k2)).push(B.length - 1); }
+    const near = p => { let best = null, bd = Infinity; const cx = Math.floor(p.x / cell), cy = Math.floor(p.y / cell), cz = Math.floor(p.z / cell);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) for (const q of HS.get(`${cx + a},${cy + b},${cz + c}`) || []) { const d = B[q][0].distanceToSquared(p); if (d < bd) { bd = d; best = B[q]; } }
+      if (!best) return null; const v = p.clone().sub(best[0]), h = v.dot(best[1]), side = v.addScaledVector(best[1], -h).length(); return side < u * 0.07 ? [best, h] : null; };
+    const m = u * 0.03, tuck = p => { const q = near(p); if (!q) return false; const [[, n], h] = q; if (h < -u * 0.12 || h > TH + m) return false; p.addScaledVector(n, TH + m - h); return true; };
+    const out = (p, kind) => { const q = near(p); if (!q) return 0; const h = q[1]; return kind === 'skin' ? (h > 0 ? Math.min(h, u * 0.3) : 0) : (h > 0 && h < TH ? Math.min(h, TH - h) : 0); };
+    const mesh = tagged(new THREE.Mesh(g, mat.main), 'strip'); mesh.userData.hang = Float32Array.from(hh);
+    return { parts: [[bone, mesh]], sway: { mesh, f: M.f.clone(), s: V(M.f.z, 0, -M.f.x) }, tuck, out, skinPts: M.body.filter(p => p.y > yN - u * 3) };
   },
   wrist(M, mat) { // 兩手手腕：照前臂靠手那一段的外圈做（有袖子就套在袖口外面）
     const parts = [], cyl = [];
@@ -326,7 +348,10 @@ export function wear(M, kind, mats) {
   if (r.tuck) { M.tucks.set(id, r.tuck); retuck(M); }
   if (r.freeze !== undefined) { M.freezes.set(id, r.freeze); refreeze(M); }
   const off = () => { for (const [bone, mesh] of parts) { bone.remove(mesh); mesh.traverse(o => o.geometry && o.geometry.dispose()); } if (M.tucks.delete(id)) retuck(M); if (M.freezes.delete(id)) refreeze(M); };
-  off.update = sw ? dt => swing(sw, dt) : null; // 每一格呼叫：毛巾兩端跟著身體晃
+  let sy = null;
+  if (r.sway) { const S = r.sway, bone = parts.find(p => p[1] === S.mesh)[0], RM = (M.rest.get(bone) || bone.matrixWorld).clone().invert(), R = new THREE.Matrix4().extractRotation(RM);
+    sy = { S, bone, k: RM.getMaxScaleOnAxis(), base: Float32Array.from(S.mesh.geometry.attributes.position.array), fL: S.f.clone().applyMatrix4(R).normalize(), sL: S.s.clone().applyMatrix4(R).normalize(), prev: null, a: 0, b: 0, va: 0, vb: 0 }; }
+  off.update = sw ? dt => swing(sw, dt) : sy ? dt => sway(sy, dt) : null; // 每一格呼叫：毛巾兩端跟著身體晃
   return off;
 }
 // 毛巾兩端：像鐘擺一樣，身體往哪邊動就往反方向甩一點，慢慢擺回來（彈簧＋阻尼）
@@ -339,8 +364,23 @@ function swing(S, dt) {
     S.g.quaternion.copy(S.q0).multiply(_q.setFromEuler(_e.set(S.ax, 0, S.az))); }
   S.prev = p;
 }
+// 毛巾兩端：同一條布上、接點以下的頂點照「往下多深」移動（像鐘擺：身體往前就往後甩），整條布不會斷開
+function sway(Y, dt) {
+  if (!dt) return; dt = Math.min(dt, 0.05); const P = Y.bone.getWorldPosition(V()), q = Y.bone.getWorldQuaternion(new THREE.Quaternion());
+  if (Y.prev) { const v = P.clone().sub(Y.prev).divideScalar(dt), vf = v.dot(Y.fL.clone().applyQuaternion(q)), vs = v.dot(Y.sL.clone().applyQuaternion(q)), cl = (x, a, b) => Math.max(a, Math.min(b, x));
+    const ta = cl(-vf * 0.12, -0.04, 0.5), tb = cl(-vs * 0.12, -0.4, 0.4);
+    Y.va += ((ta - Y.a) * 60 - Y.va * 7) * dt; Y.vb += ((tb - Y.b) * 60 - Y.vb * 7) * dt; Y.a += Y.va * dt; Y.b += Y.vb * dt;
+    const A = Y.S.mesh.geometry.attributes.position, H = Y.S.mesh.userData.hang, ar = A.array, B = Y.base, k = Y.k;
+    for (let i = 0; i < H.length; i++) { const h = H[i]; if (!h) continue; const o = 3 * i, w = h * k; ar[o] = B[o] + (Y.fL.x * Y.a + Y.sL.x * Y.b) * w; ar[o + 1] = B[o + 1] + (Y.fL.y * Y.a + Y.sL.y * Y.b) * w; ar[o + 2] = B[o + 2] + (Y.fL.z * Y.a + Y.sL.z * Y.b) * w; }
+    A.needsUpdate = true; }
+  Y.prev = P;
+}
 export const KINDS = Object.keys(KIT);
 // 檢查用（測試）：某件配件戴著時，頭皮／臉、頭髮（收過以後）有幾個點在外面、最多出去幾公分
+export function auditPts(M, kind) { // 檢查用：穿出來的皮膚點在哪（相對脖子：左右、高低、前後，單位＝臉寬）
+  const r = KIT[kind](M, { main: new THREE.MeshBasicMaterial(), dark: new THREE.MeshBasicMaterial(), lens: new THREE.MeshBasicMaterial() }); const o = [];
+  for (const p of r.skinPts || M.skullPts) { const d = r.out(p, 'skin'); if (d > 0.001) { const v = p.clone().sub(M.N); o.push([+(v.dot(M.sd) / M.unit).toFixed(2), +(v.y / M.unit).toFixed(2), +(v.dot(M.f) / M.unit).toFixed(2), +(d * 100).toFixed(1)]); } } return o;
+}
 export function audit(M, kind) {
   const r = KIT[kind](M, { main: new THREE.MeshBasicMaterial(), dark: new THREE.MeshBasicMaterial(), lens: new THREE.MeshBasicMaterial() });
   for (const [, mesh] of r.parts || []) mesh.geometry.dispose();

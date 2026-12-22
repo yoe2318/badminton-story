@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1390';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1390';
-import { attachGesture, chargeOf } from './gesture.js?v=1390';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1390';
-import * as DYE from './dye.js?v=1390';
-import * as ACCS from './acc.js?v=1390';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1390';
-import { buildArena } from './arena.js?v=1390';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1390';
-import * as TN from './tourney.js?v=1390';
-import { drawBracket, matchAt } from './bracket.js?v=1390';
-import * as GR from './growth.js?v=1390';
-import * as CR from './career.js?v=1390';
-import * as AC from './achieve.js?v=1390';
-import * as SH from './shop.js?v=1390';
-import * as SK from './skill.js?v=1390';
-import * as DY from './daily.js?v=1390';
-import * as N from './net.js?v=1390';
-import * as NL from './netload.js?v=1390';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1390';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1400';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1400';
+import { attachGesture, chargeOf } from './gesture.js?v=1400';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1400';
+import * as DYE from './dye.js?v=1400';
+import * as ACCS from './acc.js?v=1400';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1400';
+import { buildArena } from './arena.js?v=1400';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1400';
+import * as TN from './tourney.js?v=1400';
+import { drawBracket, matchAt } from './bracket.js?v=1400';
+import * as GR from './growth.js?v=1400';
+import * as CR from './career.js?v=1400';
+import * as AC from './achieve.js?v=1400';
+import * as SH from './shop.js?v=1400';
+import * as SK from './skill.js?v=1400';
+import * as DY from './daily.js?v=1400';
+import * as N from './net.js?v=1400';
+import * as NL from './netload.js?v=1400';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1400';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -323,7 +323,7 @@ function dyeRig(a, rig = a.rig) {
 // 配件：頭飾、護腕、眼鏡、毛巾。形狀在 acc.js；顏色照商品
 const ACC_KINDS = ['hat', 'wrist', 'eye', 'neck'];
 const accOf = (a, k) => (a === me ? SH.equipped(shop, career, k) : SH.BY[(a.netAcc || {})[k]] || SH.BY[SH.BASE[k]]);
-const ACC_TPL = { cap: ['cap', 'models/acc/cap1.glb'], headband: ['band', 'models/acc/band1.glb'], wrist: ['band', 'models/acc/band1.glb'], glasses: ['glasses', 'models/acc/glasses1.glb'], towel: ['towel', 'models/acc/towel1.glb'] }, accLoading = {}; // Blender 做的配件範本：商品形狀 → [範本名, 檔案]（頭帶和護腕共用一個；改了要換檔名：手機會快取）
+const ACC_TPL = { cap: ['cap', 'models/acc/cap1.glb'], headband: ['band', 'models/acc/band1.glb'], wrist: ['band', 'models/acc/band1.glb'], glasses: ['glasses', 'models/acc/glasses1.glb'] }, accLoading = {}; // Blender 做的配件範本：商品形狀 → [範本名, 檔案]（頭帶和護腕共用一個；改了要換檔名：手機會快取）
 function accTpl(shape) { // 第一次戴到才下載；下載好再重新戴一次
   const [key, url] = ACC_TPL[shape] || []; if (!url || ACCS.hasTemplate(key) || window.__noTpl) return true; if (accLoading[key]) return false;
   accLoading[key] = (async () => { const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), ld = new GLTFLoader();
@@ -2990,7 +2990,7 @@ $('#charbox').addEventListener('click', e => {
   window.addEventListener('pointerup', () => { d = null; });
   box.addEventListener('click', e => { if (moved) { e.stopPropagation(); moved = false; } }, true); // 拖完放開不算點
   box.addEventListener('wheel', e => { const s = e.target.closest('.hstrip'); if (!s || s.scrollWidth <= s.clientWidth || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; e.preventDefault(); s.scrollLeft += e.deltaY; }, { passive: false }); }
-window.__acc = { audit: k => me.rig && me.rig.accM ? ACCS.audit(me.rig.accM, k) : null, n: () => me.rig && me.rig.accM ? [me.rig.accM.hair.length, me.rig.accM.edits.map(e => e.list.length)] : null }; // 測試用
+window.__acc = { pts: k => ACCS.auditPts(me.rig.accM, k), audit: k => me.rig && me.rig.accM ? ACCS.audit(me.rig.accM, k) : null, n: () => me.rig && me.rig.accM ? [me.rig.accM.hair.length, me.rig.accM.edits.map(e => e.list.length)] : null }; // 測試用
 window.__hero = { s: hero, on: heroOn, build: buildHero }; // 測試用
 
 // ---------------- 成就（內容和規則在 achieve.js） ----------------
