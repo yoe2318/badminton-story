@@ -138,10 +138,25 @@ function fabric(kind) {
 const tagged = (mesh, tex) => { mesh.userData.tex = tex; return mesh; };
 // Blender 做的範本（2026-12-23 使用者：在 Blender 一件一件手工建模）。範本在「標準頭型」上做：帽沿 y=0、帽頂 y=1、前方 +Z、帽沿前方半徑 1；遊戲裡照每個角色量到的頭型對應過去
 const TPL = {};
+// 帽子後面開口的邊 → 搬到最近的拱形上：半寬 18.6°、高 0.2（範本座標，帽身高 1）
+// 帽身是有厚度的封閉殼，開口邊是一圈「牆」：面的方向朝側面、不朝外的那些三角形，它們的點就是開口邊（內外兩層都搬，保持厚度）
+function archOpening(g) {
+  const P = g.attributes.position, I = g.index.array, key = i => P.getX(i).toFixed(4) + ',' + P.getY(i).toFixed(4) + ',' + P.getZ(i).toFixed(4), edge = new Set(), a = V(), b = V(), c = V();
+  for (let t = 0; t < I.length; t += 3) { a.fromBufferAttribute(P, I[t]); b.fromBufferAttribute(P, I[t + 1]); c.fromBufferAttribute(P, I[t + 2]);
+    const m = V().add(a).add(b).add(c).divideScalar(3); if (m.z >= 0 || m.y < 0.01 || m.y > 0.3) continue;
+    const n = V().subVectors(b, a).cross(V().subVectors(c, a)).normalize(), rr = V(m.x, 0, m.z).normalize(); if (Math.abs(n.dot(rr)) < 0.5) for (let q = 0; q < 3; q++) edge.add(key(I[t + q])); }
+  const A = 18.6 * Math.PI / 180, Hh = 0.2, pw = 2.5, C = Array.from({ length: 241 }, (_, i) => { const t = i / 240 * Math.PI; return [A * Math.sign(Math.cos(t)) * Math.pow(Math.abs(Math.cos(t)), 2 / pw), Hh * Math.pow(Math.sin(t), 2 / pw)]; });
+  for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i); if (z >= 0 || y < 0.02 || y > 0.3 || !edge.has(key(i))) continue;
+    const r = Math.hypot(x, z), th = Math.atan2(x, -z); if (Math.abs(th) > A * 1.25) continue;
+    let best = C[0], bd = Infinity; for (const c of C) { const d = (c[0] - th) ** 2 + (c[1] - y) ** 2; if (d < bd) { bd = d; best = c; } }
+    P.setXYZ(i, r * Math.sin(best[0]), Math.max(0.03, best[1]), -r * Math.cos(best[0])); }
+}
 export const hasTemplate = k => !!TPL[k];
 export function setTemplate(k, gltf) { // gltf＝GLTFLoader 讀到的；每個物件留幾何和貼圖（顏色由遊戲上）
   const parts = []; gltf.scene.updateMatrixWorld(true);
-  gltf.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); const P = g.attributes.position; let d0 = Infinity; for (let i = 0; i < P.count; i++) d0 = Math.min(d0, Math.hypot(P.getX(i), P.getZ(i))); parts.push({ name: o.name, geo: g, map: o.material.map || null, normalMap: o.material.normalMap || null, d0 }); });
+  gltf.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); const P = g.attributes.position; let d0 = Infinity;
+    if (k === 'cap' && o.name === 'Crown' && g.index) archOpening(g); // 後面的開口：Blender 是整格刪面挖的，邊是階梯狀 → 拉成平滑的拱形
+    for (let i = 0; i < P.count; i++) d0 = Math.min(d0, Math.hypot(P.getX(i), P.getZ(i))); parts.push({ name: o.name, geo: g, map: o.material.map || null, normalMap: o.material.normalMap || null, d0 }); });
   TPL[k] = parts;
 }
 const capE = th => { const c = Math.cos(th), s = Math.sin(th), rf = c > 0 ? 1 : 1.05; return 1 / Math.sqrt((c / rf) ** 2 + (s / 0.92) ** 2); }; // 跟 Blender 的 bl_cap.py 一樣
@@ -175,7 +190,7 @@ const KIT = {
     return { parts: [[M.hb('head'), tagged(new THREE.Mesh(g, mat.main), 'rib')]], tuck, out, freeze: y - h * 0.5 };
   },
   cap(M, mat) { // 帽身：照頭骨（臉＋頭皮）每一層、每個角度的外圈，加一層厚度（被壓扁的頭髮）；穿出帽子的頭髮收進去；貓耳開洞
-    const y0 = M.eyeY + M.unit * 0.62, yB = M.eyeY + M.unit * 0.02, thick = M.unit * 0.12, yS = M.skull, NL = 7, L = []; // 帽沿前高後低：前面在額頭、後面壓到後腦勺下面（真的帽子是這樣戴的）
+    const CO = globalThis.__capOpt || {}, y0 = M.eyeY + M.unit * (CO.front ?? 0.62), yB = M.eyeY + M.unit * 0.02, thick = M.unit * (CO.thick ?? 0.06), yS = M.skull, NL = 7, L = []; // 帽沿前高後低：前面在額頭、後面壓到後腦勺下面（真的帽子是這樣戴的）
     const rimY = (dx, dz) => { const c = (dx * M.f.x + dz * M.f.z) / (Math.hypot(dx, dz) || 1); return y0 - (y0 - yB) * Math.pow(Math.min(1, Math.max(0, (1 - c) / 2)), 1.3); }; // 浮點誤差會讓 c 稍微超過 1，次方就變 NaN
     const fw = M.f, sdv = M.sd, a0r = Math.atan2(fw.x, fw.z);
     for (let i = 0; i <= NL; i++) { // 每一層：一個剛好包住整圈頭骨的平滑橢圓（前、後、兩側各自的半徑）——帽子是硬挺平滑的，不跟著頭骨的點高低不平
@@ -187,33 +202,53 @@ const KIT = {
       L.push({ y, R: { r, a0: a0r, med: rs }, e: [rf, rb, rs] }); }
     for (let j = L.length - 2; j >= 0; j--) L[j].R.r = L[j].R.r.map((x, b) => Math.max(x, L[j + 1].R.r[b])); // 越往下越寬（不會中間凹進去）
     if (L.length < 2) return {};
-    const last = L[L.length - 1], apexY = yS + thick * 1.5, f = M.f; // 頂端多留一點（頭皮最高那幾點才包得住）
+    const last = L[L.length - 1], apexY = yS + thick * (CO.top ?? 1.5), f = M.f; // 頂端多留一點（頭皮最高那幾點才包得住）
     // 帽身（2026-12-23 使用者：帽頂要圓弧、不要凹凸；每個人頭型不同戴起來有的醜）：不再一層一層照頭骨疊（每層寬窄不同會凹凸），
     // 改成每個角色只量一次頭的前、後、兩側最寬多少，套同一個平滑的圓頂（超橢圓），再整個放大到剛好包住頭骨
-    const E0 = [0, 1, 2].map(q => Math.max(...L.map(l => l.e[q]))), P = 2.6, HB = apexY - yB;
-    const base = (dx, dz) => { const d = Math.hypot(dx, dz) || 1, c = (dx * fw.x + dz * fw.z) / d, sn = (dx * sdv.x + dz * sdv.z) / d; return 1 / Math.hypot(c / (c > 0 ? E0[0] : E0[1]), sn / E0[2]); };
+    // 2026-12-24：只量帽子真的蓋住的那部分頭（帽沿以上、不含耳朵）——以前連眼睛高度的臉頰、耳朵都算進去，帽子兩側被撐寬快四成，像安全帽
+    const O = globalThis.__capOpt || {}, rimFit = O.fit !== 'old', P = O.P || (rimFit ? 2.2 : 2.6), HB = apexY - yB;
     const prof = y => { const h = Math.min(1, Math.max(0, (y - yB) / HB)); return Math.pow(1 - Math.pow(h, P), 1 / P); };
-    let K = 1; for (const p of M.skullPts) { if (p.y <= yB || (p.y - yB) / HB > 0.88) continue; const dx = p.x - M.c.x, dz = p.z - M.c.z; K = Math.max(K, (Math.hypot(dx, dz) + thick) / (base(dx, dz) * prof(p.y))); }
-    const shellR = (y, dx, dz) => K * base(dx, dz) * prof(y);
+    const under = M.skullPts.filter(p => p.y > yB && (p.y - yB) / HB <= 0.88 && !(M.isEar && M.isEar(p)) && p.y >= rimY(p.x - M.c.x, p.z - M.c.z) - M.unit * 0.04);
+    { const D = under.map(p => (p.x - M.c.x) * fw.x + (p.z - M.c.z) * fw.z); var CC = M.c.clone().addScaledVector(fw, under.length ? (Math.max(...D) + Math.min(...D)) / 2 : 0); } // 帽子的中心＝帽子蓋住的頭前後的正中間（M.c 偏向臉，帽頂和鈕扣會跑到前面；2026-12-23 使用者）
+    const E0 = rimFit ? [0, 1, 2].map(() => M.unit * 0.2) : [0, 1, 2].map(q => Math.max(...L.map(l => l.e[q])));
+    if (rimFit) for (const p of under) { const dx = p.x - CC.x, dz = p.z - CC.z, w = prof(p.y), a = (dx * fw.x + dz * fw.z) / w, b = Math.abs(dx * sdv.x + dz * sdv.z) / w; if (a > 0) E0[0] = Math.max(E0[0], a); else E0[1] = Math.max(E0[1], -a); E0[2] = Math.max(E0[2], b); }
+    const base = (dx, dz) => { const d = Math.hypot(dx, dz) || 1, c = (dx * fw.x + dz * fw.z) / d, sn = (dx * sdv.x + dz * sdv.z) / d; return 1 / Math.hypot(c / (c > 0 ? E0[0] : E0[1]), sn / E0[2]); };
+    let K = 1; for (const p of (rimFit ? under : M.skullPts)) { if (p.y <= yB || (p.y - yB) / HB > 0.88) continue; const dx = p.x - CC.x, dz = p.z - CC.z; K = Math.max(K, (Math.hypot(dx, dz) + thick) / (base(dx, dz) * prof(p.y))); }
+    // 後腦勺往下到脖子越來越窄：帽子後面下緣跟著往內收（不然像裙襬翹出去）；收多少＝不碰到頭骨的最大值（最多 2 成）
+    const H0 = 0.45, back = (dx, dz) => { const d = Math.hypot(dx, dz) || 1; return Math.max(0, -(dx * fw.x + dz * fw.z) / d); }, qq = y => { const h = (y - yB) / HB; return h >= H0 ? 0 : ((H0 - Math.max(0, h)) / H0) ** 2; };
+    let T = 0; if (CO.taper ?? true) { T = 0.2; for (const p of under) { const dx = p.x - CC.x, dz = p.z - CC.z, w = back(dx, dz) * qq(p.y); if (w <= 0) continue; T = Math.min(T, (1 - (Math.hypot(dx, dz) + thick) / (K * base(dx, dz) * prof(p.y))) / w); } T = Math.max(0, T); }
+    const shellR = (y, dx, dz) => K * base(dx, dz) * prof(y) * (1 - T * back(dx, dz) * qq(y));
+    if (globalThis.__capDbg) { const G = {}; for (const p of under) { const dx = p.x - CC.x, dz = p.z - CC.z, d = Math.hypot(dx, dz) || 1, c = (dx * fw.x + dz * fw.z) / d, s3 = c > 0.5 ? 'f' : c < -0.5 ? 'b' : 's', key = s3 + Math.round(Math.atan2(dz, dx) * 4) + '_' + Math.round((p.y - yB) / M.unit * 6), g = (shellR(p.y, dx, dz) - d) / M.unit; G[key] = Math.min(G[key] ?? 9, g); } // 檢查用：每一小格（角度×高度）帽子離頭最外面那點多遠，前／側／後各平均
+      const S3 = {}; for (const [k, g] of Object.entries(G)) (S3[k[0]] ||= []).push(g); const ext = A => { const d = A.filter(p => p.y > yB).map(p => (p.x - CC.x) * fw.x + (p.z - CC.z) * fw.z), l = A.filter(p => p.y > yB).map(p => Math.abs((p.x - CC.x) * sdv.x + (p.z - CC.z) * sdv.z)); return [Math.max(...d), -Math.min(...d), Math.max(...l), Math.max(...A.map(p => p.y)) - M.eyeY].map(x => +(x / M.unit).toFixed(2)); };
+      globalThis.__capDbg.push({ face: ext(M.face), sk: ext(M.skullPts), hair: ext(M.hair.filter(p => !M.isEar(p))), u: M.unit, K, E0: E0.map(x => x / M.unit), gap: Object.fromEntries(Object.entries(S3).map(([k, a]) => [k, [a.reduce((s, x) => s + x, 0) / a.length, Math.max(...a)]])) }); }
     const NY = 8, Ys = [...L.map(l => l.y), ...Array.from({ length: NY }, (_, i) => last.y + (apexY - last.y) * (i + 1) / (NY + 1))], pos = [], ix = [], uv = [];
-    Ys.forEach((y, j) => { for (let k = 0; k <= BINS; k++) { const d = dirAt(L[0].R, k % BINS), r = shellR(y, d.x, d.z); pos.push(M.c.x + d.x * r, y, M.c.z + d.z * r); uv.push(k / BINS, j / (Ys.length - 1)); } });
+    Ys.forEach((y, j) => { for (let k = 0; k <= BINS; k++) { const d = dirAt(L[0].R, k % BINS), r = shellR(y, d.x, d.z); pos.push(CC.x + d.x * r, y, CC.z + d.z * r); uv.push(k / BINS, j / (Ys.length - 1)); } });
     const inEar = (x, z) => M.ears.some(e => Math.hypot(x - e.x, z - e.z) < e.r);
     for (let j = 0; j < Ys.length - 1; j++) for (let k = 0; k < BINS; k++) { const a = j * (BINS + 1) + k, b = a + BINS + 1, cx = (pos[3 * a] + pos[3 * (b + 1)]) / 2, cz = (pos[3 * a + 2] + pos[3 * (b + 1) + 2]) / 2;
       if (inEar(cx, cz) && Ys[j + 1] > M.skull - M.unit * 0.25) continue; ix.push(a, b, a + 1, a + 1, b, b + 1); }
-    const ti = pos.length / 3, lj = (Ys.length - 1) * (BINS + 1); pos.push(M.c.x, apexY, M.c.z); uv.push(0.5, 1); for (let k = 0; k < BINS; k++) if (!inEar(pos[3 * (lj + k)], pos[3 * (lj + k) + 2])) ix.push(lj + k, ti, lj + k + 1);
+    const ti = pos.length / 3, lj = (Ys.length - 1) * (BINS + 1); pos.push(CC.x, apexY, CC.z); uv.push(0.5, 1); for (let k = 0; k < BINS; k++) if (!inEar(pos[3 * (lj + k)], pos[3 * (lj + k) + 2])) ix.push(lj + k, ti, lj + k + 1);
     const vp = [], vi = [], vu = [], VL = M.unit * 0.62, n = 20, NR = 6, th = M.unit * 0.035; // 帽簷：前面半圈，有厚度、邊緣圓的，中間微微往下彎
     const brimPt = (i, s) => { const a = Math.atan2(f.x, f.z) + (i / n - 0.5) * Math.PI * 0.95, w = Math.cos((i / n - 0.5) * Math.PI * 0.95), d = V(Math.sin(a), 0, Math.cos(a)), r = shellR(L[0].y, d.x, d.z);
-      return [M.c.x + d.x * r + f.x * VL * w * s, L[0].y - VL * 0.16 * w * s - VL * 0.06 * Math.sin(Math.PI * s) * w, M.c.z + d.z * r + f.z * VL * w * s]; };
+      return [CC.x + d.x * r + f.x * VL * w * s, L[0].y - VL * 0.16 * w * s - VL * 0.06 * Math.sin(Math.PI * s) * w, CC.z + d.z * r + f.z * VL * w * s]; };
     const PR = [...Array.from({ length: NR + 1 }, (_, j) => [j / NR, th / 2]), ...[0.25, 0.5, 0.75].map(q => [1 + Math.sin(q * Math.PI) * 0.03, th / 2 * Math.cos(q * Math.PI)]), ...Array.from({ length: NR + 1 }, (_, j) => [1 - j / NR, -th / 2])]; // 剖面：上面→圓邊→下面
     for (let i = 0; i <= n; i++) PR.forEach(([s, oy], j) => { const p = brimPt(i, Math.min(s, 1)), q = brimPt(i, Math.min(1, s + 0.01)); vp.push(p[0] + (s > 1 ? f.x * (s - 1) * VL : 0), p[1] + oy, p[2] + (s > 1 ? f.z * (s - 1) * VL : 0)); vu.push(i / n, j / PR.length); });
     for (let i = 0; i < n; i++) for (let j = 0; j < PR.length - 1; j++) { const a = i * PR.length + j, b = a + PR.length; vi.push(a, b, a + 1, a + 1, b, b + 1); }
     const rimR = { r: L[0].R.r.map((x, k) => shellR(L[0].y, ...dirAt(L[0].R, k).toArray().filter((_, q) => q !== 1)) - M.unit * 0.005), a0: L[0].R.a0 }; // 帽沿捲邊
-    const rim = thickBand(rimR, M.c, L[0].y + M.unit * 0.03, M.unit * 0.07, 0, M.unit * 0.03, Math.PI * 2, 6);
-    const btn = new THREE.SphereGeometry(M.unit * 0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2); btn.translate(M.c.x, apexY - M.unit * 0.01, M.c.z); // 帽頂鈕扣
+    const rim = thickBand(rimR, CC, L[0].y + M.unit * 0.03, M.unit * 0.07, 0, M.unit * 0.03, Math.PI * 2, 6);
+    const btn = new THREE.SphereGeometry(M.unit * 0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2); btn.translate(CC.x, apexY - M.unit * 0.01, CC.z); // 帽頂鈕扣
     const m = M.unit * 0.06; // 收深一點：太貼近帽子表面，遠看時頭髮會從帽子上一塊塊閃出來
-    const tuck = p => { if (p.y < rimY(p.x - M.c.x, p.z - M.c.z) - M.unit * 0.02) return false; let hit = false; if (p.y > apexY - m) { p.y = apexY - m; hit = true; }
-      const dx = p.x - M.c.x, dz = p.z - M.c.z, d = Math.hypot(dx, dz), lim = Math.max(0, shellR(Math.max(p.y, L[0].y), dx, dz) - m); if (d > lim) { setR(p, M.c, lim); hit = true; } return hit; };
-    const out = p => (p.y < rimY(p.x - M.c.x, p.z - M.c.z) ? 0 : p.y > apexY ? p.y - apexY : Math.hypot(p.x - M.c.x, p.z - M.c.z) - shellR(p.y, p.x - M.c.x, p.z - M.c.z));
+    const tuck = p => { const ry = rimY(p.x - CC.x, p.z - CC.z);
+      if (p.y < ry - M.unit * 0.02) { // 帽沿以下的頭髮
+        // 前面（瀏海）：帽簷正下方 0.3 個單位內收到帽身裡面（不然會從帽簷戳出來），越往下收得越少，不壓到臉
+        // 兩側、後面（2026-12-23 使用者：頭髮在帽子邊緣突然鼓出來像香菇）：從帽沿底下貼著出來，往下才慢慢散開（每往下 1 散開 SL），回到原本的髮型
+        const dx = p.x - CC.x, dz = p.z - CC.z, d = Math.hypot(dx, dz) || 1, cf = (dx * fw.x + dz * fw.z) / d, drop = ry - p.y, R0 = shellR(ry, dx, dz) - m, wf = ss(0.2, 0.5, cf);
+        const SL = CO.flare ?? 0.35, lim = R0 + (1 - wf) * drop * SL; let w = wf * Math.max(0, 1 - drop / (M.unit * 0.3)) + (1 - wf);
+        // 帽簷底下（前面左右各約 80° 內）：帽簷往外每 1 往下約 0.37；頭髮在帽簷底面以上、又在帽身外面 → 一定要收進來（不然會穿過帽簷，2026-12-23 ヴィクトリア臉旁那撮）
+        if (cf > 0.15 && d > R0 && drop < (R0 + m) * 0.05 + 0.4 * (d - R0) + M.unit * 0.05) w = 1;
+        if (w <= 0 || d <= lim) return false; setR(p, CC, cf > 0.15 && w === 1 ? Math.min(lim, R0) : lim, w); return true; }
+      let hit = false; if (p.y > apexY - m) { p.y = apexY - m; hit = true; }
+      const dx = p.x - CC.x, dz = p.z - CC.z, d = Math.hypot(dx, dz), lim = Math.max(0, shellR(Math.max(p.y, L[0].y), dx, dz) - m); if (d > lim) { setR(p, CC, lim); hit = true; } return hit; };
+    const out = p => (p.y < rimY(p.x - CC.x, p.z - CC.z) ? 0 : p.y > apexY ? p.y - apexY : Math.hypot(p.x - CC.x, p.z - CC.z) - shellR(p.y, p.x - CC.x, p.z - CC.z));
     const fz = yB - M.unit * 0.05;
     if (TPL.cap && !globalThis.__noTpl) { // Blender 的帽子（__noTpl＝測試用：比較程式做的）：範本上每個點 → 這個角色帽子外形上同樣比例的位置（細節是相對帽子表面的位移，照比例放大縮小）
       const a0 = Math.atan2(f.x, f.z), s = shellR(L[0].y, f.x, f.z), H = apexY - L[0].y, parts = [];
@@ -225,8 +260,8 @@ const KIT = {
           const ry = rimY(dx, dz);
           if (y > 1) { y2 = apexY + (y - 1) * s; d2 = d * s; } // 鈕扣
           else if (y >= 0) { y2 = ry + y * (apexY - ry); d2 = shellR(y2, dx, dz) + (d - capE(th) * capDome(y)) * s; }
-          else { const bk = /Brim/.test(T.name) ? 0.68 : 1; y2 = ry + y * s * (bk < 1 ? 0.85 : 1); d2 = shellR(ry, dx, dz) + (d - capE(th)) * s * bk; } // 帽簷、帽沿以下（帽簷短一點：動漫角色頭大，照真實比例會太長；2026-12-23 使用者）
-          P.setXYZ(i, M.c.x + dx * d2, y2, M.c.z + dz * d2);
+          else { const bk = /Brim/.test(T.name) ? 0.68 : 1; y2 = ry + y * s * (bk < 1 ? (CO.drop ?? 0.85) : 1); d2 = shellR(ry, dx, dz) + (d - capE(th)) * s * bk; } // 帽簷、帽沿以下（帽簷短一點：動漫角色頭大，照真實比例會太長；2026-12-23 使用者）
+          P.setXYZ(i, CC.x + dx * d2, y2, CC.z + dz * d2);
         }
         if (M.ears.length && g.index) { const I = g.index.array, out2 = []; for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0, cz = 0; for (let q = 0; q < 3; q++) { cx += P.getX(I[t + q]); cy += P.getY(I[t + q]); cz += P.getZ(I[t + q]); } cx /= 3; cy /= 3; cz /= 3;
           if (cy > M.skull - M.unit * 0.25 && inEar(cx, cz)) continue; out2.push(I[t], I[t + 1], I[t + 2]); } g.setIndex(out2); } // 貓耳開洞
