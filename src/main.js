@@ -1,23 +1,24 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1361';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1361';
-import { attachGesture, chargeOf } from './gesture.js?v=1361';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1361';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1361';
-import { buildArena } from './arena.js?v=1361';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1361';
-import * as TN from './tourney.js?v=1361';
-import { drawBracket, matchAt } from './bracket.js?v=1361';
-import * as GR from './growth.js?v=1361';
-import * as CR from './career.js?v=1361';
-import * as AC from './achieve.js?v=1361';
-import * as SH from './shop.js?v=1361';
-import * as SK from './skill.js?v=1361';
-import * as DY from './daily.js?v=1361';
-import * as N from './net.js?v=1361';
-import * as NL from './netload.js?v=1361';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1361';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1370';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1370';
+import { attachGesture, chargeOf } from './gesture.js?v=1370';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1370';
+import * as DYE from './dye.js?v=1370';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1370';
+import { buildArena } from './arena.js?v=1370';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1370';
+import * as TN from './tourney.js?v=1370';
+import { drawBracket, matchAt } from './bracket.js?v=1370';
+import * as GR from './growth.js?v=1370';
+import * as CR from './career.js?v=1370';
+import * as AC from './achieve.js?v=1370';
+import * as SH from './shop.js?v=1370';
+import * as SK from './skill.js?v=1370';
+import * as DY from './daily.js?v=1370';
+import * as N from './net.js?v=1370';
+import * as NL from './netload.js?v=1370';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1370';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -293,6 +294,28 @@ var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
 var NETM = null, visOff = null; // 連線對打的狀態（企劃 §13.8）；visOff＝收到對手擊球後，球從原本看到的位置滑到新位置的畫面位移（300 毫秒）
 const ROOM_Q = (() => { try { const r = new URLSearchParams(location.search).get('room'); return /^\d{4}$/.test(r || '') ? r : ''; } catch (e) { return ''; } })(); // 朋友的分享連結 ?room=1234
 var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
+// 衣服顏色：染上衣（洋裝整件）。原本的貼圖收在 userData，換回原色就放回去；同一張貼圖同一個顏色只染一次
+const DYE_RX = /Tops|Onepice|Jersey_Shirt/, dyeCache = new Map();
+const dyeOf = a => (a === me ? SH.equipped(shop, career, 'dye').col : a.netDye ?? null);
+function dyeTex(tex, col) {
+  const k = tex.uuid + col; if (dyeCache.has(k)) return dyeCache.get(k);
+  const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height);
+  if (!tex.userData.dyeP) { let n = 0, L = 0; for (let i = 0; i < d.data.length; i += 64) if (d.data[i + 3] > 200) { n++; L += (Math.max(d.data[i], d.data[i + 1], d.data[i + 2]) + Math.min(d.data[i], d.data[i + 1], d.data[i + 2])) / 510; }
+    tex.userData.dyeP = DYE.prep(d.data, n && L / n > 0.82); } // 衣服本來就很淺（ヴィクトリア）：淺色也要染
+  DYE.dye(tex.userData.dyeP, d.data, col); x.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); for (const p of ['flipY', 'colorSpace', 'wrapS', 'wrapT', 'magFilter', 'minFilter', 'anisotropy']) t[p] = tex[p];
+  if (dyeCache.size > 24) { const [k0, t0] = dyeCache.entries().next().value; dyeCache.delete(k0); t0.dispose(); }
+  dyeCache.set(k, t); return t;
+}
+function dyeRig(a, rig = a.rig) {
+  if (!rig) return; const col = dyeOf(a); if (rig.dyed === col) return; rig.dyed = col;
+  rig.vrm.scene.traverse(o => { if (!o.isMesh) return; for (const m of [].concat(o.material)) { if (!DYE_RX.test(m.name)) continue;
+    const U = m.userData.dyeOrig ||= { map: m.map, shade: m.shadeMultiplyTexture, col: m.color.clone(), sc: m.shadeColorFactor && m.shadeColorFactor.clone() };
+    if (/Jersey/.test(m.name)) { if (col === null) { m.color.copy(U.col); U.sc && m.shadeColorFactor.copy(U.sc); } else { m.color.set(col); m.shadeColorFactor && m.shadeColorFactor.set(col).multiplyScalar(0.55); } continue; } // 運動服本來就是單色
+    if (!U.map || !U.map.image) continue;
+    const t = col === null ? U.map : dyeTex(U.map, col); m.map = t; if (U.shade === U.map) m.shadeMultiplyTexture = t; m.needsUpdate = true; m.uniformsNeedUpdate = true; } });
+}
 const RIG_KEEP = 2; // 每個人另外留幾個用過的角色在記憶體（換回去不用重新載入；手機記憶體有限，不多留）
 const rackOf = a => makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined);
 async function rigFor(a, url) { // 拿這個角色：用過的直接拿，沒有才載入
@@ -317,11 +340,11 @@ async function rigMake(a, url, key) {
 function warmRig(a, url) { return rigFor(a, url).catch(() => {}); } // 先在背景準備好（不換上）
 async function putRig(a, url) {
   const token = a.rigToken = (a.rigToken || 0) + 1; // 連續換角色時，只用最後一次選的
-  if (a.rig && a.rigURL === url && a.rig.key === url + (a.side > 0 ? 'b' : 'f')) { a.rig.setRacket(rackOf(a)); return; } // 同一個角色：只換球拍
+  if (a.rig && a.rigURL === url && a.rig.key === url + (a.side > 0 ? 'b' : 'f')) { a.rig.setRacket(rackOf(a)); dyeRig(a); return; } // 同一個角色：只換球拍
   const rig = await rigFor(a, url);
   if (token !== a.rigToken) return;
   rig.setRacket(rackOf(a)); rig.settled = undefined; rig.feet = null; // 球拍顏色可能換過；頭髮、腳步重新歸位
-  if (a.rig === rig) return;
+  dyeRig(a, rig); if (a.rig === rig) return;
   if (a.rig) scene.remove(a.rig.root);
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
@@ -2833,6 +2856,7 @@ $('#shop-tab').addEventListener('click', e => {
     shop.eq[it.kind] = it.id; saveShop(); buildShop();
     if (['racket', 'paint', 'face'].includes(it.kind)) loadMe();
     if (it.kind === 'bg') applyBg();
+    if (it.kind === 'dye') dyeRig(me);
     return;
   }
   if (e.target.closest('button')) return;
@@ -2843,7 +2867,7 @@ window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins,
 // ---------------- 我的角色（「球員」分頁最上面，2026-12-22 使用者要求） ----------------
 // 不另外開 3D 畫面：主選單蓋住比賽畫面時，鏡頭改拍自己的角色，再把畫好的圖貼到卡片裡（場館、球拍都是真的裝備中的）
 var hero = { page: 'char', yaw: -0.75, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
-const HERO_KINDS = ['racket', 'string', 'shoes', 'paint', 'face', 'trail', 'land', 'bg'];
+const HERO_KINDS = ['racket', 'string', 'shoes', 'dye', 'paint', 'face', 'trail', 'land', 'bg'];
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
 const heroOn = () => hero.page === 'char' && !skPrev && !homeEl.classList.contains('hidden') && !homeEl.querySelector('[data-tab="mine"].tab').hidden && !!me.rig;
 const meBtns = () => [...document.querySelector('.seg[data-k="me"]').querySelectorAll('button')];
@@ -2904,7 +2928,7 @@ $('#charbox').addEventListener('click', e => {
   else if (D.hit) {
     const it = SH.BY[D.hit];
     if (!SH.owns(shop.own, career, it)) { shopKind = it.kind; showTab('shop'); shopSel = it.id; buildShop(); const r = $(`#shopbody [data-id="${it.id}"]`); if (r) r.scrollIntoView({ block: 'center' }); return; } // 還沒有的：直接帶到商店那一件
-    shop.eq[it.kind] = it.id; saveShop(); if (['racket', 'paint', 'face'].includes(it.kind)) loadMe(); if (it.kind === 'bg') applyBg();
+    shop.eq[it.kind] = it.id; saveShop(); if (['racket', 'paint', 'face'].includes(it.kind)) loadMe(); if (it.kind === 'bg') applyBg(); if (it.kind === 'dye') dyeRig(me);
   }
   buildHero();
   if (D.hk && hero.kind) { const T = homeEl.querySelector('.tab[data-tab="mine"]'), a = $('#charbox').getBoundingClientRect(), t = T.getBoundingClientRect(); if (a.bottom > t.bottom || a.top < t.top) T.scrollTop += a.top - t.top - 8; } // 角色和選項一起留在畫面裡
@@ -3022,7 +3046,7 @@ function foeName() {
   return f.map(netNameOf).join('・');
 }
 const netMyName = () => { const i = acctInfo(); return (i && i.signedIn && i.name) ? i.name.slice(0, 12) : '訪客'; };
-const netMyLook = () => { const L = SH.look(shop, career); return { col: L.col, face: L.face, trail: SH.equipped(shop, career, 'trail').col, land: SH.equipped(shop, career, 'land').eff || null }; };
+const netMyLook = () => { const L = SH.look(shop, career); return { col: L.col, face: L.face, trail: SH.equipped(shop, career, 'trail').col, land: SH.equipped(shop, career, 'land').eff || null, dye: SH.equipped(shop, career, 'dye').col }; };
 // 各自配：這場用選好的能力、裝備（單打才有絕招）
 function netOwn() { return !!(online() && NETM.room && NETM.room.rules.mode === 'own' && NETM.load); }
 function netGv(a, k) { const L = a === me ? NETM.load : a.netLoad; return L ? ((L.pts[k] || 0) - 10) / 10 + NL.gearFx(L, k) : 0; }
@@ -3338,7 +3362,7 @@ function netPlace(a, i, R) { // 第 i 格放在這支手機的哪個角色
   const load = !isCpu && S.load ? NL.clean(S.load, netEq()) : null;
   a.netLoad = load && R.rules.mode === 'own' ? load : null; if (a.netLoad && roomKind(R) === 'double') a.netLoad.sk = [];
   a.netLook = load ? NL.lookOf(load) : info && info.look && info.look.col ? info.look : null;
-  a.netChar = info ? info.me : null;
+  a.netChar = info ? info.me : null; a.netDye = info && info.look ? info.look.dye ?? null : null; // 衣服顏色：外觀只用自己買的，所以照房間裡報的
 }
 function netStart(sync) {
   const R = NETM.room, D = roomKind(R) === 'double';
