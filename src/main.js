@@ -25,9 +25,9 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- 設定 ----------------
-const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, skMode: 0, skFx: 2, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, skMode: 0, skFx: 2, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, outfit: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
-try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {}
+try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {} normMe();
 let carNow = null; // 正在打的生涯比賽 { m: 那一場, c: 任務計數, st: 連得幾分 }；這時 tourKeep 也有值（設定一樣先收著）
 let tourKeep = null; // 打錦標賽時，比賽設定暫時換成這一場的；原本的先收在這裡，存檔和同步都用原本的
 const ownSettings = () => (tourKeep ? { ...settings, ...tourKeep } : settings);
@@ -286,7 +286,9 @@ let playerURL = 'models/player.vrm';
 let SPORT_URL = 'models/player_sport2_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const HAYATE_URL = 'models/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
 const charURL = id => (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const meId = () => (settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0);
+const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服']] }; // 同一個人的不同衣服（2026-12-23 使用者：貓耳其實是兩套衣服）；模型編號 5＝貓耳的運動服
+function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
+const meId = () => { normMe(); const c = settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0; return c === 0 && settings.outfit === 5 ? 5 : c; };
 const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
@@ -329,6 +331,7 @@ async function rigMake(a, url, key) {
   const vrm = await loadVRM(url).catch(async e => { const n = /^models\/(cc0_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
   if (C.has(key)) return C.get(key); // 同時載了兩次
   const rig = new Rig(vrm, rackOf(a), a.side > 0 ? -1 : 1); rig.key = key; C.set(key, rig);
+  dyeRig(a, rig); // 衣服顏色也在背景先染好（不然第一次換到這個角色又要等）
   try { const T = new Set(); rig.root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v && v.isTexture) T.add(v); }); // 貼圖先送進顯示卡、著色器先編好，第一次出現才不會卡
     for (const t of T) renderer.initTexture(t); await renderer.compileAsync(rig.root, camera, scene);
     if (!rig.root.parent) { const rt = rigMake.rt ||= new THREE.WebGLRenderTarget(4, 4), prev = renderer.getRenderTarget(); scene.add(rig.root); renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(prev); scene.remove(rig.root); } // 描邊也先建好（畫在看不到的小畫布上）
@@ -2867,10 +2870,14 @@ window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins,
 // ---------------- 我的角色（「球員」分頁最上面，2026-12-22 使用者要求） ----------------
 // 不另外開 3D 畫面：主選單蓋住比賽畫面時，鏡頭改拍自己的角色，再把畫好的圖貼到卡片裡（場館、球拍都是真的裝備中的）
 var hero = { page: 'char', yaw: -0.75, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
-const HERO_KINDS = ['racket', 'string', 'shoes', 'dye', 'paint', 'face', 'trail', 'land', 'bg'];
+const HERO_TABS = [['wear', '穿搭', ['outfit', 'dye']], ['gear', '裝備', ['racket', 'string', 'shoes']], ['look', '球拍與場地', ['paint', 'face', 'trail', 'land', 'bg']]];
+const outfitsOf = c => OUTFITS[c] || [[c, '原本的衣服']]; // [模型編號, 名字]
+const OUTFIT_TH = v => `<svg class="th" viewBox="0 0 40 40">${v === 5 ? '<path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="#2f8fe8" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>' : '<path d="M13 5l-8 7 4 6 4-3v20h14V15l4 3 4-6-8-7-7 9z" fill="#8b8f99" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 23h14" stroke="#2a2d34" stroke-width="3"/>'}</svg>`;
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
 const heroOn = () => hero.page === 'char' && !skPrev && !homeEl.classList.contains('hidden') && !homeEl.querySelector('[data-tab="mine"].tab').hidden && !!me.rig;
 const meBtns = () => [...document.querySelector('.seg[data-k="me"]').querySelectorAll('button')];
+const meChar = () => { const i = meId(); return i === 5 ? 0 : i; }; // 現在是哪個人（貓耳的兩套衣服算同一個）
+const urlOfChar = v => charURL(v === 0 && settings.outfit === 5 ? 5 : v);
 function heroStage() { // render() 裡、畫之前：只留自己，站在中場面向鏡頭
   const keep = [[shuttleMesh, shuttleMesh.visible], [trail, trail.visible], [groundMark, groundMark.visible], [innerRing, innerRing.visible], [outerRing, outerRing.visible]];
   for (const a of [cpu, mate, cpu2]) { const o = a.rig ? a.rig.root : a.mesh; if (o) keep.push([o, o.visible]); }
@@ -2890,19 +2897,22 @@ function buildHero() {
   const lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col }, left = GR.pointsOf(growLv().lv) - GR.used(grow.pts);
   document.querySelectorAll('#ptabs [data-p]').forEach(b => { b.classList.toggle('on', b.dataset.p === hero.page); if (b.dataset.p === 'grow') b.classList.toggle('dot', left > 0); });
   $('#charbox').hidden = hero.page !== 'char'; $('#growbox').hidden = hero.page !== 'grow';
-  const id = meId(), nm = meBtns().find(b => +b.dataset.v === id), K = hero.kind;
+  const id = meChar(), nm = meBtns().find(b => +b.dataset.v === id), K = hero.kind;
   $('#heroname').textContent = hero.busy ? '換角色中…' : nm ? nm.textContent : '';
-  if (!K) { // 只看：8 格裝備，點哪一格就換哪一格
-    $('#heroslots').innerHTML = `<div class="hgrid">${HERO_KINDS.map(k => { const it = SH.equipped(shop, career, k); return `<button class="hs" data-hk="${k}" aria-label="換${kindName(k)}，現在是${it.t}">${SH.thumb(it, lk)}<small>${kindName(k)}</small><b>${it.t}</b></button>`; }).join('')}</div><p class="dim htip">點一格就能換</p>`;
+  const OF = outfitsOf(id), oNow = OF.find(o => o[0] === meId()) || OF[0];
+  if (!K) { // 只看：分三組，點哪一格就換哪一格
+    const T = HERO_TABS.find(t => t[0] === hero.tab) || HERO_TABS[0];
+    const cell = k => { if (k === 'outfit') return `<button class="hs" data-hk="outfit" aria-label="換衣服，現在是${oNow[1]}">${OUTFIT_TH(oNow[0])}<small>衣服</small><b>${oNow[1]}</b></button>`; const it = SH.equipped(shop, career, k); return `<button class="hs" data-hk="${k}" aria-label="換${kindName(k)}，現在是${it.t}">${SH.thumb(it, lk)}<small>${kindName(k)}</small><b>${it.t}</b></button>`; };
+    $('#heroslots').innerHTML = `<div class="htabs">${HERO_TABS.map(t => `<button data-ht="${t[0]}" class="${t === T ? 'on' : ''}">${t[1]}</button>`).join('')}</div><div class="hgrid">${T[2].map(cell).join('')}</div><p class="dim htip">點一格就能換</p>`;
     return;
   }
-  const eq = K === 'me' ? null : SH.equipped(shop, career, K), items = K === 'me' ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
-  const cards = K === 'me'
+  const sp = K === 'me' || K === 'outfit', eq = sp ? null : SH.equipped(shop, career, K), items = sp ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
+  const cards = K === 'outfit' ? OF.map(([v, t]) => `<button class="hc ${v === oNow[0] ? 'on' : ''}" data-hof="${v}">${OUTFIT_TH(v)}<b>${t}</b><small>${v === oNow[0] ? '使用中' : '已擁有'}</small></button>`) : K === 'me'
     ? meBtns().map(b => `<button class="hc tx ${+b.dataset.v === id ? 'on' : ''}" data-hme="${b.dataset.v}" ${b.disabled ? 'disabled' : ''}><b>${b.textContent}</b>${b.disabled ? '<small>打贏全國冠軍</small>' : +b.dataset.v === id ? '<small>使用中</small>' : ''}</button>`)
     : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === eq ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
   const fx = eq ? SH.fxList(K === 'string' ? SH.stringFx(eq, grow.pts.pow) : eq.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') : '';
   const old = $('#heroslots .hstrip'), x = old && old.dataset.k === K ? old.scrollLeft : null;
-  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip ${K === 'me' ? 'all' : ''}" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
+  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : K === 'outfit' ? '衣服' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip ${K === 'me' ? 'all' : ''}" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : K === 'outfit' ? `<span class="dim">${OF.length > 1 ? '同一個人的不同衣服；衣服顏色照「衣服顏色」那一格' : '這個角色目前只有一套衣服，之後會再加'}</span>` : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
   const st = $('#heroslots .hstrip'), on = st.querySelector('.on'); // 換了之後停在原來的位置；剛打開時捲到使用中的那個
   st.scrollLeft = x !== null ? x : on ? on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2 : 0;
 }
@@ -2914,15 +2924,17 @@ async function heroMe(v) { // 換角色（跟「比賽」分頁的「我的角�
 }
 async function heroWarm() { // 換好之後，在背景把左右兩個角色先準備好（按 ‹ › 就不用等）
   if (hero.busy || !heroOn()) return;
-  const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(meId());
-  const nb = [L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]].map(charURL); me.rigKeep = new Set(nb.map(u => u + (me.side > 0 ? 'b' : 'f')));
+  const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(meChar());
+  const nb = [L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]].map(urlOfChar); me.rigKeep = new Set(nb.map(u => u + (me.side > 0 ? 'b' : 'f')));
   for (const u of nb) { if (hero.busy || !heroOn()) return; await warmRig(me, u); }
 }
 $('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
 $('#charbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
-  if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meId()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
+  if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meChar()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
   if (D.hme) { heroMe(+D.hme); return; }
+  if (D.hof) { settings.outfit = +D.hof; saveSettings(); syncSettingsUI(); buildHero(); loadMe().then(buildHero); return; } // 換衣服（貓耳：浴衣／運動服）
+  if (D.ht) { hero.tab = D.ht; hero.kind = null; buildHero(); return; }
   if (D.hx) hero.kind = null;
   else if (D.hk) hero.kind = hero.kind === D.hk ? null : D.hk;
   else if (D.hit) {
@@ -3376,7 +3388,7 @@ function netStart(sync) {
   if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k];
   Object.assign(settings, ov); diffCache.clear();
   NETM.actors = {};
-  for (const a of [me, mate, cpu, cpu2]) { a.slot = -1; a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.human = a === me; }
+  for (const a of [me, mate, cpu, cpu2]) { a.slot = -1; a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.netDye = null; a.human = a === me; }
   netPlace(me, NETM.slot, R); netPlace(cpu, foes[0], R);
   if (D) { netPlace(mate, mateSlot, R); netPlace(cpu2, foes[1], R); }
   NETM.playing = true; NETM.picking = false; NETM.leaveAsk = 0; NETM.fired = []; NETM.ended = false;
@@ -3428,7 +3440,7 @@ function netLeave() { // 回主選單：斷線、角色換回電腦
   N.send('bye');
   setTimeout(() => N.close(), 150);
   const wasPlay = NETM.playing || NETM.ended; NETM.playing = false; NETM = null; netFreeze(false); if (phase === 'netwait') phase = 'point';
-  for (const a of [me, mate, cpu, cpu2]) { a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.posOff = null; a.slot = -1; a.human = a === me; }
+  for (const a of [me, mate, cpu, cpu2]) { a.remote = false; a.netCpu = false; a.netName = null; a.netLoad = null; a.netLook = null; a.netDye = null; a.posOff = null; a.slot = -1; a.human = a === me; }
   $('#again').style.display = '';
   if (wasPlay) { loadMe(); applyBg(); skReset(); }
   loadOpponent(); mate.rigURL = cpu2.rigURL = ''; // 對手和雙打的角色換回電腦的
@@ -3524,7 +3536,7 @@ $('#nbody').addEventListener('click', async e => {
     if (code.length !== 4) { NETM = netNew(); NETM.err = '房號是 4 個數字'; buildOnline(); return; }
     NETM = netNew(); NETM.code = code; buildOnline(); await N.join(code, N_HANDLERS); buildOnline();
   }
-  if (n === 'cancel') { N.send('bye'); setTimeout(() => N.close(), 100); NETM = null; for (const a of [cpu, mate, cpu2]) { a.netLook = null; } loadOpponent(); mate.rigURL = cpu2.rigURL = ''; buildOnline(); }
+  if (n === 'cancel') { N.send('bye'); setTimeout(() => N.close(), 100); NETM = null; for (const a of [cpu, mate, cpu2]) { a.netLook = null; a.netDye = null; } loadOpponent(); mate.rigURL = cpu2.rigURL = ''; buildOnline(); }
   if (n === 'share') {
     const url = `${/github\.io$/.test(location.hostname) ? location.origin + location.pathname : 'https://yoe2318.github.io/badminton-story/'}?room=${N.NET.code}`, text = `來跟我打羽球物語！房號 ${N.NET.code}`; // 私人版開的房間：朋友用正式版的網址加入
     try { if (navigator.share) await navigator.share({ title: '羽球物語', text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); b.textContent = '已複製連結'; } } catch (e2) {}
@@ -4197,9 +4209,9 @@ if (!SBX) initAccount({
     if (R.settings) {
       const prevMe = settings.me, prevOpp = settings.opp, prevMode = settings.mode;
       if (tourKeep) for (const k in tourKeep) if (k in R.settings) { tourKeep[k] = R.settings[k]; delete R.settings[k]; } // 正在打錦標賽：比賽設定先不動
-      Object.assign(settings, R.settings); settings.demo = 0; saveSettingsLocal();
+      Object.assign(settings, R.settings); normMe(); settings.demo = 0; saveSettingsLocal();
       diffCache.clear(); syncSettingsUI(); updateScore(); applySound(); setHint();
-      if (settings.me !== prevMe) loadMe();
+      loadMe(); // 角色或衣服可能換了（同一個角色只換拍子，很快）
       if (settings.opp !== prevOpp) loadOpponent();
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
