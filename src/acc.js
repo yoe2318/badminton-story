@@ -219,7 +219,7 @@ const KIT = {
           const ry = rimY(dx, dz);
           if (y > 1) { y2 = apexY + (y - 1) * s; d2 = d * s; } // 鈕扣
           else if (y >= 0) { y2 = ry + y * (apexY - ry); d2 = shellR(y2, dx, dz) + (d - capE(th) * capDome(y)) * s; }
-          else { y2 = ry + y * s; d2 = shellR(ry, dx, dz) + (d - capE(th)) * s; } // 帽簷、帽沿以下
+          else { const bk = /Brim/.test(T.name) ? 0.68 : 1; y2 = ry + y * s * (bk < 1 ? 0.85 : 1); d2 = shellR(ry, dx, dz) + (d - capE(th)) * s * bk; } // 帽簷、帽沿以下（帽簷短一點：動漫角色頭大，照真實比例會太長；2026-12-23 使用者）
           P.setXYZ(i, M.c.x + dx * d2, y2, M.c.z + dz * d2);
         }
         if (M.ears.length && g.index) { const I = g.index.array, out2 = []; for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0, cz = 0; for (let q = 0; q < 3; q++) { cx += P.getX(I[t + q]); cy += P.getY(I[t + q]); cz += P.getZ(I[t + q]); } cx /= 3; cy /= 3; cz /= 3;
@@ -269,12 +269,13 @@ const KIT = {
     const P = [], I = [], U = [], add = (a, b, c2, d, uq = [[0, 0], [1, 0], [1, 1], [0, 1]]) => { const o = P.length / 3; P.push(...a, ...b, ...c2, ...d); U.push(...uq.flat()); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
     const ENDS = {};
     for (const s of [-1, 1]) { // 兩端：從前面左右兩邊的管子底下，貼著胸口往下
-      const k = ((Math.round(s * BINS * 0.08)) % BINS + BINS) % BINS, c0 = cen[k], d = c0.d, w = M.unit * 0.32, Lh = M.unit * 1.0, side = V(d.z, 0, -d.x).multiplyScalar(w / 2), th = M.unit * 0.07, pts = [];
-      for (let i = 0; i <= 5; i++) { const yy = c0.y - tr * 0.5 - Lh * i / 5, Rb = ring(M.body, C, yy, M.unit * 0.08, M.f, M.unit * 1.8, null, false), rr = Math.max(c0.r - tr * 0.3, Rb ? rAt(Rb, d.x, d.z) + M.unit * 0.02 : 0); pts.push(V(C.x + d.x * rr, yy, C.z + d.z * rr)); }
+      const k = ((Math.round(s * BINS * 0.08)) % BINS + BINS) % BINS, c0 = cen[k], d = c0.d, w = M.unit * 0.34, Lh = M.unit * 2.5, NE = 12, side = V(d.z, 0, -d.x).multiplyScalar(w / 2), th = M.unit * 0.07, pts = [];
+      let prev = c0.r - tr * 0.3; // 垂下來的路徑：貼著胸口往下，過了胸口最高點就直直掉（布受重力，不會再往肚子貼回去）
+      for (let i = 0; i <= NE; i++) { const yy = c0.y - tr * 0.5 - Lh * i / NE, Rb = ring(M.body, C, yy, M.unit * 0.08, M.f, M.unit * 1.8, null, false), rb = Rb ? rAt(Rb, d.x, d.z) + M.unit * 0.02 : 0, rr = Math.max(rb, prev - M.unit * 0.015 * (i > 0)); prev = rr; pts.push(V(C.x + d.x * rr, yy, C.z + d.z * rr)); }
       ENDS[s] = { pts, side, d, th };
-      for (let i = 0; i < 5; i++) { const a = pts[i], b = pts[i + 1], q = (p, sg, o) => [p.x + side.x * sg + d.x * o, p.y, p.z + side.z * sg + d.z * o], v0 = i / 5, v1 = (i + 1) / 5;
+      for (let i = 0; i < NE; i++) { const a = pts[i], b = pts[i + 1], q = (p, sg, o) => [p.x + side.x * sg + d.x * o, p.y, p.z + side.z * sg + d.z * o], v0 = i / NE, v1 = (i + 1) / NE;
         add(q(a, -1, th), q(a, 1, th), q(b, 1, th), q(b, -1, th), [[0, v0], [1, v0], [1, v1], [0, v1]]); add(q(a, 1, 0), q(a, -1, 0), q(b, -1, 0), q(b, 1, 0)); add(q(a, 1, 0), q(b, 1, 0), q(b, 1, th), q(a, 1, th)); add(q(a, -1, th), q(b, -1, th), q(b, -1, 0), q(a, -1, 0)); }
-      const z = pts[5], q2 = (sg, o) => [z.x + side.x * sg + d.x * o, z.y, z.z + side.z * sg + d.z * o]; add(q2(-1, 0), q2(1, 0), q2(1, th), q2(-1, th));
+      const z = pts[NE], q2 = (sg, o) => [z.x + side.x * sg + d.x * o, z.y, z.z + side.z * sg + d.z * o]; add(q2(-1, 0), q2(1, 0), q2(1, th), q2(-1, th));
     }
     const near = p => { const dx = p.x - C.x, dz = p.z - C.z, c = cen[binOf(a0, dx, dz)], vr = Math.hypot(dx, dz) - c.r, vy = p.y - c.y; return [c, vr, vy, Math.hypot(vr, vy / 0.85)]; };
     const bone = M.hb('upperChest') || M.hb('chest'), m = M.unit * 0.05, endsG = geo(P, I, U);
@@ -284,7 +285,7 @@ const KIT = {
     if (useTpl('towel')) { const af = Math.atan2(M.f.x, M.f.z), k2 = tr / 0.22; // Blender 的毛巾：管子沿著量到的那一圈（中心半徑 1、管半徑 0.22）；兩端（寬 1、長 3）沿著胸前的路徑
       const cAt = th => { const t = ((((th - a0) / (2 * Math.PI)) % 1) + 1) % 1 * BINS, k = Math.floor(t) % BINS, u = t - Math.floor(t), A = cen[k], B = cen[(k + 1) % BINS]; return [A.r * (1 - u) + B.r * u, A.y * (1 - u) + B.y * u]; };
       const ms = tplMesh('towel', () => mat.main, (x, yy, z, T) => {
-        if (/End/.test(T.name)) { const E = ENDS[/EndL/.test(T.name) ? -1 : 1], t = Math.min(1, Math.max(0, -yy / 3)) * 5, i = Math.min(4, Math.floor(t)), p = E.pts[i].clone().lerp(E.pts[i + 1], t - i), o = E.th * (0.5 + z / 0.22);
+        if (/End/.test(T.name)) { const E = ENDS[/EndL/.test(T.name) ? -1 : 1], N = E.pts.length - 1, t = Math.min(1, Math.max(0, -yy / 3)) * N, i = Math.min(N - 1, Math.floor(t)), p = E.pts[i].clone().lerp(E.pts[i + 1], t - i), o = E.th * (0.5 + z / 0.22);
           return [p.x + E.side.x * 2 * x + E.d.x * o - piv.x, p.y - piv.y, p.z + E.side.z * 2 * x + E.d.z * o - piv.z]; }
         const th = af + Math.atan2(x, z), [r, cy] = cAt(th), ea = Math.atan2(yy, Math.hypot(x, z) - 1), d2 = r + Math.cos(ea) * tr; return [C.x + Math.sin(th) * d2, cy + Math.sin(ea) * tr * 0.85, C.z + Math.cos(th) * d2]; }); // 剖面用正圓（範本上的皺看起來像鋸齒）
       const g = new THREE.Group(); ms.filter(m => /End/.test(m.name)).forEach(m => g.add(m));

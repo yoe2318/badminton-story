@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1380';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1380';
-import { attachGesture, chargeOf } from './gesture.js?v=1380';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1380';
-import * as DYE from './dye.js?v=1380';
-import * as ACCS from './acc.js?v=1380';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1380';
-import { buildArena } from './arena.js?v=1380';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1380';
-import * as TN from './tourney.js?v=1380';
-import { drawBracket, matchAt } from './bracket.js?v=1380';
-import * as GR from './growth.js?v=1380';
-import * as CR from './career.js?v=1380';
-import * as AC from './achieve.js?v=1380';
-import * as SH from './shop.js?v=1380';
-import * as SK from './skill.js?v=1380';
-import * as DY from './daily.js?v=1380';
-import * as N from './net.js?v=1380';
-import * as NL from './netload.js?v=1380';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1380';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1390';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1390';
+import { attachGesture, chargeOf } from './gesture.js?v=1390';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1390';
+import * as DYE from './dye.js?v=1390';
+import * as ACCS from './acc.js?v=1390';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1390';
+import { buildArena } from './arena.js?v=1390';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1390';
+import * as TN from './tourney.js?v=1390';
+import { drawBracket, matchAt } from './bracket.js?v=1390';
+import * as GR from './growth.js?v=1390';
+import * as CR from './career.js?v=1390';
+import * as AC from './achieve.js?v=1390';
+import * as SH from './shop.js?v=1390';
+import * as SK from './skill.js?v=1390';
+import * as DY from './daily.js?v=1390';
+import * as N from './net.js?v=1390';
+import * as NL from './netload.js?v=1390';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1390';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -2061,6 +2061,7 @@ function openHome(tab = 'match') {
   showTab(tab); homeEl.classList.remove('hidden'); skUI(true);
 }
 function showTab(tab) {
+  if (typeof hero !== 'undefined' && Object.keys(SH.TRIAL).length) heroUntry(); // 離開角色頁：試穿的換回來
   homeEl.querySelectorAll('.tab').forEach(t => { t.hidden = t.dataset.tab !== tab; });
   homeEl.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === (tab === 'online' ? 'match' : tab === 'machine' ? 'practice' : tab === 'tour' || tab === 'career' ? 'events' : tab === 'ach' ? 'mine' : tab)));
   if (tab === 'machine') buildMachineUI();
@@ -2841,7 +2842,9 @@ const earnedCoins = () => SH.earned({
 const coins = () => (SBX ? 999999 : Math.max(0, earnedCoins() - SH.spent(shop.own)));
 let shopKind = 'racket', shopSel = null, shopAsk = null;
 const canTry = it => ['racket', 'paint', 'face', 'trail', 'bg'].includes(it.kind) || !!it.eff;
-function gearDiff(it) { // 換上後整套裝備的效果怎麼變（只列有變的）
+function gearDiff(it) { // 換上後整套裝備的效果怎麼變（只列有變的）；跟「真的穿著的」比（試穿的不算）
+  const T = { ...SH.TRIAL }; for (const k in T) delete SH.TRIAL[k]; try { return gearDiff0(it); } finally { Object.assign(SH.TRIAL, T); } }
+function gearDiff0(it) {
   if (!['racket', 'string', 'shoes'].includes(it.kind) || SH.equipped(shop, career, it.kind) === it) return '';
   const own = { ...shop.own, [it.id]: 1 }, car = it.need ? { ...career, [it.need]: { w: 1 } } : career, S2 = { own, eq: { ...shop.eq, [it.kind]: it.id } };
   const rows = ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp'].map(k => [k, SH.gear(shop, career, k, grow.pts.pow), SH.gear(S2, car, k, grow.pts.pow)]).filter(([, a, b]) => Math.abs(a - b) > 0.005);
@@ -2894,8 +2897,10 @@ window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins,
 
 // ---------------- 我的角色（「球員」分頁最上面，2026-12-22 使用者要求） ----------------
 // 不另外開 3D 畫面：主選單蓋住比賽畫面時，鏡頭改拍自己的角色，再把畫好的圖貼到卡片裡（場館、球拍都是真的裝備中的）
-var hero = { page: 'char', yaw: -0.75, kind: null, busy: 0 }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
+var hero = { page: 'char', yaw: -0.75, kind: null, busy: 0, ask: null }; // kind＝正在換哪一種（null＝只看；'me'＝角色）
 const HERO_TABS = [['wear', '穿搭', ['outfit', 'dye', 'hat', 'wrist', 'eye', 'neck']], ['gear', '裝備', ['racket', 'string', 'shoes']], ['look', '球拍與場地', ['paint', 'face', 'trail', 'land', 'bg']]];
+const heroApply = k => { if (['racket', 'paint', 'face'].includes(k)) loadMe(); if (k === 'bg') applyBg(); if (k === 'dye') dyeRig(me); if (ACC_KINDS.includes(k)) accRig(me); }; // 換了某一種之後，角色和場館跟著變
+function heroUntry() { hero.ask = null; for (const k of Object.keys(SH.TRIAL)) { delete SH.TRIAL[k]; heroApply(k); } } // 試穿的換回原本的（沒買就不留）
 const outfitsOf = c => OUTFITS[c] || [[c, '原本的衣服']]; // [模型編號, 名字]
 const OUTFIT_TH = v => `<svg class="th" viewBox="0 0 40 40">${v === 5 ? '<path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="#2f8fe8" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>' : '<path d="M13 5l-8 7 4 6 4-3v20h14V15l4 3 4-6-8-7-7 9z" fill="#8b8f99" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 23h14" stroke="#2a2d34" stroke-width="3"/>'}</svg>`;
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
@@ -2918,6 +2923,11 @@ function heroStage() { // render() 裡、畫之前：只留自己，站在中場
   heroCv.addEventListener('pointerdown', e => { px = e.clientX; try { heroCv.setPointerCapture(e.pointerId); } catch (x) {} });
   heroCv.addEventListener('pointermove', e => { if (px === null) return; hero.yaw += (e.clientX - px) * 0.012; px = e.clientX; });
   for (const ev of ['pointerup', 'pointercancel']) heroCv.addEventListener(ev, () => { px = null; }); }
+function heroBuy(it) { // 試穿中那一件：價錢和「買下」
+  const c = coins(), open = SH.beat(career, it);
+  const btn = !open ? `<button class="btn main" disabled>${(CR.NEED_T[it.need] || ['打贏生涯第 1 章的隊長'])[0]}才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-hbuy="${it.id}">${hero.ask === it.id ? '確定買？再按一次' : `買下　${COIN}${it.price.toLocaleString()}`}</button>`;
+  return `<div class="hbuy"><span>試穿中・沒買的話，按「完成」或離開就換回原本的</span>${btn}${gearDiff(it)}</div>`;
+}
 function buildHero() {
   const lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col }, left = GR.pointsOf(growLv().lv) - GR.used(grow.pts);
   document.querySelectorAll('#ptabs [data-p]').forEach(b => { b.classList.toggle('on', b.dataset.p === hero.page); if (b.dataset.p === 'grow') b.classList.toggle('dot', left > 0); });
@@ -2931,13 +2941,13 @@ function buildHero() {
     $('#heroslots').innerHTML = `<div class="htabs">${HERO_TABS.map(t => `<button data-ht="${t[0]}" class="${t === T ? 'on' : ''}">${t[1]}</button>`).join('')}</div><div class="hgrid">${T[2].map(cell).join('')}</div><p class="dim htip">點一格就能換</p>`;
     return;
   }
-  const sp = K === 'me' || K === 'outfit', eq = sp ? null : SH.equipped(shop, career, K), items = sp ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
+  const sp = K === 'me' || K === 'outfit', eq = sp ? null : SH.equipped(shop, career, K), real = sp ? null : SH.equipped(shop, career, K, true), tri = !sp && SH.TRIAL[K] ? SH.BY[SH.TRIAL[K]] : null, items = sp ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
   const cards = K === 'outfit' ? OF.map(([v, t]) => `<button class="hc ${v === oNow[0] ? 'on' : ''}" data-hof="${v}">${OUTFIT_TH(v)}<b>${t}</b><small>${v === oNow[0] ? '使用中' : '已擁有'}</small></button>`) : K === 'me'
     ? meBtns().map(b => `<button class="hc tx ${+b.dataset.v === id ? 'on' : ''}" data-hme="${b.dataset.v}" ${b.disabled ? 'disabled' : ''}><b>${b.textContent}</b>${b.disabled ? '<small>打贏全國冠軍</small>' : +b.dataset.v === id ? '<small>使用中</small>' : ''}</button>`)
-    : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === eq ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
+    : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === tri ? '試穿中' : i === real ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
   const fx = eq ? SH.fxList(K === 'string' ? SH.stringFx(eq, grow.pts.pow) : eq.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') : '';
   const old = $('#heroslots .hstrip'), x = old && old.dataset.k === K ? old.scrollLeft : null;
-  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : K === 'outfit' ? '衣服' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip ${K === 'me' ? 'all' : ''}" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : K === 'outfit' ? `<span class="dim">${OF.length > 1 ? '同一個人的不同衣服；衣服顏色照「衣服顏色」那一格' : '這個角色目前只有一套衣服，之後會再加'}</span>` : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}`}</div>`;
+  $('#heroslots').innerHTML = `<div class="hhead"><b>換${K === 'me' ? '角色' : K === 'outfit' ? '衣服' : kindName(K)}</b><button data-hx="1">完成</button></div><div class="hstrip ${K === 'me' ? 'all' : ''}" data-k="${K}">${cards.join('')}</div><div class="hinfo">${K === 'me' ? '' : K === 'outfit' ? `<span class="dim">${OF.length > 1 ? '同一個人的不同衣服；衣服顏色照「衣服顏色」那一格' : '這個角色目前只有一套衣服，之後會再加'}</span>` : `<span class="dim">${eq.d}</span>${fx ? `<div class="fx">${fx}</div>` : ''}${tri ? heroBuy(tri) : ''}`}</div>`;
   const st = $('#heroslots .hstrip'), on = st.querySelector('.on'); // 換了之後停在原來的位置；剛打開時捲到使用中的那個
   st.scrollLeft = x !== null ? x : on ? on.offsetLeft - st.clientWidth / 2 + on.offsetWidth / 2 : 0;
 }
@@ -2953,19 +2963,23 @@ async function heroWarm() { // 換好之後，在背景把左右兩個角色先�
   const nb = [L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]].map(urlOfChar); me.rigKeep = new Set(nb.map(u => u + (me.side > 0 ? 'b' : 'f')));
   for (const u of nb) { if (hero.busy || !heroOn()) return; await warmRig(me, u); }
 }
-$('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
+$('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; heroUntry(); hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
 $('#charbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
   if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meChar()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
   if (D.hme) { heroMe(+D.hme); return; }
   if (D.hof) { settings.outfit = +D.hof; saveSettings(); syncSettingsUI(); buildHero(); loadMe().then(buildHero); return; } // 換衣服（貓耳：浴衣／運動服）
-  if (D.ht) { hero.tab = D.ht; hero.kind = null; buildHero(); return; }
-  if (D.hx) hero.kind = null;
-  else if (D.hk) hero.kind = hero.kind === D.hk ? null : D.hk;
+  if (D.hbuy) { // 試穿中的直接買（按兩次確定，跟商店一樣）
+    const it = SH.BY[D.hbuy]; if (!it || SH.owns(shop.own, career, it) || !SH.beat(career, it) || coins() < it.price) { buildHero(); return; }
+    if (hero.ask !== it.id) { hero.ask = it.id; buildHero(); return; }
+    hero.ask = null; shop.own[it.id] = Date.now(); shop.eq[it.kind] = it.id; delete SH.TRIAL[it.kind]; saveShop(); popup('買到了', it.t, '#2f8fe8'); buildHero(); return; }
+  if (D.ht) { heroUntry(); hero.tab = D.ht; hero.kind = null; buildHero(); return; }
+  if (D.hx) { heroUntry(); hero.kind = null; }
+  else if (D.hk) { heroUntry(); hero.kind = hero.kind === D.hk ? null : D.hk; }
   else if (D.hit) {
-    const it = SH.BY[D.hit];
-    if (!SH.owns(shop.own, career, it)) { shopKind = it.kind; showTab('shop'); shopSel = it.id; buildShop(); const r = $(`#shopbody [data-id="${it.id}"]`); if (r) r.scrollIntoView({ block: 'center' }); return; } // 還沒有的：直接帶到商店那一件
-    shop.eq[it.kind] = it.id; saveShop(); if (['racket', 'paint', 'face'].includes(it.kind)) loadMe(); if (it.kind === 'bg') applyBg(); if (it.kind === 'dye') dyeRig(me); if (ACC_KINDS.includes(it.kind)) accRig(me);
+    const it = SH.BY[D.hit]; hero.ask = null;
+    if (!SH.owns(shop.own, career, it)) { if (SH.TRIAL[it.kind] === it.id) delete SH.TRIAL[it.kind]; else SH.TRIAL[it.kind] = it.id; heroApply(it.kind); buildHero(); return; } // 還沒有的：直接穿上去試（再按一次脫掉）；要買在下面按
+    delete SH.TRIAL[it.kind]; shop.eq[it.kind] = it.id; saveShop(); heroApply(it.kind);
   }
   buildHero();
   if (D.hk && hero.kind) { const T = homeEl.querySelector('.tab[data-tab="mine"]'), a = $('#charbox').getBoundingClientRect(), t = T.getBoundingClientRect(); if (a.bottom > t.bottom || a.top < t.top) T.scrollTop += a.top - t.top - 8; } // 角色和選項一起留在畫面裡

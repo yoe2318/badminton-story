@@ -95,7 +95,8 @@ export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 export const BASE = { racket: 'r0', string: 's0', shoes: 'h0', trail: 't0', paint: 'p0', face: 'f0', land: 'l0', bg: 'b0', dye: 'd0', hat: 'hd0', wrist: 'wb0', eye: 'gl0', neck: 'tw0' };
 export const beat = (career, it) => !it.need || !!(career[it.need] || {}).w;
 export const owns = (own, career, it) => (it.gift ? beat(career, it) : it.price === 0 || !!own[it.id]);
-export const equipped = (S, career, kind) => { const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
+export const TRIAL = {}; // 角色頁試穿中的（種類 → id）：只改畫面，不存、不上傳、不算擁有
+export const equipped = (S, career, kind, real) => { if (!real && TRIAL[kind] && BY[TRIAL[kind]]) return BY[TRIAL[kind]]; const it = BY[(S.eq || {})[kind]]; return it && it.kind === kind && owns(S.own, career, it) ? it : BY[BASE[kind]]; };
 // 高磅扣的力量：自己力量越高扣越少（10 點以下照扣、20 點只扣一半；2026-12-01 使用者要求，跟現實一樣揮拍快的人用高磅球速不太掉）
 export const stringFx = (it, pow) => ((it.fx || {}).pow < 0 ? { ...it.fx, pow: it.fx.pow * (1 - 0.5 * Math.max(0, Math.min(1, ((pow || 0) - 10) / 10))) } : it.fx || {});
 export const gear = (S, career, k, pow = 0) => ['racket', 'string', 'shoes'].reduce((s, kind) => { const it = equipped(S, career, kind); return s + ((kind === 'string' ? stringFx(it, pow) : it.fx || {})[k] || 0); }, 0);
