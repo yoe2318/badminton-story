@@ -1,32 +1,32 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1410';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1410';
-import { attachGesture, chargeOf } from './gesture.js?v=1410';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1410';
-import * as DYE from './dye.js?v=1410';
-import * as ACCS from './acc.js?v=1410';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1410';
-import { buildArena } from './arena.js?v=1410';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1410';
-import * as TN from './tourney.js?v=1410';
-import { drawBracket, matchAt } from './bracket.js?v=1410';
-import * as GR from './growth.js?v=1410';
-import * as CR from './career.js?v=1410';
-import * as AC from './achieve.js?v=1410';
-import * as SH from './shop.js?v=1410';
-import * as SK from './skill.js?v=1410';
-import * as DY from './daily.js?v=1410';
-import * as N from './net.js?v=1410';
-import * as NL from './netload.js?v=1410';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1410';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1420';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1420';
+import { attachGesture, chargeOf } from './gesture.js?v=1420';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1420';
+import * as DYE from './dye.js?v=1420';
+import * as ACCS from './acc.js?v=1420';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1420';
+import { buildArena } from './arena.js?v=1420';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1420';
+import * as TN from './tourney.js?v=1420';
+import { drawBracket, matchAt } from './bracket.js?v=1420';
+import * as GR from './growth.js?v=1420';
+import * as CR from './career.js?v=1420';
+import * as AC from './achieve.js?v=1420';
+import * as SH from './shop.js?v=1420';
+import * as SK from './skill.js?v=1420';
+import * as DY from './daily.js?v=1420';
+import * as N from './net.js?v=1420';
+import * as NL from './netload.js?v=1420';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1420';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // ---------------- 設定 ----------------
-const settings = { target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, skMode: 0, skFx: 2, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, outfit: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+const settings = { outfit7: 7, target: 11, diff: 1, slow: 0, ring: 1, demo: 0, assist: 1, cam: 0, pers: 0, opp: 0, games: 1, stamina: 0, growQ: 0, skMode: 0, skFx: 2, racket: 0, mateWho: 0, mode: 1, sound: 1, crowd: 1, call: 1, me: 0, outfit: 0, hawk: 1, vol: 3, squeak: 1, vib: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
 const DEFAULTS = JSON.parse(JSON.stringify(settings));
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {} normMe();
 let carNow = null; // 正在打的生涯比賽 { m: 那一場, c: 任務計數, st: 連得幾分 }；這時 tourKeep 也有值（設定一樣先收著）
@@ -287,10 +287,18 @@ let playerURL = 'models/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
 let SPORT_URL = 'models/player_sport2_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
 const HAYATE_URL = 'models/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
-const charURL = id => (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 ? OPP_MODELS[id - 1] : playerURL);
-const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服']] }; // 同一個人的不同衣服（2026-12-23 使用者：貓耳其實是兩套衣服）；模型編號 5＝貓耳的運動服
+// 7＝青（2026-12-23 照使用者的插圖做：白髮貓耳、圓框眼鏡；tools/make_ao.py）、8＝玄（VRoid β 版 CC0 範本 HairSample_Male，縮貼圖成 cc0_H.vrm）
+// 模型編號（同一個人的不同衣服各有一個編號）：50～53＝貓耳穿青的那幾套；7、70～73＝青的五套
+const MODELS = { 7: 'models/ao_knit1.vrm', 70: 'models/ao_jacket1.vrm', 71: 'models/ao_hoodie1.vrm', 72: 'models/ao_hoodie_s1.vrm', 73: 'models/ao_plain1.vrm', 50: 'models/cat_knit1.vrm', 51: 'models/cat_jacket1.vrm', 52: 'models/cat_hoodie1.vrm', 53: 'models/cat_hoodie_s1.vrm', 8: 'models/cc0_H.vrm' };
+const charURL = id => (globalThis.__aoURL && id === 7 ? globalThis.__aoURL : MODELS[id] || (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 && id <= 4 ? OPP_MODELS[id - 1] : playerURL));
+// 同一個人的不同衣服（2026-12-23 使用者：衣服大家都能換——先做青＋貓耳；青預設高領麻花針織）
+const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服'], [50, '高領麻花針織'], [51, '運動外套'], [52, '帽 T（長袖）'], [53, '帽 T（短袖）']], 7: [[7, '高領麻花針織'], [70, '運動外套'], [71, '帽 T（長袖）'], [72, '帽 T（短袖）'], [73, '素面運動服']] };
+const OUT_KEY = { 0: 'outfit', 7: 'outfit7' }; // 每個人穿哪一套記在哪個設定
+const GENDER = { 0: 'm', 1: 'f', 2: 'f', 3: 'f', 4: 'f', 6: 'm', 7: 'm', 8: 'm' }; // 性別（2026-12-23 使用者決定；五個比賽項目用）
+const personOf = id => { for (const [c, L] of Object.entries(OUTFITS)) if (L.some(o => o[0] === id)) return +c; return id; }; // 模型編號 → 是哪個人
+const outfitModel = c => { const k = OUT_KEY[c], L = OUTFITS[c]; if (!k) return c; const v = settings[k]; return L.some(o => o[0] === v) ? v : L[0][0]; };
 function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
-const meId = () => { normMe(); const c = settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0; return c === 0 && settings.outfit === 5 ? 5 : c; };
+const meId = () => { normMe(); const c = settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0; return outfitModel(c); };
 const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
@@ -299,7 +307,7 @@ var NETM = null, visOff = null; // 連線對打的狀態（企劃 §13.8）；vi
 const ROOM_Q = (() => { try { const r = new URLSearchParams(location.search).get('room'); return /^\d{4}$/.test(r || '') ? r : ''; } catch (e) { return ''; } })(); // 朋友的分享連結 ?room=1234
 var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
 // 衣服顏色：染上衣（洋裝整件）。原本的貼圖收在 userData，換回原色就放回去；同一張貼圖同一個顏色只染一次
-const DYE_RX = /Tops|Onepice|Jersey_Shirt/, dyeCache = new Map();
+const DYE_RX = /Tops|Onepice|Jersey_Shirt|Ao_(Knit|Rib|Jacket|JacketSleeve|Hoodie|HoodieRib|HoodiePocket|Plain)_CLOTH/, dyeCache = new Map();
 const dyeOf = a => (a === me ? SH.equipped(shop, career, 'dye').col : a.netDye ?? null);
 function dyeTex(tex, col) {
   const k = tex.uuid + col; if (dyeCache.has(k)) return dyeCache.get(k);
@@ -333,6 +341,7 @@ function accTpl(shape) { // 第一次戴到才下載；下載好再重新戴一�
 }
 function accRig(a, rig = a.rig) {
   if (!rig || !rig.accM) return; rig.acc ||= {};
+  { const g = rig.vrm && rig.vrm.scene.getObjectByName('AoGlasses'), e = accOf(a, 'eye'); if (g) g.visible = !(e && e.shape); } // 青自己的圓框眼鏡：戴商店的運動眼鏡時換成運動眼鏡
   for (const k of ACC_KINDS) { const it = accOf(a, k), cur = rig.acc[k]; if (cur && cur.id === it.id) continue;
     if (it && it.shape && !accTpl(it.shape)) continue; // 範本還在下載
     if (cur) cur.off(); rig.acc[k] = null; if (!it || !it.shape) continue;
@@ -351,7 +360,7 @@ async function rigFor(a, url) { // 拿這個角色：用過的直接拿，沒有
 }
 async function rigMake(a, url, key) {
   const C = a.rigCache;
-  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/(cc0_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
+  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/((?:cc0|ao|cat)_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
   if (C.has(key)) return C.get(key); // 同時載了兩次
   const rig = new Rig(vrm, rackOf(a), a.side > 0 ? -1 : 1); rig.key = key; C.set(key, rig);
   try { rig.accM = ACCS.measure(rig.vrm, { ears: !/cc0_/.test(url) }); } catch (e) { rig.accM = null; } // 量頭、手腕、脖子（還是站好的姿勢），配件照這個做
@@ -384,7 +393,7 @@ async function loadMe() {
 let doublesLoading = false, doublesAgain = false;
 async function loadDoublesRigs() {
   if (doublesLoading) { doublesAgain = true; return; } doublesLoading = true;
-  const used = [meId(), (settings.opp || 0) + 1];
+  const used = [meChar(), (settings.opp || 0) + 1];
   const free = [1, 2, 3, 4, 0].filter(id => !used.includes(id));
   if (settings.mateWho && CR.beat(career, '1-6')) { const i = free.indexOf(4); if (i > 0) { free.splice(i, 1); free.unshift(4); } else if (i < 0) free.unshift(4); } // 隊友選凜
   for (const [a, id] of [[mate, free[0]], [cpu2, free[1]]]) {
@@ -2902,12 +2911,17 @@ const HERO_TABS = [['wear', '穿搭', ['outfit', 'dye', 'hat', 'wrist', 'eye', '
 const heroApply = k => { if (['racket', 'paint', 'face'].includes(k)) loadMe(); if (k === 'bg') applyBg(); if (k === 'dye') dyeRig(me); if (ACC_KINDS.includes(k)) accRig(me); }; // 換了某一種之後，角色和場館跟著變
 function heroUntry() { hero.ask = null; for (const k of Object.keys(SH.TRIAL)) { delete SH.TRIAL[k]; heroApply(k); } } // 試穿的換回原本的（沒買就不留）
 const outfitsOf = c => OUTFITS[c] || [[c, '原本的衣服']]; // [模型編號, 名字]
-const OUTFIT_TH = v => `<svg class="th" viewBox="0 0 40 40">${v === 5 ? '<path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="#2f8fe8" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>' : '<path d="M13 5l-8 7 4 6 4-3v20h14V15l4 3 4-6-8-7-7 9z" fill="#8b8f99" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 23h14" stroke="#2a2d34" stroke-width="3"/>'}</svg>`;
+const OUTFIT_TH = v => { // 衣服的小圖：形狀＋顏色
+  const tee = (c, sl) => `<path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="${c}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>${sl || ''}`;
+  const long = (c, ex) => `<path d="M14 6l-8 4-3 20 5 1 3-15v18h18V16l3 15 5-1-3-20-8-4c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="${c}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>${ex || ''}`;
+  const T = { 5: tee('#2f8fe8'), 73: tee('#8fa1b8'), 50: long('#8a919c', '<path d="M15 5h10v4H15z" fill="#8a919c" stroke="#4b5a6b" stroke-width="1.2"/><path d="M20 12v20M16 14c2 3-2 6 0 9M24 14c-2 3 2 6 0 9" stroke="#b7bec8" stroke-width="1.3" fill="none"/>'), 51: long('#b4bcc8', '<path d="M20 9v25" stroke="#1b2a55" stroke-width="2"/><path d="M5 14l2 12M35 14l-2 12" stroke="#1b2a55" stroke-width="1.4"/>'), 52: long('#6b7c99', '<path d="M13 7c2-4 12-4 14 0l-3 3c-2-2-6-2-8 0z" fill="#56657f" stroke="#4b5a6b" stroke-width="1.2"/><path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>'), 53: tee('#6b7c99', '<path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>') };
+  T[7] = T[50]; T[70] = T[51]; T[71] = T[52]; T[72] = T[53];
+  return `<svg class="th" viewBox="0 0 40 40">${T[v] || '<path d="M13 5l-8 7 4 6 4-3v20h14V15l4 3 4-6-8-7-7 9z" fill="#8b8f99" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 23h14" stroke="#2a2d34" stroke-width="3"/>'}</svg>`; };
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
 const heroOn = () => hero.page === 'char' && !skPrev && !homeEl.classList.contains('hidden') && !homeEl.querySelector('[data-tab="mine"].tab').hidden && !!me.rig;
 const meBtns = () => [...document.querySelector('.seg[data-k="me"]').querySelectorAll('button')];
-const meChar = () => { const i = meId(); return i === 5 ? 0 : i; }; // 現在是哪個人（貓耳的兩套衣服算同一個）
-const urlOfChar = v => charURL(v === 0 && settings.outfit === 5 ? 5 : v);
+const meChar = () => personOf(meId()); // 現在是哪個人（同一個人的不同衣服算同一個）
+const urlOfChar = v => charURL(outfitModel(v));
 function heroStage() { // render() 裡、畫之前：只留自己，站在中場面向鏡頭
   const keep = [[shuttleMesh, shuttleMesh.visible], [trail, trail.visible], [groundMark, groundMark.visible], [innerRing, innerRing.visible], [outerRing, outerRing.visible]];
   for (const a of [cpu, mate, cpu2]) { const o = a.rig ? a.rig.root : a.mesh; if (o) keep.push([o, o.visible]); }
@@ -2968,7 +2982,7 @@ $('#charbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
   if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meChar()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
   if (D.hme) { heroMe(+D.hme); return; }
-  if (D.hof) { settings.outfit = +D.hof; saveSettings(); syncSettingsUI(); buildHero(); loadMe().then(buildHero); return; } // 換衣服（貓耳：浴衣／運動服）
+  if (D.hof) { settings[OUT_KEY[meChar()] || 'outfit'] = +D.hof; saveSettings(); syncSettingsUI(); buildHero(); loadMe().then(buildHero); return; } // 換衣服（貓耳：浴衣／運動服）
   if (D.hbuy) { // 試穿中的直接買（按兩次確定，跟商店一樣）
     const it = SH.BY[D.hbuy]; if (!it || SH.owns(shop.own, career, it) || !SH.beat(career, it) || coins() < it.price) { buildHero(); return; }
     if (hero.ask !== it.id) { hero.ask = it.id; buildHero(); return; }

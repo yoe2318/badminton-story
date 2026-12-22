@@ -58,7 +58,9 @@ export function measure(vrm, opts = {}) {
   const H = wp('head'), N = wp('neck'), E = box(eyes.length ? eyes : face), EC = E.getCenter(V()), F = box(face);
   const f = V(EC.x - H.x, 0, EC.z - H.z).normalize(), sd = V(f.z, 0, -f.x), c = V(H.x, 0, H.z).addScaledVector(f, (F.max.z - F.min.z) * 0.15); // 前方＝頭的骨頭往眼睛的方向
   const eyeY = EC.y, unit = (F.max.x - F.min.x) * 0.75; // unit＝臉寬（當尺）
-  const skull = scalp.length ? box(scalp).max.y : qt(hair.map(p => p.y), 0.85);
+  // 沒有 HairBack 的角色（玄）：後腦勺的頭皮在身體網格裡 → 頭骨骨頭以上的身體皮膚也算頭骨（不然帽子只量到臉、做太小，後面的頭髮被壓進頭裡像光頭）
+  const headSkin = scalp.length ? [] : scan(vrm, /Body.*SKIN|SKIN.*Body/i).world.filter(p => p.y > H.y); for (const p of headSkin) SK.push(p);
+  const skull = scalp.length ? box(scalp).max.y : headSkin.length > 20 ? box(headSkin).max.y : qt(hair.map(p => p.y), 0.85);
   // 貓耳：頭皮頂以上、偏左右兩邊的頭髮
   const lat = p => (p.x - c.x) * sd.x + (p.z - c.z) * sd.z, isEar = p => opts.ears && p.y > skull + unit * 0.12 && Math.abs(lat(p)) > unit * 0.12;
   const ears = [];
@@ -156,7 +158,11 @@ export function setTemplate(k, gltf) { // gltf＝GLTFLoader 讀到的；每個�
   const parts = []; gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse(o => { if (!o.isMesh) return; const g = o.geometry.clone(); g.applyMatrix4(o.matrixWorld); const P = g.attributes.position; let d0 = Infinity;
     if (k === 'cap' && o.name === 'Crown' && g.index) archOpening(g); // 後面的開口：Blender 是整格刪面挖的，邊是階梯狀 → 拉成平滑的拱形
-    for (let i = 0; i < P.count; i++) d0 = Math.min(d0, Math.hypot(P.getX(i), P.getZ(i))); parts.push({ name: o.name, geo: g, map: o.material.map || null, normalMap: o.material.normalMap || null, d0 }); });
+    for (let i = 0; i < P.count; i++) d0 = Math.min(d0, Math.hypot(P.getX(i), P.getZ(i)));
+    let prof = null; if (k === 'cap' && /Brim/.test(o.name)) { // 帽簷底面的側面形狀（往外每 0.04 一格最低點）：範本的帽簷越往外越往下垂，之後換成一片直的
+      prof = new Float32Array(24).fill(NaN); for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i), e = Math.hypot(x, z) - capE(Math.atan2(x, z)), b = Math.max(0, Math.min(23, Math.round(e / 0.04))); prof[b] = Number.isNaN(prof[b]) ? P.getY(i) : Math.min(prof[b], P.getY(i)); }
+      for (let b = 1; b < 24; b++) if (Number.isNaN(prof[b])) prof[b] = prof[b - 1]; }
+    parts.push({ name: o.name, geo: g, map: o.material.map || null, normalMap: o.material.normalMap || null, d0, prof }); });
   TPL[k] = parts;
 }
 const capE = th => { const c = Math.cos(th), s = Math.sin(th), rf = c > 0 ? 1 : 1.05; return 1 / Math.sqrt((c / rf) ** 2 + (s / 0.92) ** 2); }; // 跟 Blender 的 bl_cap.py 一樣
@@ -237,6 +243,11 @@ const KIT = {
     const rim = thickBand(rimR, CC, L[0].y + M.unit * 0.03, M.unit * 0.07, 0, M.unit * 0.03, Math.PI * 2, 6);
     const btn = new THREE.SphereGeometry(M.unit * 0.07, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2); btn.translate(CC.x, apexY - M.unit * 0.01, CC.z); // 帽頂鈕扣
     const m = M.unit * 0.06; // 收深一點：太貼近帽子表面，遠看時頭髮會從帽子上一塊塊閃出來
+    // 頭皮在每個方向、高度有多外面（2026-12-23 玄：沒有 HairBack 那層、頭皮就是臉的皮膚——頭髮被收到頭皮的高度就被皮膚蓋住，戴帽子後腦像光頭）
+    const SKB = new Map(), skKey = (dx, dz, y) => Math.round(Math.atan2(dx, dz) / (Math.PI / 12)) + ':' + Math.round(y / (M.unit * 0.08));
+    for (const p of M.skullPts) { const dx = p.x - CC.x, dz = p.z - CC.z, k = skKey(dx, dz, p.y); SKB.set(k, Math.max(SKB.get(k) || 0, Math.hypot(dx, dz))); }
+    const skullAt = (dx, dz, y) => { let b = 0; const a = Math.round(Math.atan2(dx, dz) / (Math.PI / 12)), h = Math.round(y / (M.unit * 0.08)); for (const da of [-1, 0, 1]) for (const dh of [-1, 0, 1]) b = Math.max(b, SKB.get(((a + da + 12) % 24 + 24) % 24 - 12 + ':' + (h + dh)) || SKB.get((a + da) + ':' + (h + dh)) || 0); return b; };
+    const hairLim = (y, dx, dz, sr) => Math.min(sr - M.unit * 0.01, Math.max(sr - m, skullAt(dx, dz, y) + M.unit * 0.025)); // 頭髮最少留在頭皮外 0.025 個單位
     const tuck = p => { const ry = rimY(p.x - CC.x, p.z - CC.z);
       if (p.y < ry - M.unit * 0.02) { // 帽沿以下的頭髮
         // 前面（瀏海）：帽簷正下方 0.3 個單位內收到帽身裡面（不然會從帽簷戳出來），越往下收得越少，不壓到臉
@@ -247,7 +258,7 @@ const KIT = {
         if (cf > 0.15 && d > R0 && drop < (R0 + m) * 0.05 + 0.4 * (d - R0) + M.unit * 0.05) w = 1;
         if (w <= 0 || d <= lim) return false; setR(p, CC, cf > 0.15 && w === 1 ? Math.min(lim, R0) : lim, w); return true; }
       let hit = false; if (p.y > apexY - m) { p.y = apexY - m; hit = true; }
-      const dx = p.x - CC.x, dz = p.z - CC.z, d = Math.hypot(dx, dz), lim = Math.max(0, shellR(Math.max(p.y, L[0].y), dx, dz) - m); if (d > lim) { setR(p, CC, lim); hit = true; } return hit; };
+      const dx = p.x - CC.x, dz = p.z - CC.z, d = Math.hypot(dx, dz), sr0 = shellR(Math.max(p.y, L[0].y), dx, dz), lim = Math.max(0, hairLim(p.y, dx, dz, sr0)); if (d > lim) { setR(p, CC, lim); hit = true; } return hit; };
     const out = p => (p.y < rimY(p.x - CC.x, p.z - CC.z) ? 0 : p.y > apexY ? p.y - apexY : Math.hypot(p.x - CC.x, p.z - CC.z) - shellR(p.y, p.x - CC.x, p.z - CC.z));
     const fz = yB - M.unit * 0.05;
     if (TPL.cap && !globalThis.__noTpl) { // Blender 的帽子（__noTpl＝測試用：比較程式做的）：範本上每個點 → 這個角色帽子外形上同樣比例的位置（細節是相對帽子表面的位移，照比例放大縮小）
@@ -260,7 +271,9 @@ const KIT = {
           const ry = rimY(dx, dz);
           if (y > 1) { y2 = apexY + (y - 1) * s; d2 = d * s; } // 鈕扣
           else if (y >= 0) { y2 = ry + y * (apexY - ry); d2 = shellR(y2, dx, dz) + (d - capE(th) * capDome(y)) * s; }
-          else { const bk = /Brim/.test(T.name) ? 0.68 : 1; y2 = ry + y * s * (bk < 1 ? (CO.drop ?? 0.85) : 1); d2 = shellR(ry, dx, dz) + (d - capE(th)) * s * bk; } // 帽簷、帽沿以下（帽簷短一點：動漫角色頭大，照真實比例會太長；2026-12-23 使用者）
+          else { const bk = /Brim/.test(T.name) ? 0.68 : 1; let yy = y;
+            if (T.prof) { const e = Math.max(0, d - capE(th)), t = Math.min(23, e / 0.04), b = Math.floor(t), yb = T.prof[b] + (T.prof[Math.min(23, b + 1)] - T.prof[b]) * (t - b); yy = y - yb + T.prof[0] + (CO.brimSlope ?? -0.2) * e; } // 帽簷是硬的：側面看是一直線往前、微微朝下（2026-12-23 使用者：帽簷出去之後會彎，不像真的帽子）；左右的弧度不動
+            y2 = ry + yy * s * (bk < 1 ? (CO.drop ?? 0.85) : 1); d2 = shellR(ry, dx, dz) + (d - capE(th)) * s * bk; } // 帽簷、帽沿以下（帽簷短一點：動漫角色頭大，照真實比例會太長；2026-12-23 使用者）
           P.setXYZ(i, CC.x + dx * d2, y2, CC.z + dz * d2);
         }
         if (M.ears.length && g.index) { const I = g.index.array, out2 = []; for (let t = 0; t < I.length; t += 3) { let cx = 0, cy = 0, cz = 0; for (let q = 0; q < 3; q++) { cx += P.getX(I[t + q]); cy += P.getY(I[t + q]); cz += P.getZ(I[t + q]); } cx /= 3; cy /= 3; cz /= 3;
