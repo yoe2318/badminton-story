@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.43.0
+- 版本：1.43.1
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -10,4 +10,4 @@
 - `models/cc0_D～G.vrm`：VRoid 官方 β 版範本（AvatarSample_1～4，千駄ヶ谷渋／ビビ／ヴィータ／ヴィクトリア・ルービン），pixiv Inc. 以 CC0 釋出。https://vroid.pixiv.help/hc/en-us/articles/4402614652569
 - `models/cc0_S2.vrm`（颯）：VRoid 官方 β 版範本「桜田史利矢」（Sakurada Fumiriya），pixiv Inc. 以 CC0 釋出，檔案內授權欄位為 CC0；改過後腦髮型和髮色、縮小貼圖（tools/fix_hayate.py）。同上連結。
 - `models/cc0_H.vrm`（玄）：VRoid 官方 β 版範本「HairSample_Male」，pixiv Inc. 以 CC0 釋出，檔案內授權欄位為 CC0；縮小貼圖（tools/shrink_vrm.py）。同上連結。
-- `models/ao_*1.vrm`（青）、`models/cat_*1.vrm`（貓耳的新衣服）：改自 player 的運動服版（tools/make_ao.py：換髮色、眼睛、加眼鏡和衣服），授權同 `models/player.vrm`。
+- `models/ao_*1.vrm`（青）、`models/cat_*1.vrm`（貓耳的新衣服）：改自 player 的運動服版（tools/make_ao.py：換髮色、眼睛、加眼鏡和衣服），授權同 `models/player.vrm`。其中 `*_xhood*`（帽 T 長袖／短袖）的帽 T 和黑長褲取自 HairSample_Male（CC0），照骨頭位置對齊後換上。

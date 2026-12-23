@@ -10,7 +10,7 @@ const BINS = 48;
 const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // 收集某些材質的頂點：world＝世界座標（量尺寸用）；entries＝可以改的頂點（收頭髮用，記住原本的位置）
-function scan(vrm, rx) {
+function scan(vrm, rx, keep) { // keep(o, i)：另外挑頂點（例如只要／不要帽 T 的帽子）
   const world = [], byAttr = new Map(), v = V();
   vrm.scene.traverse(o => {
     if (!o.isMesh) return;
@@ -21,10 +21,17 @@ function scan(vrm, rx) {
     const G = mats.length > 1 && groups.length ? groups.filter(g => want[g.materialIndex]) : [{ start: 0, count: idx ? idx.count : pos.count }];
     for (const g of G) for (let i = g.start; i < g.start + g.count; i++) take[idx ? idx.getX(i) : i] = 1; // 好幾個物件共用同一份頂點：只取這個物件用到的（不然會重複算好幾十次）
     let e = byAttr.get(pos); if (!e) byAttr.set(pos, e = { attr: pos, geo: o.geometry, set: new Uint8Array(pos.count), mw: o.matrixWorld.clone(), inv: o.matrixWorld.clone().invert() });
-    for (let i = 0; i < pos.count; i++) if (take[i] && !e.set[i]) { e.set[i] = 1; world.push(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).clone()); }
+    for (let i = 0; i < pos.count; i++) if (take[i] && !e.set[i] && (!keep || keep(o, i))) { e.set[i] = 1; world.push(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld).clone()); }
   });
   const entries = [...byAttr.values()].map(e => ({ ...e, list: [...e.set.keys()].filter(i => e.set[i]) }));
   return { world, entries };
+}
+// 帽 T 的帽子（VRoid 的帽子綁在 J_Sec_C_Hood 這根會晃的骨頭上）：毛巾、圍巾掛在脖子上、在帽子裡面，量身體時不算帽子
+function isHood(o, i) {
+  if (!o.isSkinnedMesh || !o.skeleton) return false;
+  const hb = o.userData.hoodB ??= o.skeleton.bones.map((b, k) => (/Hood(?!String)/.test(b.name) ? k : -1)).filter(k => k >= 0); if (!hb.length) return false;
+  const si = o.geometry.attributes.skinIndex, sw = o.geometry.attributes.skinWeight; if (!si || !sw) return false;
+  let w = 0; for (let c = 0; c < 4; c++) if (hb.includes(si.getComponent(i, c))) w += sw.getComponent(i, c); return w > 0.25;
 }
 const box = P => { const b = new THREE.Box3(); for (const p of P) b.expandByPoint(p); return b; };
 const qt = (a, t) => { if (!a.length) return 0; const s = Float64Array.from(a).sort(); return s[Math.min(s.length - 1, Math.floor(s.length * t))]; };
@@ -54,7 +61,7 @@ export function measure(vrm, opts = {}) {
   vrm.scene.updateMatrixWorld(true);
   const H0 = scan(vrm, /HAIR/i), hair = H0.world, scalp = scan(vrm, /HairBack/i).world;
   const SK = scan(vrm, /Face_00_SKIN|FACE.*SKIN|Face.*SKIN|HairBack/i).world; // 頭骨＝臉的皮膚＋頭皮（帽子、頭帶照這個做，不照頭髮）
-  const face = scan(vrm, /Face_00_SKIN|FACE.*SKIN|Face.*SKIN/i).world, eyes = scan(vrm, /EyeWhite|EyeIris/i).world, body = scan(vrm, /Body.*SKIN|SKIN.*Body|Tops|Onepice|Jersey|CLOTH/i).world;
+  const face = scan(vrm, /Face_00_SKIN|FACE.*SKIN|Face.*SKIN/i).world, eyes = scan(vrm, /EyeWhite|EyeIris/i).world, body = scan(vrm, /Body.*SKIN|SKIN.*Body|Tops|Onepice|Jersey|CLOTH/i, (o, i) => !isHood(o, i)).world, hood = scan(vrm, /Tops|CLOTH/i, isHood).world;
   const H = wp('head'), N = wp('neck'), E = box(eyes.length ? eyes : face), EC = E.getCenter(V()), F = box(face);
   const f = V(EC.x - H.x, 0, EC.z - H.z).normalize(), sd = V(f.z, 0, -f.x), c = V(H.x, 0, H.z).addScaledVector(f, (F.max.z - F.min.z) * 0.15); // 前方＝頭的骨頭往眼睛的方向
   const eyeY = EC.y, unit = (F.max.x - F.min.x) * 0.75; // unit＝臉寬（當尺）
@@ -74,7 +81,7 @@ export function measure(vrm, opts = {}) {
   const rest = new Map(); for (const n of ['head', 'upperChest', 'chest', 'leftLowerArm', 'rightLowerArm']) { const b = hb(n); if (b) rest.set(b, b.matrixWorld.clone()); } // 量的這一刻骨頭在哪（之後角色會走動，要用這個換算）
   for (const e of H0.entries) { const a = e.attr; e.orig = Float32Array.from(a.array); e.ear = Uint8Array.from(e.list.map(i => (inEar(V().fromBufferAttribute(a, i).applyMatrix4(e.mw)) ? 1 : 0))); }
   const joints = [...(vrm.springBoneManager?.joints || [])].map(j => { j.settings = { ...j.settings }; return { j, y: j.bone.getWorldPosition(V()).y, s: { ...j.settings } }; }); // 每個關節自己一份設定（原本可能共用，改一個會改到全部） // 頭髮的物理（戴帽子時，帽子底下的髮絲不晃）
-  return { vrm, hb, rest, hair, face, eyes, body, H, N, c, f, sd, eyeY, top, skull, unit, ears, skullPts: SK, isEar: inEar, edits: H0.entries, tucks: new Map(), joints, freezes: new Map(),
+  return { vrm, hb, rest, hair, face, eyes, body, hood, H, N, c, f, sd, eyeY, top, skull, unit, ears, skullPts: SK, isEar: inEar, edits: H0.entries, tucks: new Map(), joints, freezes: new Map(),
     arm: { L: wp('leftUpperArm'), R: wp('rightUpperArm') }, hand: { L: wp('leftHand'), R: wp('rightHand') }, low: { L: wp('leftLowerArm'), R: wp('rightLowerArm') } };
 }
 
@@ -329,6 +336,11 @@ const KIT = {
       SH.push({ d, row }); }
     for (let j = 0; j <= NW; j++) { const rs = cs(SH.map(s => s.row[j][0]), 3); SH.forEach((s, i) => { s.row[j][0] = Math.max(rs[i], s.row[j][0]); }); } // 平滑只往外推，不往內拉（不然會陷進衣服）
     for (let j = 0; j <= NW; j++) { const o = SH.map(s => s.row[j][1]), y1 = cs(o, 3).map((y, i) => Math.max(y, o[i])), y2 = cs(y1, 2); SH.forEach((s, i) => { s.row[j][1] = Math.max(y2[i], o[i]); }); } // 沿著繞的方向平滑；但不低於量到的高度（衣領、肩膀的小凸起才不會穿出來） // 沿著繞的方向平滑（不要一格一格高低不平）
+    if (M.hood && M.hood.length) { // 帽 T 的帽子（VRoid）：後頸那段毛巾退到帽子內側（反正被帽子蓋住；就算貼進脖子也看不到），不然會從帽子穿出來
+      const HB = Array.from({ length: BINS }, () => []); for (const p of M.hood) { const dx = p.x - C.x, dz = p.z - C.z, rel = Math.atan2(dx, dz) - af; HB[Math.floor((((rel / (2 * Math.PI)) % 1) + 1) % 1 * BINS) % BINS].push([Math.hypot(dx, dz), p.y]); }
+      SH.forEach(({ row }, i) => { const rel = te + (2 * Math.PI - 2 * te) * i / NS, k = Math.floor((((rel / (2 * Math.PI)) % 1) + 1) % 1 * BINS) % BINS;
+        for (const pt of row) { let hm = Infinity; for (const q of near3(k)) for (const [rr, yy] of HB[q]) if (Math.abs(yy - pt[1]) < u * 0.15 && rr < hm) hm = rr; if (hm < Infinity && pt[0] + TH > hm - u * 0.04) pt[0] = Math.max(u * 0.05, hm - u * 0.04 - TH); } });
+    }
     const shoulder = SH.map(({ d, row }) => row.map(([r, y]) => V(C.x + d.x * r, y + clr, C.z + d.z * r)));
     // 兩端：從鎖骨那裡垂下來；寬度方向慢慢轉成左右（面向前），照胸口的弧度往外推、過了胸口就直直往下掉
     const hang = (rel, top) => { const lat = V(M.f.z, 0, -M.f.x); if (lat.dot(dirR(rel)) < 0) lat.negate(); const cen = top[NW >> 1].clone(), y0 = top.reduce((a, p) => a + p.y, 0) / top.length, out = [top], prev = top.map(p => Math.hypot(p.x - C.x, p.z - C.z));

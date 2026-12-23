@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1430';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1430';
-import { attachGesture, chargeOf } from './gesture.js?v=1430';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1430';
-import * as DYE from './dye.js?v=1430';
-import * as ACCS from './acc.js?v=1430';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1430';
-import { buildArena } from './arena.js?v=1430';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1430';
-import * as TN from './tourney.js?v=1430';
-import { drawBracket, matchAt } from './bracket.js?v=1430';
-import * as GR from './growth.js?v=1430';
-import * as CR from './career.js?v=1430';
-import * as AC from './achieve.js?v=1430';
-import * as SH from './shop.js?v=1430';
-import * as SK from './skill.js?v=1430';
-import * as DY from './daily.js?v=1430';
-import * as N from './net.js?v=1430';
-import * as NL from './netload.js?v=1430';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1430';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1431';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1431';
+import { attachGesture, chargeOf } from './gesture.js?v=1431';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1431';
+import * as DYE from './dye.js?v=1431';
+import * as ACCS from './acc.js?v=1431';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1431';
+import { buildArena } from './arena.js?v=1431';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1431';
+import * as TN from './tourney.js?v=1431';
+import { drawBracket, matchAt } from './bracket.js?v=1431';
+import * as GR from './growth.js?v=1431';
+import * as CR from './career.js?v=1431';
+import * as AC from './achieve.js?v=1431';
+import * as SH from './shop.js?v=1431';
+import * as SK from './skill.js?v=1431';
+import * as DY from './daily.js?v=1431';
+import * as N from './net.js?v=1431';
+import * as NL from './netload.js?v=1431';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1431';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -289,7 +289,7 @@ let SPORT_URL = 'models/player_sport2_small.vrm', sportTried = false; // 5＝貓
 const HAYATE_URL = 'models/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
 // 7＝青（2026-12-23 照使用者的插圖做：白髮貓耳、圓框眼鏡；tools/make_ao.py）、8＝玄（VRoid β 版 CC0 範本 HairSample_Male，縮貼圖成 cc0_H.vrm）
 // 模型編號（同一個人的不同衣服各有一個編號）：50～53＝貓耳穿青的那幾套；7、70～73＝青的五套
-const MODELS = { 7: 'models/ao_knit1.vrm', 70: 'models/ao_jacket1.vrm', 71: 'models/ao_hoodie1.vrm', 72: 'models/ao_hoodie_s1.vrm', 73: 'models/ao_plain1.vrm', 50: 'models/cat_knit1.vrm', 51: 'models/cat_jacket1.vrm', 52: 'models/cat_hoodie1.vrm', 53: 'models/cat_hoodie_s1.vrm', 8: 'models/cc0_H.vrm' };
+const MODELS = { 7: 'models/ao_knit1.vrm', 70: 'models/ao_jacket1.vrm', 71: 'models/ao_xhood1.vrm', 72: 'models/ao_xhood_s1.vrm', 73: 'models/ao_plain1.vrm', 50: 'models/cat_knit1.vrm', 51: 'models/cat_jacket1.vrm', 52: 'models/cat_xhood1.vrm', 53: 'models/cat_xhood_s1.vrm', 8: 'models/cc0_H.vrm' };
 const charURL = id => (globalThis.__aoURL && id === 7 ? globalThis.__aoURL : MODELS[id] || (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 && id <= 4 ? OPP_MODELS[id - 1] : playerURL));
 // 同一個人的不同衣服（2026-12-23 使用者：衣服大家都能換——先做青＋貓耳；青預設高領麻花針織）
 const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服'], [50, '高領麻花針織'], [51, '運動外套'], [52, '帽 T（長袖）'], [53, '帽 T（短袖）']], 7: [[7, '高領麻花針織'], [70, '運動外套'], [71, '帽 T（長袖）'], [72, '帽 T（短袖）'], [73, '素面運動服']] };
@@ -2980,7 +2980,7 @@ const outfitsOf = c => OUTFITS[c] || [[c, '原本的衣服']]; // [模型編號,
 const OUTFIT_TH = v => { // 衣服的小圖：形狀＋顏色
   const tee = (c, sl) => `<path d="M14 6l-9 6 4 7 4-2v17h14V17l4 2 4-7-9-6c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="${c}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>${sl || ''}`;
   const long = (c, ex) => `<path d="M14 6l-8 4-3 20 5 1 3-15v18h18V16l3 15 5-1-3-20-8-4c-1 3-3.5 4.5-6 4.5S15 9 14 6z" fill="${c}" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/>${ex || ''}`;
-  const T = { 5: tee('#2f8fe8'), 73: tee('#8fa1b8'), 50: long('#8a919c', '<path d="M15 5h10v4H15z" fill="#8a919c" stroke="#4b5a6b" stroke-width="1.2"/><path d="M20 12v20M16 14c2 3-2 6 0 9M24 14c-2 3 2 6 0 9" stroke="#b7bec8" stroke-width="1.3" fill="none"/>'), 51: long('#b4bcc8', '<path d="M20 9v25" stroke="#1b2a55" stroke-width="2"/><path d="M5 14l2 12M35 14l-2 12" stroke="#1b2a55" stroke-width="1.4"/>'), 52: long('#6b7c99', '<path d="M13 7c2-4 12-4 14 0l-3 3c-2-2-6-2-8 0z" fill="#56657f" stroke="#4b5a6b" stroke-width="1.2"/><path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>'), 53: tee('#6b7c99', '<path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>') };
+  const T = { 5: tee('#2f8fe8'), 73: tee('#8fa1b8'), 50: long('#8a919c', '<path d="M15 5h10v4H15z" fill="#8a919c" stroke="#4b5a6b" stroke-width="1.2"/><path d="M20 12v20M16 14c2 3-2 6 0 9M24 14c-2 3 2 6 0 9" stroke="#b7bec8" stroke-width="1.3" fill="none"/>'), 51: long('#b4bcc8', '<path d="M20 9v25" stroke="#1b2a55" stroke-width="2"/><path d="M5 14l2 12M35 14l-2 12" stroke="#1b2a55" stroke-width="1.4"/>'), 52: long('#e4e1ec', '<path d="M13 7c2-4 12-4 14 0l-3 3c-2-2-6-2-8 0z" fill="#56657f" stroke="#4b5a6b" stroke-width="1.2"/><path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>'), 53: tee('#e4e1ec', '<path d="M18 11v7M22 11v7" stroke="#fff" stroke-width="1.3"/><path d="M14 24h12v6H14z" fill="#5d6d88"/>') };
   T[7] = T[50]; T[70] = T[51]; T[71] = T[52]; T[72] = T[53];
   return `<svg class="th" viewBox="0 0 40 40">${T[v] || '<path d="M13 5l-8 7 4 6 4-3v20h14V15l4 3 4-6-8-7-7 9z" fill="#8b8f99" stroke="#4b5a6b" stroke-width="1.4" stroke-linejoin="round"/><path d="M13 23h14" stroke="#2a2d34" stroke-width="3"/>'}</svg>`; };
 const heroCv = $('#herocv'), heroCtx = heroCv.getContext('2d'), kindName = k => SH.KINDS.find(x => x[0] === k)[1];
