@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1431';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1431';
-import { attachGesture, chargeOf } from './gesture.js?v=1431';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1431';
-import * as DYE from './dye.js?v=1431';
-import * as ACCS from './acc.js?v=1431';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1431';
-import { buildArena } from './arena.js?v=1431';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1431';
-import * as TN from './tourney.js?v=1431';
-import { drawBracket, matchAt } from './bracket.js?v=1431';
-import * as GR from './growth.js?v=1431';
-import * as CR from './career.js?v=1431';
-import * as AC from './achieve.js?v=1431';
-import * as SH from './shop.js?v=1431';
-import * as SK from './skill.js?v=1431';
-import * as DY from './daily.js?v=1431';
-import * as N from './net.js?v=1431';
-import * as NL from './netload.js?v=1431';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1431';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1440';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1440';
+import { attachGesture, chargeOf } from './gesture.js?v=1440';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1440';
+import * as DYE from './dye.js?v=1440';
+import * as ACCS from './acc.js?v=1440';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1440';
+import { buildArena } from './arena.js?v=1440';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1440';
+import * as TN from './tourney.js?v=1440';
+import { drawBracket, matchAt } from './bracket.js?v=1440';
+import * as GR from './growth.js?v=1440';
+import * as CR from './career.js?v=1440';
+import * as AC from './achieve.js?v=1440';
+import * as SH from './shop.js?v=1440';
+import * as SK from './skill.js?v=1440';
+import * as DY from './daily.js?v=1440';
+import * as N from './net.js?v=1440';
+import * as NL from './netload.js?v=1440';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1440';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -300,7 +300,19 @@ const outfitModel = c => { const k = OUT_KEY[c], L = OUTFITS[c]; if (!k) return 
 function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
 // 五個比賽項目（2026-12-23，企劃 §13.16）：0 男單、1 女單、2 男雙、3 女雙、4 混雙。settings.mode（1 單打／2 雙打）跟著項目改，其他地方照舊看 mode
 const EVENTS = ['男單', '女單', '男雙', '女雙', '混雙'];
-const evNow = () => (tourKeep || carNow || lesson || online() ? null : settings.event ?? null); // 錦標賽、生涯、連線、練習先不分項目（之後的版本再做）
+const evNow = () => (carNow || lesson || online() ? null : tourKeep ? (tour.cur && tour.cur.event != null ? tour.cur.event : null) : settings.event ?? null); // 錦標賽照那一屆的項目；生涯、連線、練習不分（生涯之後的版本再做）
+// 比分板上的項目名稱：連線不設項目，照實際上場的人的性別自動判斷（2026-12-23 使用者：連線不用那麼多設定）
+function evLabel() {
+  const ev = evNow(); if (ev !== null) return EVENTS[ev];
+  if (!online()) return '';
+  const gs = actors.map(gOf); if (gs.some(g => !g)) return '';
+  if (actors.length === 2) return gs[0] === gs[1] ? EVENTS[gs[0] === 'm' ? 0 : 1] : '';
+  const team = s => actors.filter(a => a.side === s).map(gOf).sort().join('');
+  const t0 = team(1), t1 = team(-1);
+  return t0 === 'mm' && t1 === 'mm' ? EVENTS[2] : t0 === 'ff' && t1 === 'ff' ? EVENTS[3] : t0 === 'fm' && t1 === 'fm' ? EVENTS[4] : '';
+}
+const oppVal = c => (c === 0 || c >= 6 ? c + 10 : c - 1); // 角色編號 → 對手選單的值（oppChar 反過來）
+const OPP_POOL = () => ({ m: [17, 18, 10, ...(charLocked(6) ? [] : [16])], f: [0, 1, 2, 3] });
 const evG = ev => (ev === 0 || ev === 2 ? 'm' : ev === 1 || ev === 3 ? 'f' : null); // 這個項目要什麼性別（混雙＝不限）
 const mixedNow = () => dbl() && evNow() === 4;
 const oppChar = v => (v >= 10 ? v - 10 : (v || 0) + 1); // 對手選單的值 → 角色編號（0～3＝渋～ヴィクトリア；10 以上是男生：10 貓耳、16 颯、17 青、18 玄）
@@ -310,17 +322,17 @@ const NPC_OUT = { 0: [5, 52, 50, 51, 53, 0], 7: [7, 71, 70, 72, 73] }; // 電腦
 const npcModel = (c, used) => { const L = NPC_OUT[c]; return L ? L.find(m => !used.includes(m)) ?? L[0] : c; };
 if (settings.event === undefined) { const c = settings.me === 5 ? 0 : settings.me || 0; settings.event = (settings.mode === 2 ? 2 : 0) + (GENDER[c] === 'f' ? 1 : 0); } // 舊存檔：照原本的單打／雙打和角色的性別
 { const og = evG(settings.event); if (og && GENDER[oppChar(settings.opp)] !== og) settings.opp = og === 'm' ? 17 : 0; } // 對手也要合項目（舊存檔的對手都是女生）
+function swapMeTo(g) { // 換成這個性別上次用的角色（記在 meM／meF）
+  const mg = GENDER[meChar()]; if (mg) settings[mg === 'm' ? 'meM' : 'meF'] = settings.me;
+  const last = settings[g === 'm' ? 'meM' : 'meF']; settings.me = last !== undefined && GENDER[last] === g && !charLocked(last) ? last : g === 'm' ? 0 : 1;
+}
 // 換項目或換角色之後，讓角色、對手合這個項目；回傳 { me, opp } 有沒有換
 function fitEvent(from) {
   const ev = settings.event, g = evG(ev), mg = GENDER[meChar()], out = { me: false, opp: false }, msg = [];
   const nameOf = (k, v) => { const b = document.querySelector(`.seg[data-k="${k}"] button[data-v="${v}"]`); return b ? b.textContent : ''; };
   if (g && mg && mg !== g) {
     if (from === 'me') { settings.event = ev ^ 1; msg.push(`項目換成${EVENTS[settings.event]}`); }
-    else {
-      settings[mg === 'm' ? 'meM' : 'meF'] = settings.me; // 記住這個性別上次用誰，換回來時用
-      const last = settings[g === 'm' ? 'meM' : 'meF'], c = last !== undefined && GENDER[last] === g && !charLocked(last) ? last : g === 'm' ? 0 : 1;
-      settings.me = c; out.me = true; msg.push(`角色換成${nameOf('me', c)}`);
-    }
+    else { swapMeTo(g); out.me = true; msg.push(`角色換成${nameOf('me', settings.me)}`); }
   }
   const og = evG(settings.event);
   if (!tourKeep && !carNow && og && (GENDER[oppChar(settings.opp)] !== og || charLocked(oppChar(settings.opp)))) {
@@ -428,8 +440,11 @@ async function loadMe() {
 let doublesLoading = false, doublesAgain = false;
 async function loadDoublesRigs() {
   if (doublesLoading) { doublesAgain = true; return; } doublesLoading = true;
-  const ev = evNow(), rin = settings.mateWho && CR.beat(career, '1-6'), picks = [];
-  if (ev === null) { // 生涯、錦標賽：照舊（之後的版本再照項目配）
+  const ev = evNow(), rin = settings.mateWho && CR.beat(career, '1-6'), picks = [], T = tourKeep && !carNow && tour.cur && TN.isDbl(tour.cur) ? tour.cur : null, tf = T && TN.myFoe(T);
+  if (T && tf) { // 錦標賽雙打：隊友、對手第二個人照籤表（撞衫就換一套）
+    const mc = oppChar(T.players[0].mate.opp), c2 = oppChar(tf.opp[1]), usedM = [meId(), cpu.mid], mm = npcModel(mc, usedM); usedM.push(mm);
+    picks.push([mate, mc, mm], [cpu2, c2, npcModel(c2, usedM)]);
+  } else if (ev === null) { // 生涯、錦標賽：照舊（之後的版本再照項目配）
     const used = [meChar(), cpu.cid ?? oppChar(settings.opp)];
     const free = [1, 2, 3, 4, 0].filter(id => !used.includes(id));
     if (rin) { const i = free.indexOf(4); if (i > 0) { free.splice(i, 1); free.unshift(4); } else if (i < 0) free.unshift(4); } // 隊友選凜
@@ -1713,8 +1728,8 @@ function updateScore() {
   $('#s0').textContent = scores[0]; $('#s1').textContent = scores[1];
   { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() && !online() ? '電腦隊' : foeName(); } }
   $('#d0').classList.toggle('on', server === 0); $('#d1').classList.toggle('on', server === 1);
-  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evNow() !== null ? EVENTS[settings.event] + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`));
-  $('#target').textContent = `${evNow() !== null ? EVENTS[settings.event] + '・' : ''}${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
+  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evLabel() ? evLabel() + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`));
+  $('#target').textContent = `${evLabel() ? evLabel() + '・' : ''}${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
   staminaUI();
 }
 let popTimer;
@@ -2398,7 +2413,7 @@ const openLessonMenu = () => openHome('practice');
 // ---------------- 錦標賽（企劃 §13.4，籤表規則在 tourney.js） ----------------
 const tour = { cur: null, hist: [] }; // cur＝進行中（或剛結束）的那一場；hist＝名次紀錄
 try { Object.assign(tour, JSON.parse(localStorage.getItem('bm-tour') || '{}')); } catch (e) {}
-const tcfg = { n: 8, diff: 1, target: 11, games: 'final' };
+const tcfg = { n: 8, diff: 1, target: 11, games: 'final', event: settings.event ?? 0 };
 let tourOver = false, tourAsk = false;
 const saveTourLocal = () => { if (SBX) return; try { localStorage.setItem('bm-tour', JSON.stringify(tour)); } catch (e) {} };
 const saveTour = () => { saveTourLocal(); acctTouch('tour'); };
@@ -2413,21 +2428,22 @@ function buildTour() {
   if (!T) {
     const seg = (k, arr) => `<div class="mseg" data-tk="${k}">${arr.map(([v, t]) => `<button data-v="${v}" class="${String(tcfg[k]) === String(v) ? 'on' : ''}">${t}</button>`).join('')}</div>`;
     const row = (t, s, last) => `<div class="row" style="padding:10px 14px${last ? ';border-bottom:0' : ''}"><span>${t}</span>${s}</div>`;
-    box.innerHTML = `<div class="list">${row('人數<small>8 人打 3 場、16 人打 4 場，輸一場就結束</small>', seg('n', [[8, '8 人'], [16, '16 人']]))}${row('難度<small>越後面的對手越強</small>', seg('diff', TN.DIFFS.map((t, i) => [i, t])))}${row('分數', seg('target', [[11, 11], [15, 15], [21, 21]]))}${row('局數', seg('games', [['one', '一局'], ['final', '決賽三局'], ['all', '都三局']]), true)}</div>
+    box.innerHTML = `<div class="list">${row('項目<small>雙打會配一個隊友；單打、同性雙打照你的角色的性別</small>', seg('event', TN.EVENTS.map((t, i) => [i, t])))}${row('人數<small>8 人打 3 場、16 人打 4 場，輸一場就結束</small>', seg('n', [[8, '8 人'], [16, '16 人']]))}${row('難度<small>越後面的對手越強</small>', seg('diff', TN.DIFFS.map((t, i) => [i, t])))}${row('分數', seg('target', [[11, 11], [15, 15], [21, 21]]))}${row('局數', seg('games', [['one', '一局'], ['final', '決賽三局'], ['all', '都三局']]), true)}</div>
       <p class="dim" style="margin:10px 2px 0">名次獎勵（經驗）：${bonusText(tcfg)}<br>每一場打完另外照一般的算。</p>
       <button class="btn main" data-ta="new" style="margin-top:16px">抽籤開始</button>`;
     return;
   }
   const foe = TN.myFoe(T), R = T.rounds[T.rounds.length - 1];
-  let top = `<div class="dim">${T.n} 人・${TN.DIFFS[T.diff]}・${T.target} 分・${gamesName[T.games]}<br>名次獎勵（經驗）：${bonusText(T)}</div><div class="tnext">`;
+  const lvT = p => (p.lvs ? `${p.lvs.join('／')} 級` : `${p.lv} 級`), evT = T.event != null ? TN.EVENTS[T.event] + '・' : '', mt = T.players[0].mate;
+  let top = `<div class="dim">${evT}${T.n} 人・${TN.DIFFS[T.diff]}・${T.target} 分・${gamesName[T.games]}<br>名次獎勵（經驗）：${bonusText(T)}</div><div class="tnext">`;
   if (T.done) top += `<b>${T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`}</b><p class="dim">冠軍：${esc(T.players[T.rounds[T.rounds.length - 1][0].w].name)}</p><button class="btn main" data-ta="clear">再辦一場</button>`;
   else {
     const L = T.live, sc = L ? `${L.games[0] + L.games[1] ? `局數 ${L.games.join(':')}，` : ''}${L.scores.join(':')}` : '';
-    top += `<b>${TN.roundName(R.length * 2)}：對 ${esc(foe.name)}</b><p class="dim">${foe.lv} 級・${TN.PERS_NAME[foe.pers]}・${TN.bestOf(T) === 3 ? '三局兩勝' : '一局'}${TN.isFinal(T) && foe.lv >= 8 ? `・絕招「${SK.SKILLS[BOSS_OF[foe.pers] || 'pow'].t}」` : ''}${sc ? `・打到 ${sc}` : ''}</p><button class="btn main" data-ta="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${L ? '接著打' : '開打'}</button>`;
+    top += `<b>${TN.roundName(R.length * 2)}：對 ${esc(foe.name)}</b><p class="dim">${lvT(foe)}・${TN.PERS_NAME[foe.pers]}・${mt ? `隊友 ${esc(mt.name)}（${mt.lv} 級）・` : ''}${TN.bestOf(T) === 3 ? '三局兩勝' : '一局'}${TN.isFinal(T) && foe.lv >= 8 ? `・絕招「${SK.SKILLS[BOSS_OF[foe.pers] || 'pow'].t}」` : ''}${sc ? `・打到 ${sc}` : ''}</p><button class="btn main" data-ta="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${L ? '接著打' : '開打'}</button>`;
   }
   top += '</div>';
   const m = tourPick ? matchAt(T, ...tourPick) : TN.myMatch(T); // 點到的那一場；沒點過就是下一場
-  const who = id => `<b>${esc(T.players[id].name)}</b>${id ? `（${T.players[id].lv} 級・${TN.PERS_NAME[T.players[id].pers]}）` : ''}`;
+  const who = id => `<b>${esc(T.players[id].name)}</b>${id ? `（${lvT(T.players[id])}・${TN.PERS_NAME[T.players[id].pers]}）` : ''}`;
   const left = m ? 2 * T.rounds.find(R => R.includes(m)).length : 0;
   const info = m ? `<span class="dim">${TN.roundName(left)}</span>　${who(m.a)} 對 ${who(m.b)}<br>${m.w === null ? '還沒打' : `${m.score}　${esc(T.players[m.w].name)} 勝`}` : '點任何一格看那一場的對手和比分';
   const rounds = `<div class="brwrap">${drawBracket(T, esc)}<div class="brinfo">${info}</div></div>`;
@@ -2439,12 +2455,15 @@ $('#tour-tab').addEventListener('click', e => {
   if (hit && tour.cur) { const p = [+hit.dataset.r, +hit.dataset.k]; tourPick = matchAt(tour.cur, ...p) ? p : null; buildTour(); return; }
   const b = e.target.closest('button'); if (!b) return;
   const seg = b.closest('[data-tk]');
-  if (seg) { const k = seg.dataset.tk; tcfg[k] = k === 'games' ? b.dataset.v : Number(b.dataset.v); buildTour(); return; }
+  if (seg) { const k = seg.dataset.tk; tcfg[k] = k === 'games' ? b.dataset.v : Number(b.dataset.v); buildTour(); return; } // 按鈕互斥：選一個
   const act = b.dataset.ta; if (!act) return;
   if (act === 'quit' && !tourAsk) { tourAsk = true; buildTour(); return; }
   tourAsk = false;
   tourPick = null;
-  if (act === 'new') { tour.cur = TN.create(tcfg); saveTour(); buildTour(); }
+  if (act === 'new') { // 單打、同性雙打：角色不合這個項目的性別就換一個（跟快速比賽一樣記住上次用誰）
+    const g = evG(tcfg.event);
+    if (g && GENDER[meChar()] !== g) { swapMeTo(g); saveSettings(); syncSettingsUI(); loadMe(); toastQ.push(`<div><small>${TN.EVENTS[tcfg.event]}</small><b>角色換成${segText('me')}</b></div>`); toastNext(); }
+    tour.cur = TN.create({ ...tcfg, meG: GENDER[meChar()], pools: OPP_POOL(), avoid: oppVal(meChar()) }); saveTour(); buildTour(); }
   else if (act === 'clear') { tour.cur = null; saveTour(); buildTour(); }
   else if (act === 'quit') { tour.cur = null; saveTour(); buildTour(); }
   else if (act === 'play') startTourMatch();
@@ -2455,7 +2474,8 @@ $('#tback').onclick = () => showTab('events');
 function startTourMatch() {
   const T = tour.cur, foe = T && TN.myFoe(T); if (!foe) return;
   ensureAudio(); hideOverlays(); stopDrill(); endLesson();
-  const ov = { mode: 1, target: T.target, games: TN.bestOf(T), opp: foe.opp, oppLv: foe.lv, pers: foe.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  const D2 = TN.isDbl(T), ov = { mode: D2 ? 2 : 1, target: T.target, games: TN.bestOf(T), opp: D2 ? foe.opp[0] : foe.opp, oppLv: D2 ? foe.lvs[0] : foe.lv, pers: foe.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  if (D2) Object.assign(ov, { opp2Lv: foe.lvs[1], mateLv: T.players[0].mate.lv }); // 雙打：第二個對手、隊友的強度照籤表
   tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k];
   const live = T.live; // restart() 會把比分歸零，先拿出來
   Object.assign(settings, ov); tourOver = false; loadOpponent(); restart();
@@ -2466,7 +2486,7 @@ function startTourMatch() {
     setupServe();
   }
   updateScore(); setHint(); syncSettingsUI();
-  $('#ailabel').textContent = `${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}・對手 ${foe.name}（${foe.lv} 級）`;
+  $('#ailabel').textContent = `${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}・對手 ${foe.name}（${foe.lvs ? foe.lvs.join('／') : foe.lv} 級）`;
 }
 function tourLive() { // 每一分先存手機（離開時才通知雲端）
   if (!tour.cur) return;
@@ -2478,7 +2498,7 @@ function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束�
   const T = tour.cur; if (!T) return 0;
   TN.finishMine(T, won, gameLog.join('　'));
   let bonus = 0;
-  if (T.done && !tour.hist.some(x => x.id === T.id)) bonus = GR.tourBonus({ n: T.n, place: T.place, topLv: TN.topLv(T.diff), target: T.target }), tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv') });
+  if (T.done && !tour.hist.some(x => x.id === T.id)) bonus = GR.tourBonus({ n: T.n, place: T.place, topLv: TN.topLv(T.diff), target: T.target }), tour.hist.push({ id: T.id, n: T.n, diff: T.diff, place: T.place, d: new Date().toLocaleDateString('sv'), ...(T.event != null ? { event: T.event } : {}) });
   tourOver = T.done ? (T.place === '冠軍' ? '冠軍！' : `止步 ${T.place}`) : `晉級${TN.roundName(T.rounds[T.rounds.length - 1].length * 2)}！`;
   saveTour(); achCheck();
   return bonus;
@@ -2490,7 +2510,7 @@ function leaveTourMatch() { // 比賽設定換回自己的
 function buildTrophies() {
   const win = tour.hist.filter(x => x.place === '冠軍'), box = $('#trophies');
   if (!tour.hist.length) { box.innerHTML = '<div class="item off"><span>還沒有獎盃<small>到「賽事」打錦標賽</small></span></div>'; return; }
-  const list = [...win].reverse().slice(0, 12).map(x => `<div class="cup">${CUP}<div><b>${x.n} 人錦標賽・${TN.DIFFS[x.diff]}</b><small>冠軍・${x.d}</small></div></div>`).join('');
+  const list = [...win].reverse().slice(0, 12).map(x => `<div class="cup">${CUP}<div><b>${x.event != null ? TN.EVENTS[x.event] + '・' : ''}${x.n} 人錦標賽・${TN.DIFFS[x.diff]}</b><small>冠軍・${x.d}</small></div></div>`).join('');
   const best = {}; for (const x of tour.hist) best[x.place] = (best[x.place] || 0) + 1;
   box.innerHTML = list + `<div class="item"><span>參賽 ${tour.hist.length} 次<small>${Object.entries(best).map(([k, v]) => `${k} ${v} 次`).join('、')}</small></span></div>`;
 }
@@ -3519,7 +3539,7 @@ function netRigs() { // 每個人的角色模型（電腦用 CC0 角色）
   for (const a of Object.values(NETM.actors)) {
     if (a === me) continue;
     const url = a.netChar !== null && a.netChar !== undefined ? charURL(a.netChar) : OPP_MODELS[a.slot % OPP_MODELS.length];
-    a.cid = a.netChar !== null && a.netChar !== undefined ? personOf(a.netChar) : undefined;
+    a.cid = a.netChar !== null && a.netChar !== undefined ? personOf(a.netChar) : (a.slot % OPP_MODELS.length) + 1; // 電腦補位＝CC0 角色（比分板的項目名稱照性別判斷）
     if (a.rigURL !== url) putRig(a, url).catch(() => putRig(a, playerURL).catch(() => {}));
   }
 }

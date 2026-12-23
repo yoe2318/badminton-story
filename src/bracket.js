@@ -26,7 +26,7 @@ export function drawBracket(T, esc) {
   const { L, N } = model(T), W = 360, half = T.n / 2, sp = T.n === 8 ? 62 : 46, top = 74, w0 = T.n === 8 ? 72 : 66, st = (W / 2 - 4 - w0) / (L - 1);
   const Y = (r, k) => top + sp * ((k % (half >> r) + 0.5) * 2 ** r), H = top + sp * half + 4;
   const XL = r => (r === 0 ? 4 : 4 + w0 + (r - 1) * st);
-  const nm = id => esc(T.players[id].name);
+  const nm = id => { const p = T.players[id]; return esc(p.names ? p.names.map(n => n[0]).join('・') : p.name); }; // 雙打（兩個人一組）格子小：每人取第一個字
   const cls = n => (n.id === 0 && n.won !== false ? 'me' : n.won ? 'win' : '');
   const nc = n => (n.id === 0 ? 'me' : n.won === false ? 'out' : '');
   const next = n => n.m && n.m.w === null && (n.m.a === 0 || n.m.b === 0);
@@ -38,7 +38,9 @@ export function drawBracket(T, esc) {
     const a = Math.min(x0, x1), b = Math.abs(x1 - x0), mx = a + b / 2;
     if (r === 0) {
       s += `<rect x="${a}" y="${y - 15}" width="${b}" height="30" rx="6" class="bx ${n.id === 0 && n.won !== false ? 'me' : ''} ${nx ? 'nx' : ''}"/>`;
-      s += tx(a + 6, y + 4.5, nm(n.id) + (n.id ? `<tspan font-size="9" dx="3" class="out">${T.players[n.id].lv}</tspan>` : ''), 12.5, nc(n) + (n.won || n.id === 0 ? ' b' : ''));
+      const P = T.players[n.id];
+      if (P.names) { const c2 = nc(n) + (n.won || n.id === 0 ? ' b' : ''); s += tx(a + 6, y - 2, esc(P.names[0]), 10.5, c2) + tx(a + 6, y + 10, esc(P.names[1]), 10.5, c2); } // 雙打：兩個名字上下排
+      else s += tx(a + 6, y + 4.5, nm(n.id) + (n.id ? `<tspan font-size="9" dx="3" class="out">${P.lv}</tspan>` : ''), 12.5, nc(n) + (n.won || n.id === 0 ? ' b' : ''));
       if (n.sc !== '') s += tx(a + b - 5, y + 4.5, n.sc, 11, n.won ? 'b' : 'out', 'end');
     } else if (n.id !== null) {
       s += tx(mx, y - 5, nm(n.id), 11.5, 'b ' + (nx && n.id ? 'hl' : nc(n)), 'middle');
