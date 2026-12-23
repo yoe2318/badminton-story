@@ -58,7 +58,7 @@ export const CHAPTERS = [
         before: [['凜', '剛和猛，全國殺球最重的兄弟。'], ['凜', '低一點、拍子先舉起來。']] },
       { id: '3-6', name: '翼', who: '去年全國亞軍・準決賽', lv: 7, pers: 1, opp: 1, skill: 'sta', task: { kind: 'streak', n: 5, t: '連得 5 分' },
         before: [['翼', '能打到準決賽，體力還剩多少？'], ['翼', '我會拖到你跑不動為止。']] },
-      { id: '3-7', name: '颯', who: '全國冠軍・決賽', lv: 8, pers: 2, opp: 0, model: 'models/cc0_S2.vrm', boss: true, games: 3, jumpy: 1, skill: ['pow', 'jmp'], racket: 'nat', task: { kind: 'jret', n: 3, t: '接起 3 次跳殺' },
+      { id: '3-7', name: '颯', who: '全國冠軍・決賽', lv: 8, pers: 2, opp: 0, model: 'm2/cc0_S2.vrm', boss: true, games: 3, jumpy: 1, skill: ['pow', 'jmp'], racket: 'nat', task: { kind: 'jret', n: 3, t: '接起 3 次跳殺' },
         before: [['颯', '你就是今年的黑馬？'], ['凜', '颯的跳殺從很高的地方砸下來，看到他起跳就要退。'], ['颯', '雷霆加滯空——「天雷」。接得起來再說。'], ['你', '三局兩勝，我會接到最後一球。']],
         win: [['颯', '……第一次有人接得住天雷。'], ['颯', '「雷鳴」給你。國家隊集訓見，下次我不會輸。'], ['凜', '全國冠軍！颯好像也想跟你搭檔看看。']],
         lose: [['颯', '看到我起跳才退，就太慢了。']] },

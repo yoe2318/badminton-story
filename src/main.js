@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1440';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1440';
-import { attachGesture, chargeOf } from './gesture.js?v=1440';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1440';
-import * as DYE from './dye.js?v=1440';
-import * as ACCS from './acc.js?v=1440';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1440';
-import { buildArena } from './arena.js?v=1440';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1440';
-import * as TN from './tourney.js?v=1440';
-import { drawBracket, matchAt } from './bracket.js?v=1440';
-import * as GR from './growth.js?v=1440';
-import * as CR from './career.js?v=1440';
-import * as AC from './achieve.js?v=1440';
-import * as SH from './shop.js?v=1440';
-import * as SK from './skill.js?v=1440';
-import * as DY from './daily.js?v=1440';
-import * as N from './net.js?v=1440';
-import * as NL from './netload.js?v=1440';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1440';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1441';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1441';
+import { attachGesture, chargeOf } from './gesture.js?v=1441';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1441';
+import * as DYE from './dye.js?v=1441';
+import * as ACCS from './acc.js?v=1441';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1441';
+import { buildArena } from './arena.js?v=1441';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1441';
+import * as TN from './tourney.js?v=1441';
+import { drawBracket, matchAt } from './bracket.js?v=1441';
+import * as GR from './growth.js?v=1441';
+import * as CR from './career.js?v=1441';
+import * as AC from './achieve.js?v=1441';
+import * as SH from './shop.js?v=1441';
+import * as SK from './skill.js?v=1441';
+import * as DY from './daily.js?v=1441';
+import * as N from './net.js?v=1441';
+import * as NL from './netload.js?v=1441';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1441';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -282,14 +282,14 @@ function applyMode() {
 const auto = a => !a.remote && (!a.human || settings.demo); // a.remote＝連線對打的對手：動作照人的規則在這支手機算，擊球從網路來
 const kindOf = y => (y >= 2.0 ? 'over' : y >= 1.0 ? 'side' : 'under');
 // 角色：自己＝models/player.vrm（私人手機版嵌在 model_data.js）；對手＝設定選的 CC0 角色（VRoid 官方 β 版範本，CC0），沒有檔案就跟自己同一個
-const OPP_MODELS = ['models/cc0_D.vrm', 'models/cc0_E.vrm', 'models/cc0_F.vrm', 'models/cc0_G.vrm'];
-let playerURL = 'models/player.vrm';
+const OPP_MODELS = ['m2/cc0_D.vrm', 'm2/cc0_E.vrm', 'm2/cc0_F.vrm', 'm2/cc0_G.vrm'];
+let playerURL = 'm2/player.vrm';
 // 角色編號：0＝自己捏的貓耳浴衣、1～4＝CC0 角色（渋、ビビ、ヴィータ、ヴィクトリア）
-let SPORT_URL = 'models/player_sport2_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
-const HAYATE_URL = 'models/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
+let SPORT_URL = 'm2/player_sport2_small.vrm', sportTried = false; // 5＝貓耳角色換運動服（Blender 做的，2026-11-27 試作）
+const HAYATE_URL = 'm2/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
 // 7＝青（2026-12-23 照使用者的插圖做：白髮貓耳、圓框眼鏡；tools/make_ao.py）、8＝玄（VRoid β 版 CC0 範本 HairSample_Male，縮貼圖成 cc0_H.vrm）
 // 模型編號（同一個人的不同衣服各有一個編號）：50～53＝貓耳穿青的那幾套；7、70～73＝青的五套
-const MODELS = { 7: 'models/ao_knit1.vrm', 70: 'models/ao_jacket1.vrm', 71: 'models/ao_xhood1.vrm', 72: 'models/ao_xhood_s1.vrm', 73: 'models/ao_plain1.vrm', 50: 'models/cat_knit1.vrm', 51: 'models/cat_jacket1.vrm', 52: 'models/cat_xhood1.vrm', 53: 'models/cat_xhood_s1.vrm', 8: 'models/cc0_H.vrm' };
+const MODELS = { 7: 'm2/ao_knit1.vrm', 70: 'm2/ao_jacket1.vrm', 71: 'm2/ao_xhood1.vrm', 72: 'm2/ao_xhood_s1.vrm', 73: 'm2/ao_plain1.vrm', 50: 'm2/cat_knit1.vrm', 51: 'm2/cat_jacket1.vrm', 52: 'm2/cat_xhood1.vrm', 53: 'm2/cat_xhood_s1.vrm', 8: 'm2/cc0_H.vrm' };
 const charURL = id => (globalThis.__aoURL && id === 7 ? globalThis.__aoURL : MODELS[id] || (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 && id <= 4 ? OPP_MODELS[id - 1] : playerURL));
 // 同一個人的不同衣服（2026-12-23 使用者：衣服大家都能換——先做青＋貓耳；青預設高領麻花針織）
 const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服'], [50, '高領麻花針織'], [51, '運動外套'], [52, '帽 T（長袖）'], [53, '帽 T（短袖）']], 7: [[7, '高領麻花針織'], [70, '運動外套'], [71, '帽 T（長袖）'], [72, '帽 T（短袖）'], [73, '素面運動服']] };
@@ -404,13 +404,14 @@ async function rigFor(a, url) { // 拿這個角色：用過的直接拿，沒有
 }
 async function rigMake(a, url, key) {
   const C = a.rigCache;
-  const vrm = await loadVRM(url).catch(async e => { const n = /^models\/((?:cc0|ao|cat)_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
+  const lu = a.retry && !url.startsWith('data:') ? `${url}#r${a.retry}` : url; // 重試：網址後面加 #r（three.js 會把同一個網址合併成同一個請求，不加會接到卡住的那個；手機快取看的是 # 前面，不會重新下載）
+  const vrm = await loadVRM(lu).catch(async e => { const n = /^models\/((?:cc0|ao|cat)_\w+)\.vrm$/.exec(url); if (!n) throw e; return loadVRM((await import(`./vrm_${n[1]}.js`)).default); }); // 私人版不能放 .vrm：模型嵌在 vrm_*.js
   if (C.has(key)) return C.get(key); // 同時載了兩次
   const rig = new Rig(vrm, rackOf(a), a.side > 0 ? -1 : 1); rig.key = key; C.set(key, rig);
   try { rig.accM = ACCS.measure(rig.vrm, { ears: !/cc0_/.test(url) }); } catch (e) { rig.accM = null; } // 量頭、手腕、脖子（還是站好的姿勢），配件照這個做
   dyeRig(a, rig); accRig(a, rig); // 衣服顏色、配件也在背景先做好（不然第一次換到這個角色又要等）
   try { const T = new Set(); rig.root.traverse(o => { if (o.material) for (const m of [].concat(o.material)) for (const v of Object.values(m)) if (v && v.isTexture) T.add(v); }); // 貼圖先送進顯示卡、著色器先編好，第一次出現才不會卡
-    for (const t of T) renderer.initTexture(t); await renderer.compileAsync(rig.root, camera, scene);
+    for (const t of T) renderer.initTexture(t); await Promise.race([renderer.compileAsync(rig.root, camera, scene), new Promise(ok => setTimeout(ok, 2500))]); // 有的手機顯示卡不回報「編好了」，最多等 2.5 秒（2026-12-23：自己的角色一直出不來）
     if (!rig.root.parent) { const rt = rigMake.rt ||= new THREE.WebGLRenderTarget(4, 4), prev = renderer.getRenderTarget(); scene.add(rig.root); renderer.setRenderTarget(rt); effect.render(scene, camera); renderer.setRenderTarget(prev); scene.remove(rig.root); } // 描邊也先建好（畫在看不到的小畫布上）
   } catch (e) {}
   const keep = a.rigKeep || new Set(); // 正在用的、剛載好的、左右兩個鄰居都不清
@@ -430,7 +431,16 @@ async function putRig(a, url) {
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
 }
 async function sportReady() {}
+let meLoading = 0; // 自己的角色開始載的時間（0＝沒有在載）
 async function loadMe() {
+  const t = meLoading = Date.now();
+  try { await loadMe0(); } finally { if (meLoading === t) meLoading = 0; try { if (!homeEl.querySelector('[data-tab="mine"].tab').hidden) buildHero(); } catch (e) {} }
+}
+setInterval(() => { // 保險：自己的角色還是空的（第一次載入失敗）就再載一次；卡住超過 12 秒就丟掉卡住的那次重來
+  if (me.rig || (meLoading && Date.now() - meLoading < 12000)) return;
+  if (me.rigLoad) me.rigLoad.clear(); me.retry = (me.retry || 0) + 1; loadMe();
+}, 4000); // 保險：自己的角色還是空的（第一次載入失敗或卡住）就再載一次（2026-12-23 使用者：「球員」頁一直黑的，換角色才出來）
+async function loadMe0() {
   me.cid = meChar();
   if (meId() === 5) await sportReady();
   try { await putRig(me, charURL(meId())); }
@@ -475,8 +485,13 @@ async function loadOpponent() {
 (async () => {
   try {
   } catch (e) {}
-  await loadMe();
-  await loadOpponent();
+  await Promise.all([loadMe(), loadOpponent()]); // 自己和對手同時載（以前等自己載完才開始載對手）
+  // 進遊戲後在背景先把自己角色的其他衣服下載好（存在手機裡，之後換衣服不用等）；省流量模式就不抓
+  setTimeout(async () => {
+    if (navigator.connection && navigator.connection.saveData) return;
+    const c = meChar(), urls = [...new Set((OUTFITS[c] || [[c]]).map(o => charURL(o[0])))].filter(u => /\.vrm$/.test(u));
+    for (const u of urls) { try { await fetch(u); } catch (e) {} } // 一個一個抓，不搶正在玩的頻寬
+  }, 6000);
 })();
 
 const shuttleMesh = makeShuttleMesh(); scene.add(shuttleMesh);
@@ -3033,7 +3048,7 @@ function buildHero() {
   document.querySelectorAll('#ptabs [data-p]').forEach(b => { b.classList.toggle('on', b.dataset.p === hero.page); if (b.dataset.p === 'grow') b.classList.toggle('dot', left > 0); });
   $('#charbox').hidden = hero.page !== 'char'; $('#growbox').hidden = hero.page !== 'grow';
   const id = meChar(), nm = meBtns().find(b => +b.dataset.v === id), K = hero.kind;
-  $('#heroname').textContent = hero.busy ? '換角色中…' : nm ? nm.textContent : '';
+  $('#heroname').textContent = hero.busy ? '換角色中…' : !me.rig ? '載入中…' : nm ? nm.textContent : '';
   const OF = outfitsOf(id), oNow = OF.find(o => o[0] === meId()) || OF[0];
   if (!K) { // 只看：分三組，點哪一格就換哪一格
     const T = HERO_TABS.find(t => t[0] === hero.tab) || HERO_TABS[0];

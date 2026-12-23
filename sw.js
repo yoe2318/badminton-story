@@ -2,16 +2,17 @@
 // 第一次打開時把遊戲檔案和自己的角色存在手機裡；對手角色選到才下載、下載過就存著。
 // 打開時：有網路就拿最新的（3 秒沒回應或沒網路才用存著的）；角色模型和外部程式庫存過就直接用。
 // 改版：build_site.py 會換 VERSION，舊的存檔就清掉。
-const VERSION = "badminton-1.44.0";
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'models/player.vrm', 'src/acc.js?v=1440', 'src/account.js?v=1440', 'src/achieve.js?v=1440', 'src/arena.js?v=1440', 'src/bracket.js?v=1440', 'src/career.js?v=1440', 'src/character.js?v=1440', 'src/daily.js?v=1440', 'src/dye.js?v=1440', 'src/footwork.js?v=1440', 'src/gesture.js?v=1440', 'src/growth.js?v=1440', 'src/main.js?v=1440', 'src/net.js?v=1440', 'src/netload.js?v=1440', 'src/physics.js?v=1440', 'src/sfx_data.js?v=1440', 'src/shop.js?v=1440', 'src/shots.js?v=1440', 'src/skill.js?v=1440', 'src/tourney.js?v=1440'];
+const VERSION = "badminton-1.44.1";
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1441', 'src/account.js?v=1441', 'src/achieve.js?v=1441', 'src/arena.js?v=1441', 'src/bracket.js?v=1441', 'src/career.js?v=1441', 'src/character.js?v=1441', 'src/daily.js?v=1441', 'src/dye.js?v=1441', 'src/footwork.js?v=1441', 'src/gesture.js?v=1441', 'src/growth.js?v=1441', 'src/main.js?v=1441', 'src/net.js?v=1441', 'src/netload.js?v=1441', 'src/physics.js?v=1441', 'src/sfx_data.js?v=1441', 'src/shop.js?v=1441', 'src/shots.js?v=1441', 'src/skill.js?v=1441', 'src/tourney.js?v=1441'];
 const LIBS = ["https://cdn.jsdelivr.net/npm/three@0.160.0/", "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.5/"];
+const MODELS = "badminton-models2"; // 角色模型（m2/ 瘦身版）
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL.map((f) => new Request(f, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION && k !== "badminton-models") await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== MODELS) await caches.delete(k); // 舊的 badminton-models（完整版模型）也清掉
     await self.clients.claim();
   })());
 });
@@ -22,7 +23,8 @@ self.addEventListener("fetch", (e) => {
   const cacheFirst = (name) => e.respondWith(caches.open(name).then(async (c) => (await c.match(req)) || fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; })));
   if (LIBS.some((p) => req.url.startsWith(p))) return cacheFirst(VERSION);                 // three.js 等程式庫：版本固定，存過就用
   if (url.origin !== location.origin) return;
-  if (url.pathname.endsWith(".vrm") && !url.pathname.endsWith("/player.vrm")) return cacheFirst("badminton-models"); // 對手角色：很大、不常變
+  if (url.pathname.endsWith("/player.vrm")) return cacheFirst(VERSION);       // 自己的角色：安裝時就存好了，直接用（以前每次打開都重新下載、最多等 3 秒）
+  if (url.pathname.endsWith(".vrm")) return cacheFirst(MODELS);               // 其他角色：很大、不常變，下載過就存著
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
     const key = req.mode === "navigate" ? "./" : req;
