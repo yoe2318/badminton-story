@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1420';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1420';
-import { attachGesture, chargeOf } from './gesture.js?v=1420';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1420';
-import * as DYE from './dye.js?v=1420';
-import * as ACCS from './acc.js?v=1420';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1420';
-import { buildArena } from './arena.js?v=1420';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1420';
-import * as TN from './tourney.js?v=1420';
-import { drawBracket, matchAt } from './bracket.js?v=1420';
-import * as GR from './growth.js?v=1420';
-import * as CR from './career.js?v=1420';
-import * as AC from './achieve.js?v=1420';
-import * as SH from './shop.js?v=1420';
-import * as SK from './skill.js?v=1420';
-import * as DY from './daily.js?v=1420';
-import * as N from './net.js?v=1420';
-import * as NL from './netload.js?v=1420';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1420';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1430';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1430';
+import { attachGesture, chargeOf } from './gesture.js?v=1430';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1430';
+import * as DYE from './dye.js?v=1430';
+import * as ACCS from './acc.js?v=1430';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1430';
+import { buildArena } from './arena.js?v=1430';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1430';
+import * as TN from './tourney.js?v=1430';
+import { drawBracket, matchAt } from './bracket.js?v=1430';
+import * as GR from './growth.js?v=1430';
+import * as CR from './career.js?v=1430';
+import * as AC from './achieve.js?v=1430';
+import * as SH from './shop.js?v=1430';
+import * as SK from './skill.js?v=1430';
+import * as DY from './daily.js?v=1430';
+import * as N from './net.js?v=1430';
+import * as NL from './netload.js?v=1430';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1430';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -80,7 +80,7 @@ const grow = { xp: {}, pts: {}, sk: [] }; // sk＝帶上場的絕招； // xp＝
 let growTest = null; // 測試用：強制套用一組點數
 const growOn = () => netOwn() || !!growTest || (!settings.demo && !NETM && (!!tourKeep || (!!settings.growQ && !lesson && !drill))); // growQ＝快速比賽也用能力值（預設關）
 const gv = (a, k) => netOwn() ? netGv(a, k) : (a === me && growOn() ? (((growTest || grow.pts)[k] || 0) - 10) / 10 + (growTest ? 0 : SH.gear(shop, career, k, grow.pts.pow)) : 0); // 加上裝備； −1（0 點）～ 0（10 點）～ +1（20 點）
-const reactOf = a => (cpuLike(a) ? dOf(a).react : HUMAN.react) - 0.04 * gv(a, 'rea') - (st(a).eye || st(a).kagami ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0) - (st(a).shinko ? 0.1 : 0) + (st(a).blind ? 0.1 : 0);
+const reactOf = a => (cpuLike(a) ? dOf(a).react : HUMAN.react) * (gOf(a) === 'f' ? 0.97 : 1) - 0.04 * gv(a, 'rea') - (st(a).eye || st(a).kagami ? 0.04 : 0) + (st(a).confuse ? 0.16 : 0) - (st(a).shinko ? 0.1 : 0) + (st(a).blind ? 0.1 : 0);
 const st = a => (a.st ||= {}); // 身上的狀態（絕招的加成和削減）
 const stamCap = a => 100 + 20 * gv(a, 'sta');
 const ACC = 13; // 加速度 m/s²
@@ -298,6 +298,38 @@ const GENDER = { 0: 'm', 1: 'f', 2: 'f', 3: 'f', 4: 'f', 6: 'm', 7: 'm', 8: 'm' 
 const personOf = id => { for (const [c, L] of Object.entries(OUTFITS)) if (L.some(o => o[0] === id)) return +c; return id; }; // 模型編號 → 是哪個人
 const outfitModel = c => { const k = OUT_KEY[c], L = OUTFITS[c]; if (!k) return c; const v = settings[k]; return L.some(o => o[0] === v) ? v : L[0][0]; };
 function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
+// 五個比賽項目（2026-12-23，企劃 §13.16）：0 男單、1 女單、2 男雙、3 女雙、4 混雙。settings.mode（1 單打／2 雙打）跟著項目改，其他地方照舊看 mode
+const EVENTS = ['男單', '女單', '男雙', '女雙', '混雙'];
+const evNow = () => (tourKeep || carNow || lesson || online() ? null : settings.event ?? null); // 錦標賽、生涯、連線、練習先不分項目（之後的版本再做）
+const evG = ev => (ev === 0 || ev === 2 ? 'm' : ev === 1 || ev === 3 ? 'f' : null); // 這個項目要什麼性別（混雙＝不限）
+const mixedNow = () => dbl() && evNow() === 4;
+const oppChar = v => (v >= 10 ? v - 10 : (v || 0) + 1); // 對手選單的值 → 角色編號（0～3＝渋～ヴィクトリア；10 以上是男生：10 貓耳、16 颯、17 青、18 玄）
+const charLocked = c => c === 6 && !CR.beat(career, '3-7');
+const gOf = a => GENDER[a.cid] || null; // a.cid＝這個球員現在是哪個人（載模型時記）
+const NPC_OUT = { 0: [5, 52, 50, 51, 53, 0], 7: [7, 71, 70, 72, 73] }; // 電腦穿哪一套：跟別人撞衫就換下一套
+const npcModel = (c, used) => { const L = NPC_OUT[c]; return L ? L.find(m => !used.includes(m)) ?? L[0] : c; };
+if (settings.event === undefined) { const c = settings.me === 5 ? 0 : settings.me || 0; settings.event = (settings.mode === 2 ? 2 : 0) + (GENDER[c] === 'f' ? 1 : 0); } // 舊存檔：照原本的單打／雙打和角色的性別
+{ const og = evG(settings.event); if (og && GENDER[oppChar(settings.opp)] !== og) settings.opp = og === 'm' ? 17 : 0; } // 對手也要合項目（舊存檔的對手都是女生）
+// 換項目或換角色之後，讓角色、對手合這個項目；回傳 { me, opp } 有沒有換
+function fitEvent(from) {
+  const ev = settings.event, g = evG(ev), mg = GENDER[meChar()], out = { me: false, opp: false }, msg = [];
+  const nameOf = (k, v) => { const b = document.querySelector(`.seg[data-k="${k}"] button[data-v="${v}"]`); return b ? b.textContent : ''; };
+  if (g && mg && mg !== g) {
+    if (from === 'me') { settings.event = ev ^ 1; msg.push(`項目換成${EVENTS[settings.event]}`); }
+    else {
+      settings[mg === 'm' ? 'meM' : 'meF'] = settings.me; // 記住這個性別上次用誰，換回來時用
+      const last = settings[g === 'm' ? 'meM' : 'meF'], c = last !== undefined && GENDER[last] === g && !charLocked(last) ? last : g === 'm' ? 0 : 1;
+      settings.me = c; out.me = true; msg.push(`角色換成${nameOf('me', c)}`);
+    }
+  }
+  const og = evG(settings.event);
+  if (!tourKeep && !carNow && og && (GENDER[oppChar(settings.opp)] !== og || charLocked(oppChar(settings.opp)))) {
+    const L = (og === 'm' ? [17, 18, 10, 16] : [0, 1, 2, 3]).filter(v => !charLocked(oppChar(v)));
+    settings.opp = L.find(v => oppChar(v) !== meChar()) ?? L[0]; out.opp = true; msg.push(`對手換成${nameOf('opp', settings.opp)}`);
+  }
+  if (msg.length) { toastQ.push(`<div><small>${EVENTS[settings.event]}</small><b>${msg.join('、')}</b></div>`); toastNext(); }
+  return out;
+}
 const meId = () => { normMe(); const c = settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0; return outfitModel(c); };
 const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
@@ -385,7 +417,10 @@ async function putRig(a, url) {
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
 }
+async function sportReady() {}
 async function loadMe() {
+  me.cid = meChar();
+  if (meId() === 5) await sportReady();
   try { await putRig(me, charURL(meId())); }
   catch (e) { try { await putRig(me, playerURL); } catch (e2) { console.error('角色載入失敗，先用方塊人', e2); } }
 }
@@ -393,18 +428,33 @@ async function loadMe() {
 let doublesLoading = false, doublesAgain = false;
 async function loadDoublesRigs() {
   if (doublesLoading) { doublesAgain = true; return; } doublesLoading = true;
-  const used = [meChar(), (settings.opp || 0) + 1];
-  const free = [1, 2, 3, 4, 0].filter(id => !used.includes(id));
-  if (settings.mateWho && CR.beat(career, '1-6')) { const i = free.indexOf(4); if (i > 0) { free.splice(i, 1); free.unshift(4); } else if (i < 0) free.unshift(4); } // 隊友選凜
-  for (const [a, id] of [[mate, free[0]], [cpu2, free[1]]]) {
-    if (a.rig && a.rigURL === charURL(id)) continue;
-    try { await putRig(a, charURL(id)); } catch (e) { try { await putRig(a, playerURL); } catch (e2) {} }
+  const ev = evNow(), rin = settings.mateWho && CR.beat(career, '1-6'), picks = [];
+  if (ev === null) { // 生涯、錦標賽：照舊（之後的版本再照項目配）
+    const used = [meChar(), cpu.cid ?? oppChar(settings.opp)];
+    const free = [1, 2, 3, 4, 0].filter(id => !used.includes(id));
+    if (rin) { const i = free.indexOf(4); if (i > 0) { free.splice(i, 1); free.unshift(4); } else if (i < 0) free.unshift(4); } // 隊友選凜
+    picks.push([mate, free[0], free[0]], [cpu2, free[1], free[1]]);
+  } else { // 照項目的性別配：同性雙打四個人同性別、混雙每隊一男一女；人不夠就同一個人換一套衣服（放在另一隊）
+    const opG = g => (g === 'm' ? 'f' : 'm'), usedP = [meChar(), cpu.cid], usedM = [meId(), cpu.mid];
+    for (const [a, g, team] of [[mate, ev === 4 ? opG(GENDER[meChar()]) : evG(ev), [meChar()]], [cpu2, ev === 4 ? opG(GENDER[cpu.cid]) : evG(ev), [cpu.cid]]]) {
+      const pool = (g === 'f' ? [1, 2, 3, 4] : [7, 8, 0, 6]).filter(c => !charLocked(c));
+      if (a === mate && g === 'f' && rin) { pool.splice(pool.indexOf(4), 1); pool.unshift(4); } // 隊友選凜
+      const c = pool.find(c => !usedP.includes(c)) ?? pool.find(c => NPC_OUT[c] && !team.includes(c)) ?? pool.find(c => NPC_OUT[c]) ?? pool[0];
+      const m = npcModel(c, usedM); usedP.push(c); usedM.push(m); picks.push([a, c, m]);
+    }
+  }
+  for (const [a, c, m] of picks) {
+    a.cid = c; a.mid = m; if (m === 5) await sportReady();
+    if (a.rig && a.rigURL === charURL(m)) continue;
+    try { await putRig(a, charURL(m)); } catch (e) { try { await putRig(a, playerURL); } catch (e2) {} }
   }
   doublesLoading = false;
   if (doublesAgain) { doublesAgain = false; if (dbl()) loadDoublesRigs(); }
 }
 async function loadOpponent() {
-  try { await putRig(cpu, carNow && carNow.m.model ? carNow.m.model : OPP_MODELS[settings.opp || 0]); }
+  const boss = carNow && carNow.m.model, c = boss ? (boss === HAYATE_URL ? 6 : 1) : oppChar(settings.opp), m = boss ? null : npcModel(c, [meId()]);
+  cpu.cid = c; cpu.mid = m; if (m === 5) await sportReady();
+  try { await putRig(cpu, boss || charURL(m)); }
   catch (e) { try { await putRig(cpu, playerURL); } catch (e2) { console.error('對手角色載入失敗', e2); } }
 }
 (async () => {
@@ -541,7 +591,8 @@ function pickReceiver(hitter, pts, serve) {
   for (const b of team) {
     const pl = predictContact(pts, b.side, simT, b.pos, reactOf(b));
     const st = standFor(b, pl), d = Math.hypot(st.x - b.pos.x, st.z - b.pos.z);
-    const c = d - Math.max(0, pl.t - simT) * 3.2 - (b === me && !settings.demo && !online() ? 0.35 : 0);
+    let c = d - Math.max(0, pl.t - simT) * 3.2 - (b === me && !settings.demo && !online() ? 0.35 : 0);
+    if (mixedNow() && gOf(team[0]) !== gOf(team[1])) { const z = Math.abs(pl.z), f = gOf(b) === 'f'; c += (f ? 1 : -1) * (z < 2.6 ? -0.4 : z > 3.8 ? 0.4 : 0); } // 混雙：女生接前場、男生接後場
     if (c < bestC) { bestC = c; best = b; }
   }
   return best;
@@ -552,7 +603,7 @@ function doublesPositions(hitter, key, receiver) {
   const s = hitter.side, m = mateOf(hitter);
   if (m) {
     if (ATTACK_SHOTS.has(key)) { // 前後站：打的人在後場就留後面，隊友上網；打的人在前面就封網，隊友補後場
-      const back = Math.abs(hitter.pos.z) >= 2.8;
+      const back = mixedNow() && gOf(hitter) !== gOf(m) ? gOf(hitter) === 'm' : Math.abs(hitter.pos.z) >= 2.8; // 混雙：女前男後，誰打的都一樣
       hitter.base = { x: clamp(hitter.pos.x * 0.4, -1.2, 1.2), z: s * (back ? 4.2 : 1.9) };
       m.base = { x: clamp(-hitter.pos.x * 0.3, -1, 1), z: s * (back ? 1.9 : 4.2) };
     } else { // 左右站：各守一半
@@ -678,7 +729,7 @@ function hit(a, key, o) {
     sp2 = { ...spec, angle: ang };
   }
   if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
-  { const k = (skPow ? 1.08 : 1) * (eyeBy ? 0.88 : 1) * (tenrai ? 1.1 : 1) * (ckHit === 'pow+tec' ? 1.08 : 1) * (cnt ? 1.2 : 1) * (st(a).armor && SM ? 1.1 : 1); if (k !== 1 && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v * k) }; }
+  { const k = (gOf(a) === 'm' && CR.KEYS.smash.has(key) && key !== 'kill' ? 1.06 : 1) * (eyeBy ? 0.88 : 1) * (tenrai ? 1.1 : 1) * (ckHit === 'pow+tec' ? 1.08 : 1) * (cnt ? 1.2 : 1) * (st(a).armor && SM ? 1.1 : 1); if (k !== 1 && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v * k) }; }
   if (cnt) for (const b of foeS) st(b).numb = 3;
   if (st(a).jinrai) { for (const b of foeS) { st(b).numb = 3; st(b).numbHard = 1; } st(a).jinrai = 0; } // 雷霆更快、被看穿變慢
   if ((gTec > 0 || skJmp) && spec.big && key !== 'kill') sp2 = { ...sp2, step: 0.12 }; // 技巧高：過不了網時一點一點拉深，留在最陡的角度
@@ -733,6 +784,7 @@ function hit(a, key, o) {
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
   a.lastKey = key;
+  if (window.__hitLog) window.__hitLog.push({ g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow() }); // 測試用：混雙誰在前場打
   if (!ATTACK_KEYS.has(key) && !(rearScissor(shuttle.p) && ['clear', 'aclear', 'fastdrop', 'slowdrop', 'slicedrop'].includes(key))) a.jumpH = 0; // 不是殺球就不跳（後場頭頂球的小跳例外）
   a.lunge = !spec.serve && shuttle.p.y < 2.2 && Math.hypot(shuttle.p.x - a.pos.x, shuttle.p.z - a.pos.z) > 0.8;
   a.lungeAt = relOf(a, shuttle.p);
@@ -917,6 +969,7 @@ function aiPreChoose(a) {
   if (a.preKey === 'jumpsmash' && skS(a) && SK.COMBOS[comboOf(a)]?.on === 'jump' && comboOf(a) === 'pow+jmp' && fireCombo(a, 'jump')) st(a).tenrai = 1;
   a.jumpH = a.preKey === 'jumpsmash' ? 0.6 + (st(a).tenrai ? 0.3 : 0) : Math.max(ATTACK_KEYS.has(a.preKey) ? clamp((c.y - 2.6) * 0.8, 0, 0.4) : 0, rearScissor(c));
   a.jumpH *= 1 - 0.25 * tiredOf(a); // 累了跳不高
+  if (a.preKey === 'jumpsmash' && gOf(a) === 'm') a.jumpH += 0.05; // 男生跳得高一點
   if (a.jumpH > 0 && growTest) a.jumpH = Math.max(0.04, a.jumpH + 0.075 * gv(a, 'jmp'));
   if (a.preKey === 'lift' && ['net', 'bnet', 'under', 'bunder', 'side', 'bside'].includes(a.swingKind)) a.swingKind = a.swingKind[0] === 'b' ? 'blift' : 'lift';
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
@@ -962,11 +1015,16 @@ function aiTryHit(a) {
     t = { ...(pt && pt.key === pk ? pt : {}), key: pk, aimX, depthFrac: SHORT_KEYS.has(pk) ? rand(0, 0.45) : smart ? rand(0.55, 1) : rand(0.1, 1) };
   }
   if (dc) { const spec2 = SHOTS[t.key]; t = { ...t, aimX: clamp(dc.x / 2.2, -1, 1), depthFrac: spec2 ? clamp((Math.abs(dc.z) - spec2.depth[0]) / Math.max(0.1, spec2.depth[1] - spec2.depth[0]), 0, 1) : t.depthFrac }; }
+  if (!lesson && mixedNow()) { // 混雙：高球多打到女生那一邊的後場、殺球常殺女生
+    const w = oppsOf(a).find(b => gOf(b) === 'f'), mm = oppsOf(a).find(b => gOf(b) === 'm');
+    if (w && mm) { if (['clear', 'aclear', 'lift'].includes(t.key) && Math.random() < 0.55) t = { ...t, aimX: Math.sign(w.pos.x || rand(-1, 1)) * rand(0.4, 0.9), depthFrac: rand(0.7, 1), toW: 1 };
+      else if (['smash', 'jumpsmash', 'stick', 'slicesmash'].includes(t.key) && Math.random() < 0.4) t = { ...t, aimX: clamp(w.pos.x / 2.2, -1, 1), toW: 1 }; }
+  }
   if (!lesson && !pk) t = personalize(a, t);
   if (!lesson && !pk && D.atk) t = attackBias(a, t, D.atk);
   if (tightLow && (t.key === 'lift' || t.key === 'push')) t = { ...t, key: Math.random() < 0.3 ? 'spin' : 'net', depthFrac: rand(0, 0.4) };
   const hold = !st(a).confuse && (t.hold ?? (a.pers === 5 && Math.random() < 0.3));
-  hit(a, t.key, { aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
+  hit(a, t.key, { toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
 
 function humanSwing(g) {
@@ -1007,6 +1065,7 @@ function humanSwing(g) {
   }
   // 起跳要時間：手指放開才蹬地，升到最高點時才擊球（跳殺 0.18 秒、一般殺球小跳 0.1 秒）
   me.jumpH *= 1 - 0.25 * tiredOf(me); // 累了跳不高
+  if (k0 === 'jumpsmash' && gOf(me) === 'm') me.jumpH += 0.05; // 男生跳得高一點
   if (killJump) me.jumpH = clamp(me.aimP.y - 2.15, 0.12, 0.45);
   if (me.jumpH > 0) me.jumpH = Math.max(0.04, me.jumpH + 0.075 * gv(me, 'jmp')); // 彈跳能力
   if (k0 === 'jumpsmash' && fireCombo(me, 'jump') === 'pow+jmp') { me.jumpH += 0.3; st(me).tenrai = 1; } // 天雷
@@ -1492,7 +1551,7 @@ function planFootwork(a) {
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
 
-const spdK = a => (cpuLike(a) ? dOf(a).speed / HUMAN.speed : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
+const spdK = a => (cpuLike(a) ? dOf(a).speed / HUMAN.speed : 1) * (gOf(a) === 'f' ? 1.03 : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a);
@@ -1519,7 +1578,7 @@ function moveActors() {
     if (simT < (a.recoverUntil || 0)) { a.vel.x *= 0.9; a.vel.z *= 0.9; continue; } // 跳殺落地
     let tgt = a.base;
     if (a.plan && !a.letGo && simT >= (a.reactAt || 0)) tgt = a.stand || standFor(a, a.plan);
-    const vmax = (!cpuLike(a) ? HUMAN.speed : dOf(a).speed) * (1 + 0.075 * gv(a, 'spd'));
+    const vmax = (!cpuLike(a) ? HUMAN.speed : dOf(a).speed) * (1 + 0.075 * gv(a, 'spd')) * (gOf(a) === 'f' ? 1.03 : 1);
     const dx = tgt.x - a.pos.x, dz = tgt.z - a.pos.z, d = Math.hypot(dx, dz);
     const want = Math.min(vmax, Math.sqrt(2 * ACC * Math.max(0, d - 0.03)));
     const tvx = d > 1e-3 ? (dx / d) * want : 0, tvz = d > 1e-3 ? (dz / d) * want : 0;
@@ -1654,8 +1713,8 @@ function updateScore() {
   $('#s0').textContent = scores[0]; $('#s1').textContent = scores[1];
   { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() && !online() ? '電腦隊' : foeName(); } }
   $('#d0').classList.toggle('on', server === 0); $('#d1').classList.toggle('on', server === 1);
-  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`);
-  $('#target').textContent = `${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
+  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evNow() !== null ? EVENTS[settings.event] + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`));
+  $('#target').textContent = `${evNow() !== null ? EVENTS[settings.event] + '・' : ''}${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
   staminaUI();
 }
 let popTimer;
@@ -2029,9 +2088,10 @@ function syncSettingsUI() {
   document.querySelectorAll('.seg[data-k="mateWho"] button').forEach(b => { if (b.dataset.v === '1') b.disabled = !CR.beat(career, '1-6'); });
   document.querySelectorAll('.seg[data-k="me"] button[data-v="6"]').forEach(b => { b.disabled = !CR.beat(career, '3-7'); b.title = b.disabled ? '打贏生涯第 3 章的全國冠軍才能選' : ''; });
   // 收起來時，右邊顯示目前的值（先看再改）
-  const rule = `${segText('mode')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}${settings.growQ ? '・能力值' : ''}`;
+  const rule = `${segText('event')}・${settings.target} 分・${segText('games')}${settings.stamina ? '・體力' : ''}${settings.growQ ? '・能力值' : ''}`;
   document.querySelectorAll('input.lv').forEach(r => { r.value = settings[r.dataset.k]; const o = r.parentElement.querySelector('output'); if (o) o.textContent = lvText(r.dataset.k); });
-  document.querySelectorAll('.dblonly').forEach(e => { e.style.display = dbl() ? '' : 'none'; });
+  document.querySelectorAll('.dblonly').forEach(e => { e.style.display = settings.mode === 2 ? '' : 'none'; });
+  { const og = evG(settings.event); document.querySelectorAll('.seg[data-k="opp"] button').forEach(b => { const c = oppChar(+b.dataset.v); b.hidden = !!og && GENDER[c] !== og; b.disabled = charLocked(c); b.title = b.disabled ? '打贏生涯第 3 章的全國冠軍才能選' : ''; }); } // 對手只列這個項目合的性別
   const adjN = ['oSpd', 'oRea', 'oSta', 'oAcc', 'oAtk'].filter(k => settings[k]).length;
   const opp = `${segText('opp')}・${settings.oppLv} 級${dbl() && settings.opp2Lv !== settings.oppLv ? `／${settings.opp2Lv} 級` : ''}・${segText('pers')}${adjN ? `・細調 ${adjN} 項` : ''}`;
   document.querySelectorAll('#v-adj').forEach(e => { e.textContent = adjN ? `改了 ${adjN} 項` : '全部標準'; });
@@ -2047,12 +2107,18 @@ document.addEventListener('click', e => {
   const b = e.target.closest('.seg button'); if (!b) return;
   const seg = b.closest('.seg');
   const k = seg.dataset.k, v = Number(b.dataset.v), changedTarget = k === 'target' && v !== settings.target;
-  settings[k] = v; saveSettings(); syncSettingsUI(); updateScore(); setHint();
+  const mode0 = settings.mode; settings[k] = v;
+  let fit = { me: false, opp: false };
+  if (k === 'event') { settings.mode = v >= 2 ? 2 : 1; fit = fitEvent('event'); }
+  if (k === 'me') fit = fitEvent('me');
+  saveSettings(); syncSettingsUI(); updateScore(); setHint();
+  if (fit.me) loadMe(); if (fit.opp) loadOpponent();
+  if (k === 'event') { if (settings.mode !== mode0) applyMode(); else if (dbl()) loadDoublesRigs(); }
   if (k === 'pers') { pickPers(); $('#ailabel').textContent = persLabel(); }
   if (k === 'opp') { loadOpponent(); if (dbl()) loadDoublesRigs(); }
   if (k === 'mateWho' && dbl()) { mate.rigURL = ''; loadDoublesRigs(); }
   if (k === 'me') { loadMe(); if (dbl()) loadDoublesRigs(); }
-  if ((changedTarget || k === 'games' || k === 'mode') && homeEl.classList.contains('hidden')) restart(); // 主選單裡改的話，按「開始比賽」才重開
+  if ((changedTarget || k === 'games' || (k === 'event' && settings.mode !== mode0)) && homeEl.classList.contains('hidden')) restart(); // 主選單裡改的話，按「開始比賽」才重開
   if (k === 'skMode' || k === 'growQ') skUI(true);
   if (k === 'stamina' || k === 'growQ') { for (const a of actors) a.stam = stamCap(a); staminaUI(); }
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
@@ -2419,7 +2485,7 @@ function tourFinish(won) { // 回傳名次獎勵的經驗（整個賽事結束�
 }
 function leaveTourMatch() { // 比賽設定換回自己的
   if (!tourKeep) return;
-  const m0 = settings.mode; Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow && !NETM) acctTouch('tour'); const hadModel = carNow && carNow.m.model; carNow = null; if (hadModel) loadOpponent(); /* 颯的模型換回設定的對手 */ taskUI(); updateScore(); if (settings.mode !== m0) applyMode();
+  const m0 = settings.mode; Object.assign(settings, tourKeep); tourKeep = null; diffCache.clear(); saveSettingsLocal(); if (!carNow && !NETM) acctTouch('tour'); const hadModel = carNow && carNow.m.model; carNow = null; loadOpponent(); /* 換回設定的對手（颯、錦標賽的對手；項目分男女後一定要換回來） */ void hadModel; taskUI(); updateScore(); if (settings.mode !== m0) applyMode();
 }
 function buildTrophies() {
   const win = tour.hist.filter(x => x.place === '冠軍'), box = $('#trophies');
@@ -2967,7 +3033,7 @@ function buildHero() {
 }
 async function heroMe(v) { // 換角色（跟「比賽」分頁的「我的角色」同一個設定）
   const b = meBtns().find(x => +x.dataset.v === v); if (!b || b.disabled) return;
-  const n = hero.busy = Date.now(); settings.me = v; saveSettings(); syncSettingsUI(); buildHero(); await loadMe(); if (dbl()) loadDoublesRigs();
+  const n = hero.busy = Date.now(); settings.me = v; const fit = fitEvent('me'); saveSettings(); syncSettingsUI(); buildHero(); if (fit.opp) loadOpponent(); await loadMe(); if (dbl()) loadDoublesRigs();
   if (hero.busy === n) { hero.busy = 0; buildHero(); }
   setTimeout(heroWarm, 400);
 }
@@ -3453,6 +3519,7 @@ function netRigs() { // 每個人的角色模型（電腦用 CC0 角色）
   for (const a of Object.values(NETM.actors)) {
     if (a === me) continue;
     const url = a.netChar !== null && a.netChar !== undefined ? charURL(a.netChar) : OPP_MODELS[a.slot % OPP_MODELS.length];
+    a.cid = a.netChar !== null && a.netChar !== undefined ? personOf(a.netChar) : undefined;
     if (a.rigURL !== url) putRig(a, url).catch(() => putRig(a, playerURL).catch(() => {}));
   }
 }
@@ -4267,6 +4334,7 @@ if (!SBX) initAccount({
       diffCache.clear(); syncSettingsUI(); updateScore(); applySound(); setHint();
       loadMe(); // 角色或衣服可能換了（同一個角色只換拍子，很快）
       if (settings.opp !== prevOpp) loadOpponent();
+      if (dbl()) loadDoublesRigs(); // 項目可能換了：隊友、第二個對手照性別重配（一樣的話不會重下載）
       if (settings.mode !== prevMode && homeEl.classList.contains('hidden')) restart();
     }
     if (R.tour) { tour.hist = R.tour.hist; if ('cur' in R.tour && !tourKeep) tour.cur = R.tour.cur; saveTourLocal(); if (!homeEl.classList.contains('hidden')) { buildTrophies(); if (!$('#tour-tab').hidden) buildTour(); } }
