@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1450';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1450';
-import { attachGesture, chargeOf } from './gesture.js?v=1450';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1450';
-import * as DYE from './dye.js?v=1450';
-import * as ACCS from './acc.js?v=1450';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1450';
-import { buildArena } from './arena.js?v=1450';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1450';
-import * as TN from './tourney.js?v=1450';
-import { drawBracket, matchAt } from './bracket.js?v=1450';
-import * as GR from './growth.js?v=1450';
-import * as CR from './career.js?v=1450';
-import * as AC from './achieve.js?v=1450';
-import * as SH from './shop.js?v=1450';
-import * as SK from './skill.js?v=1450';
-import * as DY from './daily.js?v=1450';
-import * as N from './net.js?v=1450';
-import * as NL from './netload.js?v=1450';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1450';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1451';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1451';
+import { attachGesture, chargeOf } from './gesture.js?v=1451';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1451';
+import * as DYE from './dye.js?v=1451';
+import * as ACCS from './acc.js?v=1451';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1451';
+import { buildArena } from './arena.js?v=1451';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1451';
+import * as TN from './tourney.js?v=1451';
+import { drawBracket, matchAt } from './bracket.js?v=1451';
+import * as GR from './growth.js?v=1451';
+import * as CR from './career.js?v=1451';
+import * as AC from './achieve.js?v=1451';
+import * as SH from './shop.js?v=1451';
+import * as SK from './skill.js?v=1451';
+import * as DY from './daily.js?v=1451';
+import * as N from './net.js?v=1451';
+import * as NL from './netload.js?v=1451';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1451';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1560,7 +1560,7 @@ function replanKill(a) {
 
 // 追球：從還沒飛完的球路裡，挑最早「跑得到」的點（轉身跑約 4 m/s、起步 0.15 秒），不死等球掉到最低
 function chasePoint(b, pts) {
-  const v = (cpuLike(b) ? dOf(b).speed : HUMAN.speed) / HUMAN.speed * 4.0;
+  const v = (cpuLike(b) ? dOf(b).speed : HUMAN.speed) / HUMAN.speed * 4.8; // 轉身衝刺（footwork 的 run 步）
   for (const q of pts) {
     if (q.z * b.side < 2.4 || q.y < 0.35 || q.y > TOP - 0.2) continue;
     const c = { t: simT + q.t, x: q.x, y: q.y, z: q.z, kind: q.y >= 2.2 ? 'high' : q.y >= 1.0 ? 'mid' : 'low' };
@@ -1589,7 +1589,7 @@ function chaseMissed(a) {
   b.plan = pl; b.letGo = false; b.reactAt = simT + (b === a ? 0 : reactOf(b) * 0.5); b.stand = standFor(b, pl); b.chase = true;
   if (auto(b)) aiTakeBall(b);
   planFootwork(b);
-  if (window.__chaseLog) window.__chaseLog.push({ t: simT, who: b === me ? 'me' : 'mate', z: pl.z, y: pl.y, kind: pl.kind });
+  if (window.__chaseLog) window.__chaseLog.push({ t: simT, who: b === me ? 'me' : 'mate', z: pl.z, y: pl.y, kind: pl.kind, run: b.fw ? +(b.fw.end - simT).toFixed(2) : null, mv: b.fw ? b.fw.moves.map(m => (m.t0 - simT).toFixed(2) + "/" + m.dur.toFixed(2) + (m.run ? "r" : "")).join(" ") : "", dist: +Math.hypot(b.stand.x - b.pos.x, b.stand.z - b.pos.z).toFixed(2) });
 }
 
 function planFootwork(a) {

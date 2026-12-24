@@ -57,19 +57,20 @@ export function planMove(a, S, o) {
     const bk = o.stroke === 'bover', Y = bk ? 2.3 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
     const px = -uf, pz = ul; // 跟跑步方向垂直（交叉步左右偏移用）
     const at = (f, off) => ({ lat: rel.lat * f + px * off, fwd: rel.fwd * f + pz * off });
-    add(bk ? 'L' : 'R', at(0.12, bk ? -0.12 : 0.14), 0.12, 0.16, 0.06, bk ? 1.4 : -1.25); // 蹬地轉身
-    const runEnd = Math.max(0.12, (dist - 0.55) / dist), n = Math.max(1, Math.round((runEnd - 0.12) * dist / 0.85));
+    add(bk ? 'L' : 'R', at(0.12, bk ? -0.12 : 0.14), 0.12, 0.13, 0.06, bk ? 1.4 : -1.25); // 蹬地轉身
+    const runEnd = Math.max(0.12, (dist - 0.55) / dist), n = Math.max(1, Math.ceil((runEnd - 0.12) * dist / 1.0));
     let foot = bk ? 'R' : 'L';
     for (let i = 1; i <= n; i++) {
       const f = 0.12 + (runEnd - 0.12) * i / n;
-      add(foot, at(f, foot === 'R' ? 0.07 : -0.07), f, 0.17, 0.1, Y); // 交叉跑：腳落在跑步線上（不是並步拉開）
+      add(foot, at(f, foot === 'R' ? 0.07 : -0.07), f, 0.15, 0.1, Y); // 交叉跑：腳落在跑步線上（不是並步拉開），一步約 0.95 m
       foot = foot === 'R' ? 'L' : 'R';
     }
+    if (foot === 'L') add('L', at(runEnd + 0.03, -0.12), runEnd + 0.03, 0.14, 0.06, bk ? 2.3 : -1.3); // 最後跑的是右腳：左腳再補一步，才換右腳（不會同一腳連踩）
     if (bk) add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.24, 0.1, 2.3, true);
     else {
-      if (foot === 'R') add('L', at(runEnd + 0.03, -0.12), runEnd + 0.03, 0.14, 0.06, -1.3);
       add('R', { lat: rel.lat + 0.3, fwd: rel.fwd - 0.12 }, 1, 0.2, 0.08, -1.1, false, 0.3); // 右腳踩定、側身準備頭頂
     }
+    moves.forEach(m => { m.run = true; }); // 衝刺：步子比平常快（2026-12-24 使用者：跑快一點）
   } else if (rear) {
     if (o.stroke === 'bover') { // 反手後場：左腳轉身、背對網 → 右腳大步跨到角落
       add('L', { lat: -0.25 + rel.lat * 0.25, fwd: rel.fwd * 0.25 }, 0.25, 0.18, 0.06, 1.4);
@@ -157,7 +158,7 @@ function splitSteps(moves, P, side) {
   const out = []; let from = { ...P };
   for (const m of moves) {
     const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz);
-    const cap = m.lunge ? LUNGE_CAP : STEP_CAP;
+    const cap = m.lunge ? LUNGE_CAP : m.run ? 1.05 : STEP_CAP, sec = m.run ? 0.19 : 0.24; // 每公尺最少幾秒：衝刺約 5.3 m/s、平常約 4.2 m/s
     let extra = Math.ceil(d / cap) - 1;
     // 補的步要和前一步換腳：不然會出現同一隻腳連踩兩次（例如左、左、右跨步）
     const prevFoot = out.length ? out[out.length - 1].foot : null;
@@ -167,11 +168,11 @@ function splitSteps(moves, P, side) {
       for (let i = 1; i <= extra; i++) {
         const f = (lastBody * i / extra) / d, bx = from.x + dx * f, bz = from.z + dz * f;
         const foot = (extra - i) % 2 === 0 ? (m.foot === 'R' ? 'L' : 'R') : m.foot; // 交替，最後一步換回原本那隻腳
-        out.push({ foot, to: { x: bx + (foot === 'R' ? 0.17 : -0.17) * side, z: bz }, body: { x: bx, z: bz }, dur: Math.max(0.17, (lastBody / extra) * 0.24), lift: 0.06, yaw: m.yaw });
+        out.push({ foot, to: { x: bx + (foot === 'R' ? 0.17 : -0.17) * side, z: bz }, body: { x: bx, z: bz }, dur: Math.max(m.run ? 0.14 : 0.17, (lastBody / extra) * sec), lift: 0.06, yaw: m.yaw, run: m.run });
       }
       const st = Math.hypot(m.body.x - (from.x + dx * lastBody / d), m.body.z - (from.z + dz * lastBody / d));
-      m.dur = Math.max(m.dur, st * 0.24);
-    } else m.dur = Math.max(m.dur, d * 0.24); // 一步的平均速度不超過約 4.2 m/s（短距離衝刺）
+      m.dur = Math.max(m.dur, st * sec);
+    } else m.dur = Math.max(m.dur, d * sec); // 一步的平均速度不超過約 4.2 m/s（短距離衝刺）
     out.push(m); from = m.body;
   }
   return out;
@@ -183,7 +184,7 @@ function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, 
   let total = moves.reduce((s, m) => s + m.dur, 0);
   if (tHit != null) {
     const avail = tHit - 0.03 - tStart;
-    if (avail < total) { const k = clamp(avail / total, 0.85, 1); moves.forEach(m => { m.dur *= k; }); total *= k; }
+    if (avail < total) { const k = clamp(avail / total, moves.some(m => m.run) ? 0.8 : 0.85, 1); moves.forEach(m => { m.dur *= k; }); total *= k; }
   }
   // 撲球（搶網）：算好時間才起跑，一路衝到擊球那一刻（不提早到網前站著等）
   if (lateStart && tHit != null) tStart = Math.max(tStart, tHit - 0.03 - total);
