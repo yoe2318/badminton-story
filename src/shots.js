@@ -1,4 +1,4 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1441';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1450';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
@@ -44,12 +44,12 @@ export function planShot(p0, tx, tz, spec, power) {
 }
 
 // 預測接球點：頭上球（2.8 m）／快球（1.3 m）／低球（0.85 m）
-export function predictContact(pts, side, t0, pos, react = 0.18) {
+export function predictContact(pts, side, t0, pos, react = 0.18, opt = {}) { // opt.noKill：不選前場撲球點（前面沒打到、轉身追後場時用）
   const mine = q => q.z * side > 0.4;
   const mk = (q, kind) => ({ t: t0 + q.t, x: q.x, y: q.y, z: q.z, kind });
   // 撲球優先：前場（離網 2.2 m 內）的球比網高（擋網、放網冒高、吊太高、在網前飄高的球），來得及就衝上去撲，不跑到球下面做頭頂動作
   let firstKill = null;
-  if (pos) { // 前場（離網 2.2 m 內）的慢球比網高（網前小球冒高、吊球吊太高）：來得及就衝上去在高點撲
+  if (pos && !opt.noKill) { // 前場（離網 2.2 m 內）的慢球比網高（網前小球冒高、吊球吊太高）：來得及就衝上去在高點撲
     for (const q of pts) {
       if (q.z * side <= 0.06 || q.z * side > 2.2 || q.y < 1.58 || q.y > 2.9) continue; // 撲球：拍子伸到網邊、比網高就能撲
       if (Math.hypot(q.vx, q.vz) > 12) break; // 殺球、平抽這種快球不算

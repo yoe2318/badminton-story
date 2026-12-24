@@ -52,6 +52,24 @@ export function planMove(a, S, o) {
       add('L', { lat: -0.28 + rel.lat * 0.2, fwd: 0.08 + rel.fwd * 0.2 }, 0.25, 0.16, 0.05, 0.6);
       add('R', lungeFoot(), 1, 0.29, 0.13, 0.85, !o.kill);
     }
+  } else if (rear && dist > 1.6 && o.chase) {
+    // 轉身跑：前面沒打到、球從頭上過去 —— 先蹬地轉身，左右腳交叉大步跑向後場，最後一步踩定再揮
+    const bk = o.stroke === 'bover', Y = bk ? 2.3 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
+    const px = -uf, pz = ul; // 跟跑步方向垂直（交叉步左右偏移用）
+    const at = (f, off) => ({ lat: rel.lat * f + px * off, fwd: rel.fwd * f + pz * off });
+    add(bk ? 'L' : 'R', at(0.12, bk ? -0.12 : 0.14), 0.12, 0.16, 0.06, bk ? 1.4 : -1.25); // 蹬地轉身
+    const runEnd = Math.max(0.12, (dist - 0.55) / dist), n = Math.max(1, Math.round((runEnd - 0.12) * dist / 0.85));
+    let foot = bk ? 'R' : 'L';
+    for (let i = 1; i <= n; i++) {
+      const f = 0.12 + (runEnd - 0.12) * i / n;
+      add(foot, at(f, foot === 'R' ? 0.07 : -0.07), f, 0.17, 0.1, Y); // 交叉跑：腳落在跑步線上（不是並步拉開）
+      foot = foot === 'R' ? 'L' : 'R';
+    }
+    if (bk) add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.24, 0.1, 2.3, true);
+    else {
+      if (foot === 'R') add('L', at(runEnd + 0.03, -0.12), runEnd + 0.03, 0.14, 0.06, -1.3);
+      add('R', { lat: rel.lat + 0.3, fwd: rel.fwd - 0.12 }, 1, 0.2, 0.08, -1.1, false, 0.3); // 右腳踩定、側身準備頭頂
+    }
   } else if (rear) {
     if (o.stroke === 'bover') { // 反手後場：左腳轉身、背對網 → 右腳大步跨到角落
       add('L', { lat: -0.25 + rel.lat * 0.25, fwd: rel.fwd * 0.25 }, 0.25, 0.18, 0.06, 1.4);

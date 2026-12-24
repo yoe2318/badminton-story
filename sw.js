@@ -2,8 +2,8 @@
 // 第一次打開時把遊戲檔案和自己的角色存在手機裡；對手角色選到才下載、下載過就存著。
 // 打開時：有網路就拿最新的（3 秒沒回應或沒網路才用存著的）；角色模型和外部程式庫存過就直接用。
 // 改版：build_site.py 會換 VERSION，舊的存檔就清掉。
-const VERSION = "badminton-1.44.1";
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1441', 'src/account.js?v=1441', 'src/achieve.js?v=1441', 'src/arena.js?v=1441', 'src/bracket.js?v=1441', 'src/career.js?v=1441', 'src/character.js?v=1441', 'src/daily.js?v=1441', 'src/dye.js?v=1441', 'src/footwork.js?v=1441', 'src/gesture.js?v=1441', 'src/growth.js?v=1441', 'src/main.js?v=1441', 'src/net.js?v=1441', 'src/netload.js?v=1441', 'src/physics.js?v=1441', 'src/sfx_data.js?v=1441', 'src/shop.js?v=1441', 'src/shots.js?v=1441', 'src/skill.js?v=1441', 'src/tourney.js?v=1441'];
+const VERSION = "badminton-1.45.0";
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1450', 'src/account.js?v=1450', 'src/achieve.js?v=1450', 'src/arena.js?v=1450', 'src/bracket.js?v=1450', 'src/career.js?v=1450', 'src/character.js?v=1450', 'src/daily.js?v=1450', 'src/dye.js?v=1450', 'src/footwork.js?v=1450', 'src/gesture.js?v=1450', 'src/growth.js?v=1450', 'src/main.js?v=1450', 'src/net.js?v=1450', 'src/netload.js?v=1450', 'src/physics.js?v=1450', 'src/sfx_data.js?v=1450', 'src/shop.js?v=1450', 'src/shots.js?v=1450', 'src/skill.js?v=1450', 'src/tourney.js?v=1450'];
 const LIBS = ["https://cdn.jsdelivr.net/npm/three@0.160.0/", "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.5/"];
 const MODELS = "badminton-models2"; // 角色模型（m2/ 瘦身版）
 
