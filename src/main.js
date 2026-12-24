@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1451';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1451';
-import { attachGesture, chargeOf } from './gesture.js?v=1451';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1451';
-import * as DYE from './dye.js?v=1451';
-import * as ACCS from './acc.js?v=1451';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1451';
-import { buildArena } from './arena.js?v=1451';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1451';
-import * as TN from './tourney.js?v=1451';
-import { drawBracket, matchAt } from './bracket.js?v=1451';
-import * as GR from './growth.js?v=1451';
-import * as CR from './career.js?v=1451';
-import * as AC from './achieve.js?v=1451';
-import * as SH from './shop.js?v=1451';
-import * as SK from './skill.js?v=1451';
-import * as DY from './daily.js?v=1451';
-import * as N from './net.js?v=1451';
-import * as NL from './netload.js?v=1451';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1451';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1460';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1460';
+import { attachGesture, chargeOf } from './gesture.js?v=1460';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1460';
+import * as DYE from './dye.js?v=1460';
+import * as ACCS from './acc.js?v=1460';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1460';
+import { buildArena } from './arena.js?v=1460';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1460';
+import * as TN from './tourney.js?v=1460';
+import { drawBracket, matchAt } from './bracket.js?v=1460';
+import * as GR from './growth.js?v=1460';
+import * as CR from './career.js?v=1460';
+import * as AC from './achieve.js?v=1460';
+import * as SH from './shop.js?v=1460';
+import * as SK from './skill.js?v=1460';
+import * as DY from './daily.js?v=1460';
+import * as N from './net.js?v=1460';
+import * as NL from './netload.js?v=1460';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1460';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -319,7 +319,30 @@ const oppChar = v => (v >= 10 ? v - 10 : (v || 0) + 1); // 對手選單的值 �
 const charLocked = c => c === 6 && !CR.beat(career, '3-7');
 const gOf = a => GENDER[a.cid] || null; // a.cid＝這個球員現在是哪個人（載模型時記）
 const NPC_OUT = { 0: [5, 52, 50, 51, 53, 0], 7: [7, 71, 70, 72, 73] }; // 電腦穿哪一套：跟別人撞衫就換下一套
-const npcModel = (c, used) => { const L = NPC_OUT[c]; return L ? L.find(m => !used.includes(m)) ?? L[0] : c; };
+const npcModel = (c, used) => { const L = NPC_OUT[c]; if (!L) return c; const F = L.filter(m => !used.includes(m)); return F.length ? F[Math.floor(Math.random() * F.length)] : L[0]; }; // 每次隨機挑一套沒人穿的（2026-12-24 使用者：對手不要每次都同一套）
+// 電腦球員的造型（2026-12-24 使用者：對手要有不同造型；每場完全隨機，隊友也換，特效偶爾有）：衣服顏色、配件、球拍、拍線、球路、落地特效
+const pickR = L => L[Math.floor(Math.random() * L.length)], ofKind = k => SH.ITEMS.filter(i => i.kind === k && !i.gift);
+function rollNpcLook() {
+  const P = (p, k, none = null) => (Math.random() < p ? pickR(ofKind(k).filter(i => i.id !== SH.BASE[k])).id : none);
+  const hat = Math.random() < 0.38 ? pickR(ofKind('hat').filter(i => i.shape)).id : SH.BASE.hat;
+  const rk = Math.random() < 0.3 ? SH.BY.r0 : pickR(ofKind('racket').filter(i => !['cap', 'nat', 'cty'].includes(i.id))), paint = Math.random() < 0.25 ? pickR(ofKind('paint').filter(i => i.col)) : null;
+  return { dye: Math.random() < 0.65 ? pickR(ofKind('dye').filter(i => i.col !== null)).col : null,
+    acc: { hat, wrist: P(0.3, 'wrist', SH.BASE.wrist), eye: P(0.12, 'eye', SH.BASE.eye), neck: P(0.12, 'neck', SH.BASE.neck) },
+    col: (paint || rk).col, face: Math.random() < 0.4 ? pickR(ofKind('face')).col : undefined,
+    trail: Math.random() < 0.33 ? pickR(ofKind('trail').filter(i => i.id !== 't0')).col : null, land: Math.random() < 0.25 ? pickR(ofKind('land').filter(i => i.eff)).eff : null };
+}
+const npcLk = a => (a !== me && !online() && !lesson && a.npcLook) || null; // 這個電腦球員這一場的造型（連線、教學不用）
+function rollNpcLooks() {
+  if (online() || lesson) return;
+  for (const a of [cpu, mate, cpu2]) {
+    a.npcLook = a === cpu && carNow && (carNow.m.model || carNow.m.boss) ? null : rollNpcLook(); // 生涯魔王：維持專屬的樣子
+    if (a.rig) { a.rig.setRacket(rackOf(a)); dyeRig(a); accRig(a); }
+    if (a.npcLook && NPC_OUT[a.cid] && a.rig && (a === cpu || actors.includes(a))) { // 有好幾套衣服的角色（貓耳、青）：再挑一套
+      const used = [meId(), ...[cpu, mate, cpu2].filter(b => b !== a && b.mid != null && (b === cpu || actors.includes(b))).map(b => b.mid)], m = npcModel(a.cid, used);
+      if (m !== a.mid) { a.mid = m; (async () => { if (m === 5) await sportReady(); try { await putRig(a, charURL(m)); } catch (e) {} })(); }
+    }
+  }
+}
 if (settings.event === undefined) { const c = settings.me === 5 ? 0 : settings.me || 0; settings.event = (settings.mode === 2 ? 2 : 0) + (GENDER[c] === 'f' ? 1 : 0); } // 舊存檔：照原本的單打／雙打和角色的性別
 { const og = evG(settings.event); if (og && GENDER[oppChar(settings.opp)] !== og) settings.opp = og === 'm' ? 17 : 0; } // 對手也要合項目（舊存檔的對手都是女生）
 function swapMeTo(g) { // 換成這個性別上次用的角色（記在 meM／meF）
@@ -343,7 +366,7 @@ function fitEvent(from) {
   return out;
 }
 const meId = () => { normMe(); const c = settings.me === 6 && !CR.beat(career, '3-7') ? 0 : settings.me || 0; return outfitModel(c); };
-const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : SH.BY.r0).col;
+const racketOf = a => (a === me ? myLook() : a !== me && NETM && a.netLook ? a.netLook : a === cpu && carNow && carNow.m.boss ? SH.BY[carNow.m.racket || 'cap'] : a === mate && settings.mateWho ? SH.BY.cap : npcLk(a) || SH.BY.r0).col;
 var shop = { own: {}, eq: {} }; // 商店：own＝買過的（時間）、eq＝裝備中
 var ach = { got: {}, n: {} }, mA = null; // 成就：got＝達成的時間、n＝每台裝置的累計次數；mA＝這一場的紀錄
 var career = {}; // 生涯的星星 { '1-1': { w, m, t } }
@@ -352,7 +375,7 @@ const ROOM_Q = (() => { try { const r = new URLSearchParams(location.search).get
 var daily = { days: {} }, dProg = { date: '', c: {} }; // 每日練習：days＝每天的任務和做完的（同步）；dProg＝今天的進度（只存這支手機）
 // 衣服顏色：染上衣（洋裝整件）。原本的貼圖收在 userData，換回原色就放回去；同一張貼圖同一個顏色只染一次
 const DYE_RX = /Tops|Onepice|Jersey_Shirt|Ao_(Knit|Rib|Jacket|JacketSleeve|Hoodie|HoodieRib|HoodiePocket|Plain)_CLOTH/, dyeCache = new Map();
-const dyeOf = a => (a === me ? SH.equipped(shop, career, 'dye').col : a.netDye ?? null);
+const dyeOf = a => (a === me ? SH.equipped(shop, career, 'dye').col : a.netDye ?? (npcLk(a) ? npcLk(a).dye : null));
 function dyeTex(tex, col) {
   const k = tex.uuid + col; if (dyeCache.has(k)) return dyeCache.get(k);
   const im = tex.image, c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
@@ -374,7 +397,7 @@ function dyeRig(a, rig = a.rig) {
 }
 // 配件：頭飾、護腕、眼鏡、毛巾。形狀在 acc.js；顏色照商品
 const ACC_KINDS = ['hat', 'wrist', 'eye', 'neck'];
-const accOf = (a, k) => (a === me ? SH.equipped(shop, career, k) : SH.BY[(a.netAcc || {})[k]] || SH.BY[SH.BASE[k]]);
+const accOf = (a, k) => (a === me ? SH.equipped(shop, career, k) : SH.BY[(a.netAcc || (npcLk(a) || {}).acc || {})[k]] || SH.BY[SH.BASE[k]]);
 const ACC_TPL = { cap: ['cap', 'models/acc/cap1.glb'], headband: ['band', 'models/acc/band1.glb'], wrist: ['band', 'models/acc/band1.glb'], glasses: ['glasses', 'models/acc/glasses1.glb'] }, accLoading = {}; // Blender 做的配件範本：商品形狀 → [範本名, 檔案]（頭帶和護腕共用一個；改了要換檔名：手機會快取）
 function accTpl(shape) { // 第一次戴到才下載；下載好再重新戴一次
   const [key, url] = ACC_TPL[shape] || []; if (!url || ACCS.hasTemplate(key) || window.__noTpl) return true; if (accLoading[key]) return false;
@@ -395,7 +418,7 @@ function accRig(a, rig = a.rig) {
     try { rig.acc[k] = { id: it.id, off: ACCS.wear(rig.accM, it.shape, mats) }; } catch (e) { console.warn('配件', it.id, e); } }
 }
 const RIG_KEEP = 2; // 每個人另外留幾個用過的角色在記憶體（換回去不用重新載入；手機記憶體有限，不多留）
-const rackOf = a => makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : undefined);
+const rackOf = a => makeRacket(racketOf(a), a === me ? myLook().face : NETM && a.netLook ? a.netLook.face : npcLk(a) ? npcLk(a).face : undefined);
 async function rigFor(a, url) { // 拿這個角色：用過的直接拿，沒有才載入
   const C = a.rigCache ||= new Map(), P = a.rigLoad ||= new Map(), key = url + (a.side > 0 ? 'b' : 'f'), old = C.get(key);
   if (old) { C.delete(key); C.set(key, old); return old; }
@@ -867,7 +890,7 @@ function hit(a, key, o) {
   const feel = feelOf(key);
   sfx(key, a, kmh, o.quality); hitFlash(shuttle.p, feel); rallyHits++; if (window.__ptLog) (window.__keys ||= [{}, {}])[a.side === me.side ? 0 : 1][key] = ((window.__keys[a.side === me.side ? 0 : 1][key]) || 0) + 1; // 測試用
   if (a === me) achHit(key, o, kmh);
-  trail.material.color.set(a === me ? (netLookMe() ? netLookMe().trail : SH.equipped(shop, career, 'trail').col) : online() && a.netLook ? a.netLook.trail : 0xffffff);
+  trail.material.color.set(a === me ? (netLookMe() ? netLookMe().trail : SH.equipped(shop, career, 'trail').col) : online() && a.netLook ? a.netLook.trail : npcLk(a) && npcLk(a).trail != null ? npcLk(a).trail : 0xffffff);
   fxHit(a, key, res.sim);
   if (o.fancy === 'dive') squeak(a, 0.3, 1.1); // 魚躍：撲出去落地滑一下
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
@@ -1164,6 +1187,7 @@ function resolveLanding() {
   if (!h) return;
   if (h === me && !s.netFault && s.p.z < 0 && !window.__recording && !(NETM && NETM.force)) landFx(netLookMe() ? netLookMe().land : SH.equipped(shop, career, 'land').eff, s.p.x, s.p.z);
   else if (h !== me && online() && h.netLook && h.netLook.land && !s.netFault && (s.p.z >= 0 ? 1 : -1) !== h.side && !NETM.force) landFx(h.netLook.land, s.p.x, s.p.z); // 別人的落地特效
+  else if (h !== me && npcLk(h) && npcLk(h).land && !s.netFault && (s.p.z >= 0 ? 1 : -1) !== h.side && !window.__recording) landFx(npcLk(h).land, s.p.x, s.p.z); // 電腦球員的落地特效
 
   if (lesson) { if (lesson.L) machineLanded(); else lessonLanded(); return; }
   const landSide = s.p.z >= 0 ? 1 : -1;
@@ -2195,7 +2219,7 @@ document.addEventListener('click', e => {
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   const wasTour = tourKeep; leaveTourMatch(); closeDlg();
@@ -4451,7 +4475,7 @@ window.__testThrow = (p, v) => { // 測試用：直接丟一顆電腦打過來�
 window.__testHit = (key, o, at) => { if (at) { Object.assign(shuttle.p, at); cpu.pos.x = at.x; cpu.pos.z = at.z - 0.4; } shuttle.held = false; hit(cpu, key, o || {}); }; // 測試用：讓電腦打指定的球
 window.__serveMe = even => { scores[0] = even ? 0 : 1; scores[1] = 0; server = 0; serverActor = me; setupServe(); }; // 測試用：輪到我在右區（雙數）或左區發球
 window.__testMeHit = (key, o, at, mp) => { Object.assign(shuttle.p, at); me.pos.x = mp ? mp.x : at.x; me.pos.z = mp ? mp.z : at.z + 0.4; me.lungeAt = relOf(me, at); shuttle.held = false; phase = 'rally'; hit(me, key, o || {}); const s = simulate({ ...shuttle.p }, { ...shuttle.v }); return s.land; }; // 測試用：玩家打指定的球，回傳落點
-window.__reach = () => reachInfo(); window.__swing = g => humanSwing(g); // 測試用：球現在打不打得到、模擬玩家滑一下
+window.__npcLooks = () => [cpu, mate, cpu2].map(a => ({ mid: a.mid, look: a.npcLook, url: a.rigURL })); window.__reach = () => reachInfo(); window.__swing = g => humanSwing(g); // 測試用：球現在打不打得到、模擬玩家滑一下
 window.__game = { settings, scores, games, me, cpu, mate, cpu2, actors, shuttle, get serverActor() { return serverActor; }, get receiverActor() { return receiverActor; }, get phase() { return phase; }, get simT() { return simT; } };
 
 // 測試用：不畫畫面、快轉打 n 分（兩邊都由電腦打），回傳得分和失分原因；量電腦強度用
