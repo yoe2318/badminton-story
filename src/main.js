@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1460';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1460';
-import { attachGesture, chargeOf } from './gesture.js?v=1460';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1460';
-import * as DYE from './dye.js?v=1460';
-import * as ACCS from './acc.js?v=1460';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1460';
-import { buildArena } from './arena.js?v=1460';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1460';
-import * as TN from './tourney.js?v=1460';
-import { drawBracket, matchAt } from './bracket.js?v=1460';
-import * as GR from './growth.js?v=1460';
-import * as CR from './career.js?v=1460';
-import * as AC from './achieve.js?v=1460';
-import * as SH from './shop.js?v=1460';
-import * as SK from './skill.js?v=1460';
-import * as DY from './daily.js?v=1460';
-import * as N from './net.js?v=1460';
-import * as NL from './netload.js?v=1460';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1460';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1461';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1461';
+import { attachGesture, chargeOf } from './gesture.js?v=1461';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1461';
+import * as DYE from './dye.js?v=1461';
+import * as ACCS from './acc.js?v=1461';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1461';
+import { buildArena } from './arena.js?v=1461';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1461';
+import * as TN from './tourney.js?v=1461';
+import { drawBracket, matchAt } from './bracket.js?v=1461';
+import * as GR from './growth.js?v=1461';
+import * as CR from './career.js?v=1461';
+import * as AC from './achieve.js?v=1461';
+import * as SH from './shop.js?v=1461';
+import * as SK from './skill.js?v=1461';
+import * as DY from './daily.js?v=1461';
+import * as N from './net.js?v=1461';
+import * as NL from './netload.js?v=1461';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1461';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1191,7 +1191,7 @@ function resolveLanding() {
 
   if (lesson) { if (lesson.L) machineLanded(); else lessonLanded(); return; }
   const landSide = s.p.z >= 0 ? 1 : -1;
-  if (online() && landSide !== me.side && !NETM.force) { phase = 'netwait'; phaseT = simT + 1.5; return; } // 連線：只有球落地那一邊知道最後有沒有打到
+  if (online() && landSide !== me.side && !NETM.force && !s.netFault && landSide !== h.side) { phase = 'netwait'; phaseT = simT + 1.5; return; } // 連線：只有球落地那一邊知道最後有沒有打到
   let winner, reason;
   if (s.netFault) { winner = other(h); reason = '掛網'; }
   else if (landSide === h.side) { winner = other(h); reason = '沒過網'; }
@@ -1394,6 +1394,7 @@ function point(w, reason) {
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
   scores[i]++;
+  if (NETM && NETM.landAt) { (NETM.ptDelay ||= []).push(Math.round(performance.now() - NETM.landAt)); NETM.landAt = 0; } // 測試用
   if (NETM) { NETM.pn++; NETM.lastHit = null; (window.__netLog ||= []).push([i, reason, scores[0], scores[1], games[0], games[1], +shuttle.p.x.toFixed(2), +shuttle.p.z.toFixed(2), !!shuttle.serve, +(shuttle.serveX || 0).toFixed(2), shuttle.lastHitter === me ? 'me' : 'foe', shuttle.lastHitter && shuttle.lastHitter.lastKey]); }
   xpWatch(); achPoint(i, w, reason); qiAdd(me, i === 0 ? SK.QI.win : SK.QI.lose); qiAdd(cpu, i === 1 ? SK.QI.win : SK.QI.lose); pointStates();
   const prevServer = server;
@@ -1599,6 +1600,7 @@ function chaseMissed(a) {
   if (a !== me || auto(me) || lesson || !a.plan || a.letGo || pending || simT <= a.plan.t + 0.05) return;
   if (!s.lastHitter || s.lastHitter.side === a.side || s.held || s.netFault || s.p.y < 0.3 || s.p.z * a.side <= 0.1) return;
   if (a.chasedFor === s.hitT) return; // 一球只追一次
+  if (NETM) (NETM.chase ||= []).push({ late: +(simT - a.plan.t).toFixed(2), d: +Math.hypot(s.p.x - a.plan.x, s.p.y - a.plan.y, s.p.z - a.plan.z).toFixed(2), past: (a.plan.z - s.p.z) * a.side < 0 }); // 測試用：追球時球離原本的擊球點多遠（還沒到＝誤判）
   a.chasedFor = s.hitT;
   const pts = simulate({ ...s.p }, { ...s.v }, 3).pts;
   let b = a;
@@ -1757,9 +1759,9 @@ function fixed() {
     if (phase === 'point' && simT >= phaseT) { if (pendingBreak) startBreak(); else setupServe(); }
     return;
   }
-  if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
+  if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.fallbacks = (NETM.fallbacks || 0) + 1; NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
   const pPrev = { ...shuttle.p };
-  ballStep();
+  if (!netHold()) ballStep();
   moveActors();
   if (simT >= (replanAt || 0)) { replanAt = simT + 0.08; for (const a of actors) replanKill(a); chaseMissed(me); }
   for (const a of actors) if (auto(a) && a.plan && simT >= a.plan.t) aiTryHit(a);
@@ -1769,11 +1771,22 @@ function fixed() {
     const f = pPrev.y > 0 ? pPrev.y / (pPrev.y - shuttle.p.y) : 1;
     shuttle.p.x = pPrev.x + (shuttle.p.x - pPrev.x) * f; shuttle.p.z = pPrev.z + (shuttle.p.z - pPrev.z) * f; shuttle.p.y = 0;
     if (flight.length) Object.assign(flight[flight.length - 1], { x: shuttle.p.x, y: 0, z: shuttle.p.z });
+    if (NETM) NETM.landAt = performance.now(); // 測試用：落地到記分隔多久
     resolveLanding(); floorHit();
   }
 }
 
 // 球往前飛一格（鷹眼記錄、掛網）；連線快轉也用這個
+// 連線：球飛到對面（別支手機控制的人）預定的擊球點，他的擊球訊息還沒到 → 球先停在拍子前面等一下（最多 0.45 秒），
+// 不讓球飛過頭、訊息到了再整顆拉回來快轉（2026-12-25 iPhone：球突然出現在面前打不到）
+const NET_HOLD = 0.45;
+function netHold() {
+  if (!NETM || !NETM.playing || phase !== 'rally' || shuttle.held || !shuttle.lastHitter || shuttle.netFault) return false;
+  const r = actors.find(a => a.remote && a.plan && !a.letGo && a.side !== shuttle.lastHitter.side);
+  if (!r || simT < r.plan.t) return false;
+  const h = NETM.bhold && NETM.bhold.hitT === shuttle.hitT ? NETM.bhold : (NETM.bhold = { hitT: shuttle.hitT, t: simT });
+  return simT - h.t < NET_HOLD;
+}
 function ballStep() {
   const zPrev = shuttle.p.z;
   step(shuttle);
@@ -3473,8 +3486,11 @@ function netHit(m) {
     else return false;
   }
   if (phase === 'netwait') phase = 'rally';
+  const held = NETM.bhold && NETM.bhold.hitT === shuttle.hitT ? simT - NETM.bhold.t : 0; NETM.bhold = null; // 球在拍子前面停了多久
+  if (held > 0) (NETM.held ||= []).push(Math.round(held * 1000)); // 測試用
   const lag = netLag(m.t), t0 = simT, oldBall = { ...shuttle.p }, oldPos = { x: a.pos.x, z: a.pos.z }; // 目前畫面上的球和那個人：新位置只能從這裡慢慢滑過去，不能倒退跳回去
   simT = t0 - lag;
+  const before = new Map(actors.map(b => [b, { plan: b.plan, fw: b.fw, react: b.reactAt, swing: b.swingT, jump: b.jumpT, split: b.splitT }]));
   try {
     const np = Wp(m.pos);
     (NETM.posErr ||= []).push(Math.round(Math.hypot(np.x - a.pos.x, np.z - a.pos.z) * 100)); // 測試用
@@ -3484,14 +3500,27 @@ function netHit(m) {
     NETM.rx = true;
     hit(a, m.key, { net: { v: W(m.v), sk: m.sk }, quality: m.q, hold: m.hold, fancy: m.fancy, y: shuttle.p.y });
   } finally { simT = t0; NETM.rx = false; }
-  const n = Math.round(lag * (window.__netFF ?? 0.5) / DT); // 補時間：只補一半（2026-12-17 量過最順）
-  for (let i = 0; i < n && shuttle.p.y > 0; i++) ballStep();
+  const n = held > 0 ? 0 : Math.round(lag * (window.__netFF ?? 0.5) / DT); // 補時間：只補一半（2026-12-17 量過最順）；球已經在拍子前面等過了就不補（從拍子直接出去，不跳）
+  let ff = 0; for (let i = 0; i < n && shuttle.p.y > 0; i++) { ballStep(); ff++; }
+  netShiftTimes(before, lag - ff * DT); // 球只快轉一部分：hit() 在「他打的那一刻」排好的擊球時間、步法要往後挪剩下的時間（不然擊球時間會早到，追球誤判、步法太早）
   trailHist.length = 0;
   visOff = window.__netNoSmooth ? null : { x: oldBall.x - shuttle.p.x, y: oldBall.y - shuttle.p.y, z: oldBall.z - shuttle.p.z, t: performance.now() };
+  (NETM.vo ||= []).push(Math.round(Math.hypot(visOff ? visOff.x : 0, visOff ? visOff.y : 0, visOff ? visOff.z : 0) * 100)); // 測試用：球被拉多遠（公分）
   NETM.lastHit = { hn: m.hn, slot: m.slot };
   if (netSkills() && (NETM.fired || []).some(f => !f.foe)) netSendSk(); // 接球時自己放了絕招（疾風、迅雷…）：馬上告訴對方
   NETM.ff = Math.max(NETM.ff || 0, lag); NETM.hits = (NETM.hits || 0) + 1; (NETM.lags ||= []).push(Math.round(lag * 1000)); // 測試用
   return true;
+}
+function netShiftTimes(before, d) {
+  if (!(d > 0)) return;
+  for (const [b, o] of before) {
+    if (b.plan && b.plan !== o.plan) b.plan.t += d;
+    if (b.fw && b.fw !== o.fw) { for (const m of b.fw.moves) m.t0 += d; b.fw.end += d; }
+    if (b.reactAt !== o.react && b.reactAt != null) b.reactAt += d;
+    if (b.swingT !== o.swing && b.swingT != null && b !== shuttle.lastHitter) b.swingT += d;
+    if (b.jumpT !== o.jump && b.jumpT != null && b !== shuttle.lastHitter) b.jumpT += d;
+    if (b.splitT !== o.split && b.splitT != null) b.splitT += d;
+  }
 }
 function netPre(m) { // 別人起跳：先讓他跳起來（擊球訊息還在路上）
   if (!online() || m.pn !== NETM.pn) return;
@@ -3504,6 +3533,7 @@ const worldTeamOf = side => (side === me.side ? NETM.team : 1 - NETM.team);
 function netPropose(w, reason) { // 客人：提出得分，等房主決定
   N.send('ptp', { pn: NETM.pn, wt: worldTeamOf(w.side), reason, land: W(shuttle.p) });
   phase = 'netwait'; phaseT = simT + 999;
+  const i = w.side === me.side ? 0 : 1; $('#banner').textContent = `${i === 0 ? (dbl() ? '你們得分' : '你得分') : foeName() + '得分'}・${reason}`; $('#banner').style.color = i === 0 ? '#ff8a7a' : '#9fd0ff'; // 先把結果顯示出來（比分等房主確認，通常不到半秒）
 }
 function netBroadcastPt(w, reason) { N.send('pt', { pn: NETM.pn, wt: worldTeamOf(w.side), reason, land: W(shuttle.p), sc: worldPair(scores), g: worldPair(games) }); }
 function netPoint(m) {
@@ -3513,12 +3543,17 @@ function netPoint(m) {
     const s = worldPair(m.sc), g = worldPair(m.g);
     if (s[0] !== scores[0] || s[1] !== scores[1] || g[0] !== games[0] || g[1] !== games[1]) { NETM.mismatch = (NETM.mismatch || 0) + 1; scores[0] = s[0]; scores[1] = s[1]; games[0] = g[0]; games[1] = g[1]; }
   }
-  if (m.land) { const p = W(m.land); shuttle.p = { ...p, y: Math.max(0, p.y) }; shuttle.v = { x: 0, y: 0, z: 0 }; }
+  let keepBall = null, dropBall = false; // 球的樣子：已經在這邊落地彈跳了就照原本的彈跳，不要拉回落點、速度歸零（2026-12-25：落地直接卡在地板）
+  if (m.land) { const p = W(m.land);
+    if (shuttle.bounces > 0 || shuttle.restT) keepBall = { p: { ...shuttle.p }, v: { ...shuttle.v }, bounces: shuttle.bounces, restT: shuttle.restT, spin: shuttle.spin, lieDir: shuttle.lieDir };
+    else { dropBall = shuttle.p.y > 0.02; shuttle.v = { x: shuttle.v.x, y: Math.min(shuttle.v.y, -2), z: shuttle.v.z }; }
+    shuttle.p = { ...p, y: Math.max(0, p.y) }; }
   if (phase === 'netwait') phase = 'rally';
   phaseT = simT; // 等判分時設的長時間要清掉，不然下一分不會開始
   const w = m.wt === NETM.team ? me : actors.find(a => a.side !== me.side) || cpu; // 只看是哪一隊
   NETM.fromNet = !N.NET.host; // 房主：point() 會再廣播給所有人
   try { point(w, m.reason); } finally { NETM.fromNet = false; }
+  if (keepBall) Object.assign(shuttle, keepBall); else if (dropBall || (m.land && !shuttle.restT && !shuttle.bounces)) { shuttle.p.y = 0; floorHit(); }
 }
 
 // ---------- 收訊息 ----------
@@ -4350,8 +4385,9 @@ function render(rdt) {
 
 let acc = 0, last = performance.now(), assistS = 1;
 function loop(now) {
-  let rdt = Math.min((now - last) / 1000, 0.05); last = now;
+  const raw = (now - last) / 1000; let rdt = Math.min(raw, 0.05); last = now;
   const realDt = rdt;
+  const netLost = NETM && NETM.playing && !NETM.frozen ? Math.min(raw, 0.25) - rdt : 0; // 連線：手機卡一下（超過 0.05 秒）的時間要補回來，不然自己的球會一直落後、下一拍跳很遠（2026-12-25 iPhone 跳針）
   if (NETM && NETM.playing) { hitStop = 0; if (NETM.frozen) rdt = 0; } // 連線：兩邊的時間要一樣快（不放慢、不停頓）；斷線等待時停住
   if (hitStop > 0) { hitStop -= rdt; rdt = 0; }
   if (window.__freeze) rdt = 0; // 測試用：暫停
@@ -4361,13 +4397,13 @@ function loop(now) {
   const fastBall = Math.hypot(shuttle.v.x, shuttle.v.y, shuttle.v.z) > 14;
   const assistTgt = rr && rr.ok && !fastBall ? 0.5 : 1;
   assistS += (assistTgt - assistS) * Math.min(1, realDt * 7);
-  acc += NETM && NETM.playing ? rdt : rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1) * (skPrev ? skPrev.speed : 1);
+  acc += NETM && NETM.playing ? rdt + Math.max(0, netLost) : rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1) * (skPrev ? skPrev.speed : 1);
   fxTick(realDt);
   let guard = 0;
   requestAnimationFrame(loop);
   if (window.__recording) { last = now; return; } // 錄連續格時暫停
   try {
-    while (acc >= DT && guard++ < 40) { fixed(); acc -= DT; }
+    while (acc >= DT && guard++ < 70) { fixed(); acc -= DT; }
     render(realDt);
   } catch (e) { console.error(e); acc = 0; }
 }

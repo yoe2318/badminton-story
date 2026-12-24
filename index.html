@@ -108,7 +108,7 @@
   .npre { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-bottom:6px; } .npre button { font:inherit; text-align:left; padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--ink); } .npre b { display:block; font-size:14px; color:var(--ink); } .npre small { display:block; font-size:11px; color:var(--dim); line-height:1.35; } .npre button[disabled] { opacity:.45; }
   .ncfg { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:10px; } .ncfg > span { font-size:12px; font-weight:700; color:var(--dim); } .ncfg button { font:inherit; font-size:13px; padding:5px 10px; border-radius:999px; border:1px solid var(--line); background:var(--panel); color:var(--ink); } .ncfg button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; } .ncfg .nsave { margin-left:auto; border-radius:8px; color:var(--accent); }
   .cheatrow { display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid var(--line); } .cheatrow > span { flex:1; min-width:0; font-size:15px; font-weight:700; } .cheatrow small { display:block; font-size:11px; font-weight:400; color:var(--dim); } .cheatrow input { width:84px; font:inherit; font-size:14px; padding:6px 8px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--ink); text-transform:uppercase; } .cheatrow .btn { width:auto; margin:0; padding:7px 12px; font-size:13px; }
-  .ncode-row { display:flex; align-items:center; justify-content:space-between; gap:10px; } .ncode-row small { display:block; font-size:12px; color:var(--dim); } .ncode-row b.ncode.s { font-size:30px; margin:0; text-align:left; color:var(--accent); } .ncode-row .btn { width:auto; margin:0; flex:none; }
+  .ncode-row { display:flex; align-items:center; justify-content:space-between; gap:10px; } .ncode-row small { display:block; font-size:12px; color:var(--dim); } .ncode-row b.ncode.s { font-size:30px; margin:0; text-align:left; color:var(--accent); } .ncode-row .btn, .ncode-row .btn.main { width:auto; margin:0; flex:none; padding:12px 22px; font-size:16px; } /* .btn.main 的 width:100% 寫在後面會蓋過來，按鈕撐出卡片（2026-12-25） */
   .nkind { text-align:center; font-size:14px; font-weight:700; color:var(--good); margin:2px 0 8px; } .nkind.bad { color:var(--hl); }
   .nteams { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center; } .nteam { display:flex; flex-direction:column; gap:6px; } .nteam > b { font-size:13px; color:var(--dim); text-align:center; }
   .nslot { min-height:66px; border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:8px; display:flex; flex-direction:column; justify-content:center; gap:4px; text-align:center; } .nslot .nnm { font-size:14px; font-weight:700; color:var(--ink); word-break:break-all; } .nslot .tag2 { font-size:11px; font-weight:700; color:var(--dim); }
@@ -567,7 +567,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1460"></script>
+<script type="module" src="src/main.js?v=1461"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
