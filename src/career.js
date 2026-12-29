@@ -68,7 +68,7 @@ export const CHAPTERS = [
 ];
 // 打贏哪一場才開放（商店用）
 export const NEED_T = { '1-6': ['打贏生涯第 1 章的隊長', '打贏隊長'], '2-7': ['打贏生涯第 2 章的縣市冠軍', '打贏冠軍'], '3-7': ['打贏生涯第 3 章的全國冠軍', '打贏全國冠軍'] };
-export const chOf = m => CHAPTERS.find(c => c.ms.includes(m));
+export const chOf = m => CHAPTERS.find(c => c.ms.some(x => x.id === m.id)); // 用 id 找（開打時用的是照性別換過名字的副本）
 export const skillsOf = m => (m.skill ? [].concat(m.skill) : []);
 export const ALL = CHAPTERS.flatMap(c => c.ms);
 export const stars = (S, id) => { const x = S[id] || {}; return (x.w ? 1 : 0) + (x.m ? 1 : 0) + (x.t ? 1 : 0); };
@@ -79,3 +79,35 @@ export const beat = (S, id) => !!(S[id] || {}).w;
 export const taskDone = (task, c, sc) => (task.kind === 'keep' ? sc[1] < task.n : (c[task.kind] || 0) >= task.n);
 export function result(m, won, c, sc, gm) { return won ? { w: 1, ...((m.games === 3 ? gm && gm[1] === 0 : sc[0] - sc[1] >= 5) ? { m: 1 } : {}), ...(taskDone(m.task, c, sc) ? { t: 1 } : {}) } : {}; }
 export function merge(a, b) { const o = {}; for (const k of new Set([...Object.keys(a || {}), ...Object.keys(b || {})])) o[k] = { ...((a || {})[k] || {}), ...((b || {})[k] || {}) }; return o; }
+
+// ---------- 五個項目（2026-12-30）：一般對手跟著你的性別換男版／女版；劇情人物（凜、雫、颯）維持原樣 ----------
+// 單打：f＝女版名字、m＝男版名字（opp 是女版的模型；男版的模型由 main.js 照 mOpp 挑，避開你自己的角色）
+const SG = { '1-1': ['小澄', '小拓'], '1-2': ['美緒', '悠真'], '1-3': ['千夏', '夏樹'], '1-4': ['陽菜', '陽太'], '1-5': ['紗月', '朔'],
+  '2-1': ['佳奈', '健太'], '2-3': ['由紀', '由樹'], '2-5': ['詩織', '志朗'], '2-6': ['翔子', '翔'],
+  '3-1': ['隼', '隼人'], '3-4': ['小百合', '小次郎'], '3-6': ['翼', '翼'] };
+const STORY_G = { '1-6': 'f', '2-7': 'f', '3-3': 'f', '3-7': 'm' }; // 劇情人物：凜、雫、雫、颯
+// 雙打：兩隊同樣的組合——ff 女雙、mm 男雙、fm 混雙（第一個名字是男生）；who 裡要換的字
+const DG = { '2-2': { ff: ['葵', '茜'], mm: ['蒼', '碧'], fm: ['蒼', '葵'] }, '2-4': { ff: ['晴美', '千里'], mm: ['大和', '蓮'], fm: ['大和', '晴美'] },
+  '3-2': { ff: ['光', '望'], mm: ['光', '望'], fm: ['光', '望'] }, '3-5': { ff: ['桐', '楓'], mm: ['剛', '猛'], fm: ['剛', '楓'], who: { ff: ['兄弟', '姊妹'], fm: ['兄弟', '姊弟'] } } };
+const M_OPP = [17, 18, 10]; // 男版的模型輪流用：青、玄、貓耳
+const swapTxt = (t, pairs) => pairs.reduce((x, [a, b]) => (a && a !== b ? x.split(a).join(b) : x), t);
+// 照你的性別 g（'m'／'f'）和雙打搭檔的性別 mg、名字 mateName，做出這一場要用的樣子（不改原本的資料；id 一樣，星星照記）
+// 回傳多了：ev（項目 0～4；魔王戰男女不同＝null）、oppG（單打對手的性別）、oppGs（雙打兩個對手的性別）、mOpp（男版模型候選）、mateName
+export function variant(m, g, mg = 'f', mateName = '凜') {
+  const v = { ...m, mateName };
+  if (m.dbl) {
+    const comp = g === mg ? (g === 'm' ? 'mm' : 'ff') : 'fm', D = DG[m.id], base = DG[m.id] ? D.mm[0] === m.name.split('・')[0] ? D.mm : D.ff : null;
+    const now = D ? D[comp] : null, pairs = [...(base && now ? [[base[0], now[0]], [base[1], now[1]]] : []), ...(D && D.who && D.who[comp] ? [D.who[comp]] : [])];
+    if (now) v.name = now.join('・');
+    if (D && D.who && D.who[comp]) v.who = swapTxt(m.who, [D.who[comp]]);
+    const line = ([who, t]) => [who === '凜' && mateName !== '凜' ? mateName : swapTxt(who, pairs), swapTxt(t, pairs)];
+    for (const k of ['before', 'win', 'lose']) if (m[k]) v[k] = m[k].map(line);
+    v.ev = comp === 'ff' ? 3 : comp === 'mm' ? 2 : 4; v.oppGs = comp === 'ff' ? ['f', 'f'] : comp === 'mm' ? ['m', 'm'] : ['m', 'f'];
+    return v;
+  }
+  if (STORY_G[m.id]) { v.oppG = STORY_G[m.id]; v.ev = v.oppG === g ? (g === 'm' ? 0 : 1) : null; return v; }
+  const nm = SG[m.id]; v.oppG = g; v.ev = g === 'm' ? 0 : 1;
+  if (nm) { const nn = g === 'm' ? nm[1] : nm[0], baseM = m.name === nm[1] && nm[0] !== nm[1], pairs = [[m.name, nn], ...(baseM && g === 'f' ? [['他', '她']] : !baseM && g === 'm' ? [['她', '他']] : [])]; v.name = nn; for (const k of ['before', 'win', 'lose']) if (m[k]) v[k] = m[k].map(([w, t]) => [swapTxt(w, pairs), swapTxt(t, pairs)]); }
+  if (g === 'm') { const i = ALL.findIndex(x => x.id === m.id); v.mOpp = [0, 1, 2].map(k => M_OPP[(i + k) % 3]); }
+  return v;
+}

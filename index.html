@@ -164,6 +164,7 @@
   .seg { display:flex; gap:4px; flex-wrap:wrap; justify-content:flex-end; }
   .seg button { font:inherit; font-size:13px; padding:5px 10px; border-radius:8px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); }
   .seg button.on { background:var(--accent); border-color:var(--accent); color:var(--accent-ink); font-weight:700; } .seg button[hidden] { display:none; }
+  .cmate { display:flex; align-items:center; gap:10px; margin:10px 0 2px; } .cmate > span { font-size:14px; font-weight:700; color:var(--ink); } .cmate .seg { flex:none; margin:0; } .cmate .seg button { padding:6px 16px; } .cmate small { margin-left:auto; } /* 生涯雙打：選搭檔（2026-12-30） */
   #pausebtn { position:absolute; z-index:4; top:8px; right:8px; width:36px; height:36px; display:grid; place-items:center; border-radius:10px; border:0; background:var(--hud); color:var(--hud-ink); padding:0; }
   svg.i { width:18px; height:18px; stroke:currentColor; fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex:0 0 auto; }
   #home { padding:0; display:flex; flex-direction:column; overflow:hidden; background:linear-gradient(#f6f8fbfa,#f6f8fbee); }
@@ -567,7 +568,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1461"></script>
+<script type="module" src="src/main.js?v=1470"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');

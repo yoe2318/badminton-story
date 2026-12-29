@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1461';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1461';
-import { attachGesture, chargeOf } from './gesture.js?v=1461';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1461';
-import * as DYE from './dye.js?v=1461';
-import * as ACCS from './acc.js?v=1461';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1461';
-import { buildArena } from './arena.js?v=1461';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1461';
-import * as TN from './tourney.js?v=1461';
-import { drawBracket, matchAt } from './bracket.js?v=1461';
-import * as GR from './growth.js?v=1461';
-import * as CR from './career.js?v=1461';
-import * as AC from './achieve.js?v=1461';
-import * as SH from './shop.js?v=1461';
-import * as SK from './skill.js?v=1461';
-import * as DY from './daily.js?v=1461';
-import * as N from './net.js?v=1461';
-import * as NL from './netload.js?v=1461';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1461';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1470';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1470';
+import { attachGesture, chargeOf } from './gesture.js?v=1470';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1470';
+import * as DYE from './dye.js?v=1470';
+import * as ACCS from './acc.js?v=1470';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1470';
+import { buildArena } from './arena.js?v=1470';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1470';
+import * as TN from './tourney.js?v=1470';
+import { drawBracket, matchAt } from './bracket.js?v=1470';
+import * as GR from './growth.js?v=1470';
+import * as CR from './career.js?v=1470';
+import * as AC from './achieve.js?v=1470';
+import * as SH from './shop.js?v=1470';
+import * as SK from './skill.js?v=1470';
+import * as DY from './daily.js?v=1470';
+import * as N from './net.js?v=1470';
+import * as NL from './netload.js?v=1470';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1470';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -300,7 +300,7 @@ const outfitModel = c => { const k = OUT_KEY[c], L = OUTFITS[c]; if (!k) return 
 function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
 // 五個比賽項目（2026-12-23，企劃 §13.16）：0 男單、1 女單、2 男雙、3 女雙、4 混雙。settings.mode（1 單打／2 雙打）跟著項目改，其他地方照舊看 mode
 const EVENTS = ['男單', '女單', '男雙', '女雙', '混雙'];
-const evNow = () => (carNow || lesson || online() ? null : tourKeep ? (tour.cur && tour.cur.event != null ? tour.cur.event : null) : settings.event ?? null); // 錦標賽照那一屆的項目；生涯、連線、練習不分（生涯之後的版本再做）
+const evNow = () => (lesson || online() ? null : carNow ? carNow.m.ev ?? null : tourKeep ? (tour.cur && tour.cur.event != null ? tour.cur.event : null) : settings.event ?? null); // 錦標賽照那一屆的項目；生涯、連線、練習不分（生涯之後的版本再做）
 // 比分板上的項目名稱：連線不設項目，照實際上場的人的性別自動判斷（2026-12-23 使用者：連線不用那麼多設定）
 function evLabel() {
   const ev = evNow(); if (ev !== null) return EVENTS[ev];
@@ -335,7 +335,7 @@ const npcLk = a => (a !== me && !online() && !lesson && a.npcLook) || null; // �
 function rollNpcLooks() {
   if (online() || lesson) return;
   for (const a of [cpu, mate, cpu2]) {
-    a.npcLook = a === cpu && carNow && (carNow.m.model || carNow.m.boss) ? null : rollNpcLook(); // 生涯魔王：維持專屬的樣子
+    a.npcLook = (a === cpu && carNow && (carNow.m.model || carNow.m.boss)) || (a === mate && carNow) ? null : rollNpcLook(); // 生涯魔王、生涯的搭檔：維持本來的樣子 // 生涯魔王：維持專屬的樣子
     if (a.rig) { a.rig.setRacket(rackOf(a)); dyeRig(a); accRig(a); }
     if (a.npcLook && NPC_OUT[a.cid] && a.rig && (a === cpu || actors.includes(a))) { // 有好幾套衣服的角色（貓耳、青）：再挑一套
       const used = [meId(), ...[cpu, mate, cpu2].filter(b => b !== a && b.mid != null && (b === cpu || actors.includes(b))).map(b => b.mid)], m = npcModel(a.cid, used);
@@ -448,7 +448,7 @@ async function putRig(a, url) {
   const rig = await rigFor(a, url);
   if (token !== a.rigToken) return;
   rig.setRacket(rackOf(a)); rig.settled = undefined; rig.feet = null; // 球拍顏色可能換過；頭髮、腳步重新歸位
-  dyeRig(a, rig); accRig(a, rig); if (a.rig === rig) return;
+  dyeRig(a, rig); accRig(a, rig); if (a.rig === rig) { a.rigURL = url; return; } // 同一個模型（網址被清掉過）：記回網址
   if (a.rig) scene.remove(a.rig.root);
   scene.add(rig.root); a.mesh.visible = false; a.rig = rig; a.rigURL = url;
   if (a === mate || a === cpu2) rig.root.visible = actors.includes(a);
@@ -485,7 +485,8 @@ async function loadDoublesRigs() {
   } else { // 照項目的性別配：同性雙打四個人同性別、混雙每隊一男一女；人不夠就同一個人換一套衣服（放在另一隊）
     const opG = g => (g === 'm' ? 'f' : 'm'), usedP = [meChar(), cpu.cid], usedM = [meId(), cpu.mid];
     for (const [a, g, team] of [[mate, ev === 4 ? opG(GENDER[meChar()]) : evG(ev), [meChar()]], [cpu2, ev === 4 ? opG(GENDER[cpu.cid]) : evG(ev), [cpu.cid]]]) {
-      const pool = (g === 'f' ? [1, 2, 3, 4] : [7, 8, 0, 6]).filter(c => !charLocked(c));
+      const pool = (g === 'f' ? [1, 2, 3, 4] : a === mate && carNow ? [8, 7, 0, 6] : [7, 8, 0, 6]).filter(c => !charLocked(c)); // 生涯的男隊友＝玄（你用玄就換青）
+      if (a === cpu2 && carNow) for (const x of [4, 6]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1); } // 生涯：凜、颯是劇情人物，不當路人對手
       if (a === mate && g === 'f' && rin) { pool.splice(pool.indexOf(4), 1); pool.unshift(4); } // 隊友選凜
       const c = pool.find(c => !usedP.includes(c)) ?? pool.find(c => NPC_OUT[c] && !team.includes(c)) ?? pool.find(c => NPC_OUT[c]) ?? pool[0];
       const m = npcModel(c, usedM); usedP.push(c); usedM.push(m); picks.push([a, c, m]);
@@ -2190,7 +2191,7 @@ document.addEventListener('input', e => {
 const segText = k => { const b = document.querySelector(`.seg[data-k="${k}"] button.on`); return b ? b.textContent : ''; };
 function syncSettingsUI() {
   document.querySelectorAll('.seg').forEach(seg => {
-    const k = seg.dataset.k;
+    const k = seg.dataset.k; if (!k) return; // 不是設定的按鈕組（例如生涯選搭檔）不要動
     seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(settings[k]) === b.dataset.v));
   });
   document.querySelectorAll('.seg[data-k="mateWho"] button').forEach(b => { if (b.dataset.v === '1') b.disabled = !CR.beat(career, '1-6'); });
@@ -4081,34 +4082,44 @@ dlgEl.addEventListener('click', e => {
   if (e.target.tagName !== 'BUTTON' && ++dlg.i < dlg.lines.length) { dlgShow(); return; }
   const f = dlg.done; closeDlg(); f && f();
 });
+// 生涯的五個項目（2026-12-30）：一般對手照你的性別換男版／女版，劇情人物（凜、雫、颯）不換；雙打開打前選搭檔（凜或玄），組合決定項目
+const carMateM = () => settings.carMate === 'm';
+const carMateName = () => (carMateM() ? (meChar() === 8 ? '青' : '玄') : '凜'); // 你自己用玄：男隊友換成青
+const carV = m => (m.mateName ? m : CR.variant(m, GENDER[meChar()] || 'f', carMateM() ? 'm' : 'f', carMateName()));
+function carOpp(v) { // 這一場第一個對手用哪個模型（對手選單的值）
+  const g = v.dbl ? v.oppGs[0] : v.oppG, avoid = [meChar(), v.dbl && carMateM() ? (meChar() === 8 ? 7 : 8) : -1];
+  if (g !== 'm' || v.model) return v.opp;
+  return (v.mOpp || [17, 18, 10]).find(o => !avoid.includes(oppChar(o))) ?? 17;
+}
 function startCareer(m) {
   ensureAudio(); hideOverlays(); stopDrill(); endLesson(); tourOver = false;
-  const ch = CR.chOf(m), ov = { mode: m.dbl ? 2 : 1, target: ch.target, games: m.games || 1, opp: m.opp, oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
-  if (m.dbl) Object.assign(ov, { opp2Lv: m.lv2 || m.lv, mateLv: m.mateLv || 5, mateWho: 1 });
+  m = carV(m);
+  const ch = CR.chOf(m), ov = { mode: m.dbl ? 2 : 1, target: ch.target, games: m.games || 1, opp: carOpp(m), oppLv: m.lv, pers: m.pers, demo: 0, stamina: 1, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  if (m.dbl) Object.assign(ov, { opp2Lv: m.lv2 || m.lv, mateLv: m.mateLv || 5, mateWho: carMateM() ? 0 : 1 }); // 隊友凜才用凜的球拍
   if (!tourKeep) { tourKeep = {}; for (const k in ov) tourKeep[k] = k === 'demo' ? 0 : settings[k]; } else for (const k in ov) if (!(k in tourKeep)) tourKeep[k] = settings[k]; // 單打接雙打：多出來的設定也要收著
   carNow = { m, c: {}, st: 0, res: null };
   Object.assign(settings, ov); diffCache.clear(); loadOpponent(); applyMode(); if (m.dbl) { mate.rigURL = ''; loadDoublesRigs(); } restart();
   updateScore(); setHint(); syncSettingsUI();
-  $('#ailabel').textContent = `${m.boss ? `${ch.bossT || '隊長'}戰` : `第 ${m.id.slice(2)} 場`}・${m.name}${m.dbl ? '・隊友 凜' : `（${m.lv} 級）`}`;
+  $('#ailabel').textContent = `${m.boss ? `${ch.bossT || '隊長'}戰` : `第 ${m.id.slice(2)} 場`}・${m.name}${m.dbl ? `・隊友 ${m.mateName}` : `（${m.lv} 級）`}`;
 }
-function playCareer(m) { if (m.before && !CR.beat(career, m.id)) { hideOverlays(); sayLines(m.before, () => startCareer(m)); } else startCareer(m); }
+function playCareer(m) { m = carV(m); if (m.before && !CR.beat(career, m.id)) { hideOverlays(); sayLines(m.before, () => startCareer(m)); } else startCareer(m); }
 let carCh = null; // 正在看第幾章（null＝自動：還沒打完的那一章）
 const chOpen = i => i === 0 || CR.beat(career, CR.CHAPTERS[i - 1].ms[CR.CHAPTERS[i - 1].ms.length - 1].id);
 const chNow = () => { if (carCh !== null && chOpen(carCh)) return carCh; let i = 0; while (i + 1 < CR.CHAPTERS.length && chOpen(i + 1)) i++; return i; };
 const mapPos = n => { const r1 = Math.ceil(n / 2), r2 = n - r1, xs = k => Array.from({ length: k }, (_, j) => Math.round(60 + (k > 1 ? j * 240 / (r1 - 1) : 0))); const top = xs(r1), bot = xs(r2).map(x => x + (r1 - r2) * 240 / (r1 - 1)).reverse(); return [...top.map(x => [x, 50]), ...bot.map(x => [Math.round(x), 168])]; };
 function buildCareer() {
   const ci = chNow(), ch = CR.CHAPTERS[ci], next = CR.nextMatch(career, ch), sum = ch.ms.reduce((s, m) => s + CR.stars(career, m.id), 0), BT = ch.bossT || '隊長';
-  const m = ch.ms.find(x => x.id === carPick) || next || ch.ms[ch.ms.length - 1], open = CR.unlocked(career, m.id), st = career[m.id] || {};
+  const m = carV(ch.ms.find(x => x.id === carPick) || next || ch.ms[ch.ms.length - 1]), open = CR.unlocked(career, m.id), st = career[m.id] || {};
   const li = (k, t) => `<div class="cs ${st[k] ? '' : 'off'}">${STAR(st[k])}<span>${t}</span></div>`;
   const sk = CR.skillsOf(m), ck = SK.comboKey(sk);
   const skT = sk.length ? `・絕招「${sk.map(k => SK.SKILLS[k].t).join('」「')}」${ck ? `、聯合技「${SK.COMBOS[ck].t}」` : ''}` : '';
-  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 凜（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
+  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 ${m.mateName}（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}${m.dbl ? `<div class="cmate"><span>搭檔</span><div class="seg"><button data-cm="f" class="${carMateM() ? '' : 'on'}">凜</button><button data-cm="m" class="${carMateM() ? 'on' : ''}">${meChar() === 8 ? '青' : '玄'}</button></div><small class="dim">${EVENTS[m.ev]}</small></div>` : m.ev != null ? `<p class="dim">${EVENTS[m.ev]}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
   const P = mapPos(ch.ms.length); // 兩排來回的路線
   const line = P.slice(1).map((p, i) => `<path class="w ${CR.beat(career, ch.ms[i].id) ? 'me' : ''}" d="M${P[i][0]} ${P[i][1] + (p[0] === P[i][0] ? 64 : 0)}L${p[0]} ${p[1] - (p[0] === P[i][0] ? 24 : 0)}"/>`).join('');
   const node = ch.ms.map((x, i) => {
     const [a, b] = P[i], n = CR.stars(career, x.id), op = CR.unlocked(career, x.id);
     const s = [0, 1, 2].map(k => `<path class="mst ${k < n ? 'on' : ''}" transform="translate(${a - 24 + k * 17},${b + 43}) scale(.62)" d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.6L12 17.5l-5.9 3.2 1.2-6.6L2.5 9.5l6.6-.9z"/>`).join('');
-    return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x === m ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? BT : x.dbl ? '雙' + (i + 1) : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${x.name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 40}" y="${b - 30}" width="80" height="92"/></g>`;
+    return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x === m ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? BT : x.dbl ? '雙' + (i + 1) : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${carV(x).name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 40}" y="${b - 30}" width="80" height="92"/></g>`;
   }).join('');
   const tabs = `<div class="shg chtab">${CR.CHAPTERS.map((c, i) => `<button data-ch="${i}" class="${i === ci ? 'on' : ''}" ${chOpen(i) ? '' : 'disabled'}>第 ${i + 1} 章　${c.t}<small>${chOpen(i) ? `${c.ms.reduce((s, x) => s + CR.stars(career, x.id), 0)} / ${c.ms.length * 3} 星` : '打贏上一章才開放'}</small></button>`).join('')}</div>`;
   const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">${ch.t}過關！第 ${ci + 2} 章之後推出。沒拿滿的星星可以回來補。</p>`;
@@ -4120,6 +4131,7 @@ $('#career-tab').addEventListener('click', e => {
   if (t) { carCh = +t.dataset.ch; carPick = null; buildCareer(); return; }
   const h = e.target.closest('.hit');
   if (h) { carPick = h.dataset.m; buildCareer(); return; }
+  const cm = e.target.closest('[data-cm]'); if (cm) { settings.carMate = cm.dataset.cm; saveSettings(); buildCareer(); return; } // 雙打搭檔：凜／玄（二選一）
   if (!e.target.closest('[data-c="play"]')) return;
   const ch = CR.CHAPTERS[chNow()], m = ch.ms.find(x => x.id === carPick) || CR.nextMatch(career, ch) || ch.ms[ch.ms.length - 1];
   if (CR.unlocked(career, m.id)) { carPick = null; playCareer(m); }
