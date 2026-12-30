@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, SMASH } from './strokes_data.js?v=14813';
+import { STROKES, JUMP, JARM, CLEAR, SMASH } from './strokes_data.js?v=14814';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -206,6 +206,9 @@ if (V14811()) {
 //   反手高遠：黃嘉欣羽球小教室「反手後場長球」UW0ed-ymbKo（CC BY）；撲球：黃嘉欣「正手撲球及發力」PxzCYLpvhg8（經作者同意）；反手發球：黃嘉欣「反手發球」TZMJ6YBIri8（CC BY）；正手發高遠：KNSU「Hoher Aufschlag (1)」q8kLjvW1Nb4（CC BY）
 // 重點：反手高遠準備時背對網、擊球時轉成右肩對網，打完手臂很快停住往前收；撲球手肘先在胸前、拍子倒到頭後面，最後一瞬間前臂甩出去，左手往後張開
 const V14813 = () => !(RO() || globalThis.__v14812);
+const V14814 = () => !(RO() || globalThis.__v14813);
+// 接發球站姿（2026-12-31 照真人骨架：黃嘉欣「奇數位接發球」hcPacGMwBIo，經作者同意）：左腳在前蹲低、右腳拉到後面腳跟抬起，上身前傾約 22 度，拍子舉在身前、左手靠近拍子
+if (V14814()) Object.assign(RECEIVE, { rU: V(-0.45, -0.82, 0.36).normalize(), rF: V(-0.2, 0.3, 0.93).normalize(), lU: V(0.3, -0.82, 0.48).normalize(), lF: V(-0.2, 0.25, 0.95).normalize(), lean: 0.38, yaw: -0.15, drop: 0.2 });
 if (V14813()) {
   for (const [K, ys, yaw, lean, tilt, rU, rF, lU, lF, rd] of [
     [BOVER, [2.3, 2.2, 1.95], [2.6, 1.45, 1.1], [0.14, 0.04, 0], [0.03, 0.02, 0.02], [[0.95, -0.25, 0.05], [0.12, 0.85, 0.5], [0.08, 0.1, 0.99]], [[-0.3, 0.16, -0.93], [-0.12, 0.97, 0.2], [-0.02, 0.5, 0.87]], [[-0.1, -0.97, -0.15], [-0.08, -0.93, -0.36], [-0.05, -0.8, -0.6]], [[0.24, -0.85, -0.45], [0.2, -0.93, -0.3], [0.35, -0.7, -0.6]], [-0.8, 0.5, -0.25]],
@@ -594,6 +597,8 @@ if (V14811()) for (const [k, M, E, t] of [ // 收拍照影片：平抽往網子�
   ['under', [[0.05, -0.55, 0.83], [0.15, 0.25, 0.96], [0.1, 0.8, 0.6]], [[0.5, -0.5, 0.7], [0.62, 0.72, 0.3], [0.6, 0.78, -0.15]], { hold: 0.36, end: 0.72 }],
   ['bunder', [[-0.1, -0.5, 0.86], [0.1, 0, 1], [0, 0.5, 0.87]], [[-0.2, -0.35, 0.92], [0, 0.3, 0.95], [-0.25, 0.75, 0.6]], { hold: 0.28, end: 0.64 }],
 ]) { const r = v => nf(v, -DBY[k]).toArray(), f = FIN[k]; FIN[k] = { ...f, ...t, M: fk(r(M[0]), r(M[1]), r(M[2]), f.M.wY, f.M.wZ), E: fk(r(E[0]), r(E[1]), r(E[2]), f.E.wY, f.E.wZ) }; }
+if (V14814()) // 反手推球收拍（Yi Tai「反手推球」_HghCku-PjM，經作者同意）：拍子往前推出去就停，手臂跟著往前下方放，不往上收
+  FIN.bpush = { M: fk([-0.12, -0.35, 0.93], [0.12, -0.1, 0.99], [0.08, 0.12, 0.99], -0.2, -0.1), E: fk([-0.1, -0.62, 0.78], [0.18, -0.4, 0.9], [0.02, -0.2, 0.98], -0.15, -0.15), tE: 0.2, hold: 0.27, end: 0.66 };
 if (!RO()) { FIN.rth = FIN.over; FIN.serveF = FIN.lift; }
 if (V14813()) { // 收拍照影片
   const r = (v, y) => nf(v, -y).toArray(), bo = v => r(v, 2.0);
@@ -649,7 +654,7 @@ const FEET = {
   B: { R: [0.17, 0.3], L: [-0.17, -0.22] },   // 反手發短球：右腳在前
   net: { R: [0.24, 0.24], L: [-0.24, -0.2] },  // 打完網前球／吊球：右腳在前（準備上網）
   F: { R: [0.22, -0.25], L: [-0.15, 0.25] },  // 正手發高遠：左腳在前
-  R: { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
+  R: V14814() ? { R: [0.2, -0.42], L: [-0.14, 0.34] } : { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
 };
 const LUNGE_KINDS = new Set(['under', 'bunder', 'lift', 'blift', 'kill', 'bkill', 'side', 'bside', 'net', 'bnet', 'dive']);
 
@@ -956,6 +961,9 @@ export class Rig {
     if (V14813() && sp && d >= 0 && a.lastKey === 'push' && (kind === 'net' || kind === 'under')) { // 推球打完：肩膀轉回來一點、上身直起來，左手垂在旁邊（不是放網那樣一直往前探）
       const w = smooth(clampN(d / 0.18, 0, 1)) * (1 - smooth(clampN((d - 0.35) / 0.3, 0, 1))); pose = { ...pose, yaw: pose.yaw + (0.35 - pose.yaw) * w, lean: pose.lean + (0.2 - pose.lean) * w, tilt: pose.tilt + (0.1 - pose.tilt) * w, lU: dirMix(pose.lU, V(0.9, -0.42, 0.05).normalize(), w), lF: dirMix(pose.lF, V(0.88, -0.45, 0.12).normalize(), w) };
     }
+    if (V14814() && sp && d >= 0 && a.lastKey === 'push' && (kind === 'bnet' || kind === 'bunder')) { // 反手推球打完：身體跟著往前壓、肩膀轉過去，左手張在旁邊平衡
+      const w = smooth(clampN(d / 0.18, 0, 1)) * (1 - smooth(clampN((d - 0.3) / 0.35, 0, 1))), ys = clampN(0.7 - this.yaw, -0.6, 0.9); pose = { ...pose, yaw: pose.yaw + (ys - pose.yaw) * w * 0.7, lean: pose.lean + (0.4 - pose.lean) * w, lU: dirMix(pose.lU, V(0.78, -0.6, -0.2).normalize(), w), lF: dirMix(pose.lF, V(0.82, -0.5, 0.2).normalize(), w) };
+    }
     if (J) pose = jBody(pose, J, jw);
     if (J && !AOLD()) pose = jumpArms(pose, armTime(tj, rise, hang), WOLD() || tj > 0 ? jw : Math.max(jw, smooth(clampN((tj + rise) / Math.max(0.02, rise - WHIP), 0, 1))), this.yaw, (KINDS[kind] || OVER).hit);
     // 站著打的高遠、殺球：身體照影片的軌（準備階段也算）
@@ -1184,7 +1192,7 @@ export class Rig {
       const behind = f => { const F = this.feet[f]; if (F.sw || vl < 0.8) return 0; return -((F.x - a.pos.x) * a.vel.x + (F.z - a.pos.z) * a.vel.z) / vl; };
       this.footPitch = { R: clampN((behind('R') - 0.1) * 1.6, 0, 0.7), L: clampN((behind('L') - 0.1) * 1.6, 0, 0.7) };
       this.footPitch.R = Math.max(this.footPitch.R, tip.R); this.footPitch.L = Math.max(this.footPitch.L, tip.L);
-      if (!an.stance && !this.feet.R.sw) this.footPitch.R = Math.max(this.footPitch.R, lunging ? 0 : 0.12); // 墊腳尖：腳跟微微離地（跨步的前腳腳跟著地）
+      if (!an.stance && !this.feet.R.sw) this.footPitch.R = Math.max(this.footPitch.R, lunging ? 0 : 0.12); if (an.stance === 'R' && V14814() && !this.feet.R.sw) this.footPitch.R = Math.max(this.footPitch.R, 0.5); // 墊腳尖：腳跟微微離地（跨步的前腳腳跟著地）
       if (!an.stance && !this.feet.L.sw) this.footPitch.L = Math.max(this.footPitch.L, lunging ? 0.6 : 0.12); // 跨步的後腳：腳跟抬起、腳尖內側拖地
     }
 
@@ -1257,7 +1265,9 @@ export class Rig {
       const FH = kind === 'serveB' && V14813() && a.lastKey !== 'sserve' ? FIN.serveH : FIN[kind];
       if (H.xDone && !H.C && FH) { // 收拍：從真正擊球的姿勢出發，經過 M 收到 E
         const C = armDelta(H.P0, H.x, 1), Fn = a.lastKey === 'push' && ['net', 'bnet', 'under', 'bunder'].includes(kind) ? (BACK.has(kind) ? FIN.bpush : FIN.push) : J0 && !AOLD() ? FIN.jump : FH; H.C = { rU: C.rU, rF: C.rF, tw: C.tw || 0, wY: C.wY || 0, wZ: C.wZ || 0 }; let M = Fn.M, E = Fn.E;
-        if (Fn.rel) { const s = C.rU.clone().add(C.rF); s.y = 0; s.normalize(); const ax = s.cross(YAXIS).normalize(), up = (w, a, b) => ({ ...H.C, rU: C.rU.clone().applyAxisAngle(ax, w * a), rF: C.rF.clone().applyAxisAngle(ax, w * b) }); M = up(Fn.rel, 0.5, 0.8); E = up(Fn.rel, 0.8, 1.4); }
+        if (Fn.rel) { const s = C.rU.clone().add(C.rF); s.y = 0; s.normalize(); const ax = s.cross(YAXIS).normalize(), up = (w, a, b) => ({ ...H.C, rU: C.rU.clone().applyAxisAngle(ax, w * a), rF: C.rF.clone().applyAxisAngle(ax, w * b) }); M = up(Fn.rel, 0.5, 0.8); E = up(Fn.rel, 0.8, 1.4);
+          if (V14814() && a.lastKey === 'spin') { const s2 = BACK.has(kind) ? -1 : 1, cut = (w, f) => { const o = up(w, 0.4, 1.7); o.rF.applyAxisAngle(YAXIS, s2 * f); return o; }; M = cut(Fn.rel * 0.7, 0.35); E = cut(Fn.rel, 0.6); } // 搓球（葉師傅教羽球「正手搓球」P47m0wuRDRQ，經作者同意）：拍面放平，從球的下面橫著切過去（反手左右相反）
+        }
         this.fin = { ...Fn, kind, t: a.swingT, C: H.C, M, E };
       }
       if (H.xDone && !H.C) H.C = { rU: arms.rU.clone(), rF: arms.rF.clone(), tw: pose.tw || 0, wY: pose.wY || 0, wZ: pose.wZ || 0 };
