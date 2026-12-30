@@ -811,6 +811,7 @@ function hit(a, key, o) {
   if (o.safe) { const m = err * o.safe; tx = clamp(tx, -halfW() + m, halfW() - m); if (!spec.serve) depth = Math.min(depth, COURT.halfL - m); else depth = clamp(depth, COURT.shortLine + m, serveLong() - m); } // 電腦發短球：瞄前發球線後面一點 // 電腦：瞄準線內留邊界
   const ang = Math.random() * Math.PI * 2, rr = err * Math.sqrt(Math.random());
   tx += Math.cos(ang) * rr; depth = Math.max(0.15, depth + Math.sin(ang) * rr);
+  if (key === 'sserve' && !auto(a) && !o.net && !svOld()) { const lo = COURT.shortLine + 0.06; if (depth < lo) depth = lo + (lo - depth) * 0.5; } // 玩家發短球：誤差只會讓球深一點，不會短到不過發球線（以前點一下有一半發失誤）
   const tired = tiredOf(a);
   let power = (o.power ?? 0.6) * (o.quality === 'poor' ? 0.8 : o.quality === 'good' ? 0.93 : 1) * (o.backhand ? 0.75 : 1) * (1 - 0.18 * tired);
   if (spec.big && key !== 'kill' && !spec.jump && o.y !== undefined) power *= clamp((o.y - 2.0) / 1.0, 0.6, 1); // 擊球點越高殺越快
