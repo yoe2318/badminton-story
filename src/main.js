@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14819';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14819';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14819';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14819';
-import * as DYE from './dye.js?v=14819';
-import * as ACCS from './acc.js?v=14819';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14819';
-import { buildArena } from './arena.js?v=14819';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14819';
-import * as TN from './tourney.js?v=14819';
-import { drawBracket, matchAt } from './bracket.js?v=14819';
-import * as GR from './growth.js?v=14819';
-import * as CR from './career.js?v=14819';
-import * as AC from './achieve.js?v=14819';
-import * as SH from './shop.js?v=14819';
-import * as SK from './skill.js?v=14819';
-import * as DY from './daily.js?v=14819';
-import * as N from './net.js?v=14819';
-import * as NL from './netload.js?v=14819';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14819';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14820';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14820';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14820';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14820';
+import * as DYE from './dye.js?v=14820';
+import * as ACCS from './acc.js?v=14820';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14820';
+import { buildArena } from './arena.js?v=14820';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14820';
+import * as TN from './tourney.js?v=14820';
+import { drawBracket, matchAt } from './bracket.js?v=14820';
+import * as GR from './growth.js?v=14820';
+import * as CR from './career.js?v=14820';
+import * as AC from './achieve.js?v=14820';
+import * as SH from './shop.js?v=14820';
+import * as SK from './skill.js?v=14820';
+import * as DY from './daily.js?v=14820';
+import * as N from './net.js?v=14820';
+import * as NL from './netload.js?v=14820';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14820';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -947,7 +947,12 @@ function hit(a, key, o) {
   }
   else if (!(lesson && a === cpu) && netWait(a, key, o)) {
     const z0 = Math.abs(a.pos.z); a.base = { x: a.pos.x + clamp(a.base.x - a.pos.x, -0.25, 0.25), z: a.side * (z0 + clamp(2.6 - z0, 0.4, 0.5)) };
-    a.fw = planRecover(a, a.base, simT + NET_WAIT, true, undefined, 1.15); a.waitT = simT + NET_WAIT;
+    let w = NET_WAIT, pc = 1.15;
+    if (!O20()) { // 跟著球移（2026-12-31 使用者：小球放反角，人卻停在原地很怪）。整局比賽骨架：放直線幾乎不動；放到對角，擊球後 0.2 秒就往球那邊並步，0.4 秒移 0.34 m、0.9 秒移 0.74 m，對手接球時站在 0.28×原本位置＋0.46×球的位置
+      const lx = res.sim.land.x, gap = Math.abs(lx - shuttle.p.x), u = smooth01((gap - 0.7) / 0.7), x = clamp(0.28 * a.pos.x + 0.46 * lx, -1.2, 1.2);
+      a.base.x += (x - a.base.x) * u; a.base.z = a.side * (z0 + clamp(2.6 - z0, 0.4 - 0.2 * u, 0.5 - 0.1 * u)); w += (0.17 - w) * u; pc += (PACE_X - pc) * u;
+    }
+    a.fw = planRecover(a, a.base, simT + w, true, undefined, pc); a.waitT = simT + w;
   }
   else if (!(lesson && a === cpu)) a.fw = planRecover(a, a.base, simT + (o.fancy ? 0.5 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, (globalThis.__rhythmOld ? RECOVER_PACE[key] || 1 : 1 + ((RECOVER_PACE[key] || 1) - 1) * 0.4)); // 回位快慢看剛打的球（李宗偉：高球走回去、網前快回）
   if (ATTACK_KEYS.has(key) && a.jumpH < 0.05 && shuttle.p.y >= 2.2 && a.fw && a.fw.moves[0] && a.fw.moves[0].foot === 'R' && !hiOld()) a.fw.moves[0].lift = 0.24; // 殺球：右腳先往後勾起來再跨上去
@@ -1004,12 +1009,13 @@ function hit(a, key, o) {
 }
 
 // 發球先揮拍、再打到球（2026-12-30 照真人骨架；以前一滑球就飛走，沒有揮拍的過程）。站反手站姿就用反手發，站正手站姿就用正手發
+const O20 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818 || globalThis.__v14819); // 測試用：1.48.20 之前
 const O19 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818); // 測試用：1.48.19 之前
 // 電腦連續撲球（2026-12-31 使用者：撲球也要拉拍，連續撲變成瞬間的事）：整局比賽骨架裡同一個人連續兩拍最快隔 1.1 秒。撲完 1.1 秒內不能再撲、不能在網前殺；任何球都至少要 0.55 秒收拍再引拍
 const KILL_GAP = 1.1, killFrom = a => (O19() || !auto(a) ? 0 : (a.killT ?? -9) + KILL_GAP), reactK = a => Math.max(reactOf(a), O19() || !auto(a) ? 0 : (a.killT ?? -9) + 0.43 - simT);
 const noRekill = (a, key, y, t = simT) => (t < killFrom(a) && (key === 'kill' || (Math.abs(a.pos.z) < 2.8 && SHOTS[key].big && y > 1.55)) ? 'push' : key);
 // 放完網前小球（整局比賽骨架：前腳停 0.38 秒才離地、後腳 0.5 秒，到對手擊球前幾乎沒往後退）：跨步停住 → 右腳收一小步 → 原地等對手出手
-const NET_WAIT = 0.36, NETDROP = new Set(['net', 'spin', 'cross', 'block']), netWait = (a, key, o) => !O19() && !dbl() && !o.fancy && NETDROP.has(key) && Math.abs(a.pos.z) < 2.9;
+const PACE_X = 1.6, NET_WAIT = 0.36, NETDROP = new Set(['net', 'spin', 'cross', 'block']), netWait = (a, key, o) => !O19() && !dbl() && !o.fancy && NETDROP.has(key) && Math.abs(a.pos.z) < 2.9;
 const O18 = () => !!(globalThis.__rhythmOld || globalThis.__v14817); // 測試用：1.48.18 之前
 // 往上滑發球（2026-12-31 使用者：想發後場但不要那麼高，發不太出來）：以前要一秒滑超過 3.2 個螢幕高才會變平快，中間高度也沒有。現在看滑多長：短＝平快、中＝平高、長＝高遠；很快一甩還是平快
 const svAng = g => ((g.speedN || 0) > 3.2 ? 20 : 20 + 30 * clamp(((g.lenN || 0) - 0.1) / 0.24, 0, 1));
@@ -1881,7 +1887,8 @@ function hurry(a) {
   const pl = a.plan, F = a.fw; if (O18() || !pl || !F || F.recover || a.letGo || a.hurryT === pl.t || pl.t - simT > 0.45 || pl.t <= simT) return;
   a.hurryT = pl.t; if (F.end <= pl.t + 0.01) return;
   const p = bodyAt(F, pl.t) || a.pos; if (!reachOf({ ...a, pos: p }, pl).ok) return; // 本來就打不到的不幫忙
-  const cur = F.moves.find(m => simT >= m.t0 && simT < m.t0 + m.dur), T0 = cur ? cur.t0 + cur.dur : simT, k = clamp((pl.t + 0.01 - T0) / Math.max(0.01, F.end - T0), 0.6, 1);
+  const cur = F.moves.find(m => simT >= m.t0 && simT < m.t0 + m.dur), T0 = cur ? cur.t0 + cur.dur : simT; let k = clamp((pl.t + 0.01 - T0) / Math.max(0.01, F.end - T0), 0.6, 1);
+  if (!O20()) { let d = 0, q = cur ? cur.body : a.pos, v = 0; for (const m of F.moves) if (m !== cur && m.t0 >= T0 - 1e-6) { const e = Math.hypot(m.body.x - q.x, m.body.z - q.z); d += e; v = Math.max(v, e / Math.max(0.02, m.dur)); q = m.body; } k = Math.min(1, Math.max(k, d / Math.max(0.01, F.end - T0) / 6, v / 7.5)); } // 再趕也不超過真人衝刺的速度（以前偶爾一秒 10 公尺，像瞬移）
   for (const m of F.moves) if (m !== cur && m.t0 >= T0 - 1e-6) { m.t0 = T0 + (m.t0 - T0) * k; m.dur *= k; }
   F.end = T0 + (F.end - T0) * k;
 }
