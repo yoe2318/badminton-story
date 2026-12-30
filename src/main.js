@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14811';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14811';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14811';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14811';
-import * as DYE from './dye.js?v=14811';
-import * as ACCS from './acc.js?v=14811';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14811';
-import { buildArena } from './arena.js?v=14811';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14811';
-import * as TN from './tourney.js?v=14811';
-import { drawBracket, matchAt } from './bracket.js?v=14811';
-import * as GR from './growth.js?v=14811';
-import * as CR from './career.js?v=14811';
-import * as AC from './achieve.js?v=14811';
-import * as SH from './shop.js?v=14811';
-import * as SK from './skill.js?v=14811';
-import * as DY from './daily.js?v=14811';
-import * as N from './net.js?v=14811';
-import * as NL from './netload.js?v=14811';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14811';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14812';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14812';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14812';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14812';
+import * as DYE from './dye.js?v=14812';
+import * as ACCS from './acc.js?v=14812';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14812';
+import { buildArena } from './arena.js?v=14812';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14812';
+import * as TN from './tourney.js?v=14812';
+import { drawBracket, matchAt } from './bracket.js?v=14812';
+import * as GR from './growth.js?v=14812';
+import * as CR from './career.js?v=14812';
+import * as AC from './achieve.js?v=14812';
+import * as SH from './shop.js?v=14812';
+import * as SK from './skill.js?v=14812';
+import * as DY from './daily.js?v=14812';
+import * as N from './net.js?v=14812';
+import * as NL from './netload.js?v=14812';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14812';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -776,7 +776,13 @@ function hit(a, key, o) {
   const gTec = clamp(gv(a, 'tec'), -2, 2), edge = 0.3 - 0.08 * gTec; // 技巧：角度刁不刁（最貼邊線幾公尺、斜線多斜、殺球和小球多淺、劈球弧度）
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
   let tx = o.tx ?? clamp(o.aimX ?? 0, -1, 1) * 2.2;
-  if (key === 'kill' && a === me && !settings.demo && o.tx === undefined) { // 玩家撲球：直直滑＝從擊球點直直往前壓（不是往球場中間斜飛）；稍微歪一點不算斜滑
+  const mineAim = a === me && !settings.demo && o.tx === undefined && !spec.serve && !globalThis.__v14811;
+  if (mineAim && !o.tap) { // 玩家（2026-12-30）：滑滿＝瞄到那一側的邊線、直直滑＝直直打，中間照比例；不管球在哪、對手在哪都到得了邊
+    const dz0 = key === 'kill' ? 0.3 : 0.15, m = Math.abs(o.aimX || 0), ax = m < dz0 ? 0 : Math.min(1, (m - dz0) / (0.95 - dz0)), sd = Math.sign(o.aimX || 0);
+    const travel = Math.abs(-a.side * depth - shuttle.p.z), lim = halfW() - edge, x0 = clamp(shuttle.p.x, -lim, lim), want = (sd * lim - x0) * ax;
+    tx = x0 + clamp(want, -travel, travel); // 網前最多斜 45 度
+  }
+  else if (key === 'kill' && a === me && !settings.demo && o.tx === undefined) { // 玩家撲球：直直滑＝從擊球點直直往前壓（不是往球場中間斜飛）；稍微歪一點不算斜滑
     const ax = Math.abs(o.aimX || 0) < 0.3 ? 0 : (o.aimX - Math.sign(o.aimX) * 0.3) / 0.7;
     tx = clamp(shuttle.p.x + ax * 1.6 * (1 + 0.12 * gTec), -halfW() + edge, halfW() - edge);
   }
@@ -785,7 +791,7 @@ function hit(a, key, o) {
     const travel = Math.abs(-a.side * depth - shuttle.p.z);                                  // 球要飛的前後距離：越遠，同樣的角度橫移越多
     tx = clamp(shuttle.p.x + ax * travel * 0.32 * (1 + 0.12 * gTec), -halfW() + edge, halfW() - edge);
   }
-  if (spec.cross) tx = (Math.sign(o.aimX || 1)) * (2.0 + 0.08 * gTec);
+  if (spec.cross) tx = (Math.sign(o.aimX || 1)) * ((mineAim ? 2.2 : 2.0) + 0.08 * gTec);
   if (spec.slice) tx += clamp(o.curve ?? 0, -0.5, 0.5) * 2 * (1 + 0.15 * gTec);
   if (skJmp) depth -= 0.2;
   if (gTec && !spec.serve) { if (spec.big && key !== 'kill') depth -= 0.25 * Math.max(0, gTec); else if (DROP_KEYS.has(key)) depth = Math.max(Math.min(depth, 0.2), depth - 0.1 * gTec); }
@@ -799,6 +805,7 @@ function hit(a, key, o) {
     pn = clamp((pw - 0.5) / 0.45, 0, 1); depth -= (key === 'clear' ? 1.0 : 0.8) * (1 - pn); // 輕輕打：落在中後場
   }
   const err = ({ perfect: 0.08, good: 0.4, poor: 1.0 }[o.quality || 'good'] + (o.backhand ? 0.15 : 0)) * (o.errK ?? 1) * (1 + 0.8 * tiredOf(a)) * errSt;
+  if (mineAim) { const m = Math.max(edge, Math.min(0.75, err * 0.75)); tx = clamp(tx, -halfW() + m, halfW() - m); } // 打得不夠準時自動離邊線遠一點，滑滿也不會一直出界
   if (o.safe) { const m = err * o.safe; tx = clamp(tx, -halfW() + m, halfW() - m); if (!spec.serve) depth = Math.min(depth, COURT.halfL - m); else depth = clamp(depth, COURT.shortLine + m, serveLong() - m); } // 電腦發短球：瞄前發球線後面一點 // 電腦：瞄準線內留邊界
   const ang = Math.random() * Math.PI * 2, rr = err * Math.sqrt(Math.random());
   tx += Math.cos(ang) * rr; depth = Math.max(0.15, depth + Math.sin(ang) * rr);
@@ -1248,7 +1255,7 @@ function tryEarly(pts) {
 // 手指放開（g）或球已經到了（g＝null，用滑到現在的軌跡）：定下方向、力道、球種
 function endEarly(g) {
   const P = pending, at = simT - P.t0, R0 = P.t - simT;
-  if (!g && swipePts && swipePts.length > 1) { g = analyze(swipePts, swipeCv.getBoundingClientRect()); if (g.type !== 'swipe') g = P.g; else if (g.dir === 'up') g = { ...g, depthFrac: clamp(g.depthFrac + Math.min(0.15, g.speedN * 0.05), 0.35, 1) }; } // 還在滑：把還沒滑完的那一點補上
+  if (!g && swipePts && swipePts.length > 1) { g = analyze(swipePts, swipeCv.getBoundingClientRect(), 60); if (g.type !== 'swipe') g = P.g; else if (g.dir === 'up') g = { ...g, depthFrac: clamp(g.depthFrac + Math.min(0.15, g.speedN * 0.05), 0.35, 1) }; } // 還在滑：把還沒滑完的那一點補上
   if (g) P.g = P.k0 === 'jumpsmash' ? { ...g, crouch: true } : { ...g, crouch: false };
   P.early = 0;
   if (P.k0 === 'jumpsmash') return;

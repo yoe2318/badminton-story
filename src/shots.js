@@ -1,4 +1,4 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14811';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14812';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
@@ -131,7 +131,7 @@ export function classify(g, zone, front, y) {
     if (overhead) return curved ? 'slicedrop' : g.speedN > 2.2 ? 'fastdrop' : 'slowdrop';
     if (zone === 'mid' && !netHigh) return 'block';
     if (curved) return 'spin';
-    return Math.abs(g.aimX) > 0.6 && front ? 'cross' : 'net';
+    return Math.abs(g.aimA ?? g.aimX) > 0.6 && front ? 'cross' : 'net';
   }
   if (front && y > 1.55) return 'kill'; // 比網高（1.524 m）就能撲
   if (overhead && g.crouch) return 'jumpsmash';

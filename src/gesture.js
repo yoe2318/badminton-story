@@ -70,7 +70,20 @@ function dwell(pts, i0) {
   return tOut - tIn;
 }
 
-export function analyze(pts, rect) {
+// 左右（2026-12-30 使用者：明明滑到最右邊，球卻不夠右）：以前只看滑動的斜度，要斜 34 度才算最邊邊；
+// 現在「斜度」和「手指往那一邊滑了多遠（滑到螢幕邊＝滿）」取大的。最高點之後繼續往旁邊拉的那一段也算。
+function sideAim(pts, i0, i1, fwdLen, rect, ahead) {
+  const old = clamp(((pts[i1].x - pts[i0].x) / (Math.hypot(pts[i1].x - pts[i0].x, fwdLen) || 1)) * 1.8, -1, 1);
+  if (globalThis.__v14811) return { aimX: old, aimA: old };
+  const x0 = pts[i0].x, s0 = Math.sign(pts[i1].x - x0), W = rect.width; let xe = pts[i1].x;
+  for (let i = i1; i < pts.length; i++) if ((pts[i].x - xe) * (Math.sign(xe - x0) || Math.sign(pts[i].x - x0)) > 0) xe = pts[i].x;
+  if (ahead) { const b = pts[pts.length - 1]; let j = pts.length - 1; while (j > 0 && b.t - pts[j].t < 50) j--; const dt = b.t - pts[j].t; if (dt > 0 && dt < 150) { const vx = (b.x - pts[j].x) / dt; if (vx * (xe - x0) > 0) xe = b.x + vx * ahead; } } // 球已經到了、手指還在滑：把正要滑過去的那一點補上
+  const dx = xe - x0, s = Math.sign(dx) || s0, room = Math.max(0.3 * W, (s > 0 ? rect.left + W - x0 : x0 - rect.left) - 0.08 * W); // 從起點到螢幕邊還有多遠（留 8% 邊，手指不用貼到底）
+  const ang = Math.abs(dx) / (Math.hypot(dx, fwdLen) || 1) * 2.2, reach = Math.abs(dx) / room;
+  return { aimX: s * clamp(Math.max(ang, reach), 0, 1), aimA: old };
+}
+
+export function analyze(pts, rect, ahead = 0) {
   const W = rect.width, H = rect.height;
   const first = pts[0], last = pts[pts.length - 1];
   let path = 0;
@@ -102,7 +115,7 @@ export function analyze(pts, rect) {
     const dt = Math.max(16, pts[iTop].t - pts[iBot].t);
     return {
       type: 'swipe', dir: 'up', hook, crouch: pullN >= 0.08, // 先往下滑（蹲低）再往上＝跳殺
-      aimX: clamp((dx / len) * 1.8, -1, 1),
+      ...sideAim(pts, iBot, iTop, upLen, rect, ahead),
       curve: maxDev(pts, iBot, iTop),
       hold: dwell(pts, iBot) > 200,
       pullN, noPull: false,
@@ -116,7 +129,7 @@ export function analyze(pts, rect) {
   const pullN = Math.max(0, first.y - pts[iHi].y) / H;
   return {
     type: 'swipe', dir: 'down', hook: false,
-    aimX: clamp((dx / (len || 1)) * 1.8, -1, 1),
+    ...sideAim(pts, iHi, iLow, downLen, rect, ahead),
     curve: maxDev(pts, iHi, iLow),
     hold: dwell(pts, iHi) > 200,
     pullN, noPull: false, power: 0.5,
