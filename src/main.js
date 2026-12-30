@@ -849,13 +849,23 @@ function hit(a, key, o) {
       res = best;
     }
   }
-  if (!o.net && key === 'lift') { // 貼網挑球要很陡才過得了網：最高約 4.7 m（以前允許到 7 m；2026-12-30 使用者：挑太高），太高就讓球落淺一點，但一定要過網
+  if (!o.net && (key === 'lift' || (key === 'push' && !globalThis.__rhythmOld))) { // 貼網挑球要很陡才過得了網：最高約 4.7 m（以前允許到 7 m；2026-12-30 使用者：挑太高），太高就讓球落淺一點，但一定要過網
     const APEX = globalThis.__rhythmOld ? 7 : 4.7, apex = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0);
     for (let i = 0; i < 6 && apex(res) > APEX && depth > 5.6; i++) { depth -= 0.3; res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1)); }
     for (let i = 0; i < 40 && apex(res) > APEX; i++) { // 還是太高（太貼網、太低才挑）：出手速度一點一點壓下來，變成比較短的挑球
       const v = { x: res.v.x * 0.97, y: res.v.y * 0.97, z: res.v.z * 0.97 }, sim = simulate({ ...shuttle.p }, v);
       if (!(sim.netY > NET_H + 0.04)) break; // 再壓就掛網了
       res = { v, sim };
+    }
+    if (!globalThis.__rhythmOld && apex(res) > APEX + 0.6) { // 球就在網子旁邊、又比網低：以前會用離譜的速度打到 9～11 m 高。改成陡陡地輕輕挑過去，落在前場（真人在這裡也只能這樣）
+      const h = Math.hypot(res.v.x, res.v.z) || 1, zd = -a.side * Math.max(0.75, Math.abs(res.v.z) / h), xd = Math.sign(res.v.x) * Math.sqrt(1 - zd * zd); let best = null;
+      for (let deg = 60; deg <= 86; deg += 2) for (let sp = 7; sp <= 15; sp += 1) {
+        const c = sp * Math.cos(deg / 57.3), v = { x: xd * c, y: sp * Math.sin(deg / 57.3), z: zd * c }, sim = simulate({ ...shuttle.p }, v);
+        if (!(sim.netY > NET_H + 0.05)) continue;
+        const r = { v, sim }, top = apex(r), e = sim.pts[sim.pts.length - 1], sc = Math.abs(e.z) - Math.max(0, top - 4) * 3; // 越深越好，但不要高過 4 m
+        if (!best || sc > best.sc) best = { ...r, sc };
+      }
+      if (best) res = { v: best.v, sim: best.sim };
     }
   }
   shuttle.v = { ...res.v }; a.outV = { ...res.v }; // 拍面要朝球飛出去的方向
