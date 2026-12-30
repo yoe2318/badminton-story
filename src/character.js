@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, SMASH } from './strokes_data.js?v=14814';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14815';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -206,6 +206,8 @@ if (V14811()) {
 //   反手高遠：黃嘉欣羽球小教室「反手後場長球」UW0ed-ymbKo（CC BY）；撲球：黃嘉欣「正手撲球及發力」PxzCYLpvhg8（經作者同意）；反手發球：黃嘉欣「反手發球」TZMJ6YBIri8（CC BY）；正手發高遠：KNSU「Hoher Aufschlag (1)」q8kLjvW1Nb4（CC BY）
 // 重點：反手高遠準備時背對網、擊球時轉成右肩對網，打完手臂很快停住往前收；撲球手肘先在胸前、拍子倒到頭後面，最後一瞬間前臂甩出去，左手往後張開
 const V14813 = () => !(RO() || globalThis.__v14812);
+const V14815 = () => !(RO() || globalThis.__v14814);
+const DROPS = new Set(['fastdrop', 'slowdrop', 'slicedrop']);
 const V14814 = () => !(RO() || globalThis.__v14813);
 // 接發球站姿（2026-12-31 照真人骨架：黃嘉欣「奇數位接發球」hcPacGMwBIo，經作者同意）：左腳在前蹲低、右腳拉到後面腳跟抬起，上身前傾約 22 度，拍子舉在身前、左手靠近拍子
 if (V14814()) Object.assign(RECEIVE, { rU: V(-0.45, -0.82, 0.36).normalize(), rF: V(-0.2, 0.3, 0.93).normalize(), lU: V(0.3, -0.82, 0.48).normalize(), lF: V(-0.2, 0.25, 0.95).normalize(), lean: 0.38, yaw: -0.15, drop: 0.2 });
@@ -391,9 +393,9 @@ const JTAKE = -0.27; // 影片裡蹬離地面是擊球前 0.27 秒
 const jTime = (tj, rise, hang) => (tj < -rise ? JTAKE + (tj + rise) : tj < 0 ? tj * -JTAKE / rise : (tj = Math.max(0, tj - hang)) < 0.32 ? tj * 0.78 : 0.25 + tj - 0.32); // 遊戲時間 → 影片時間（玩家起跳比較快，就照比例縮）
 // 站著打的高遠、殺球（2026-12-30 使用者：也照真人骨架）：sm 0＝高遠、1＝殺球
 const OOLD = () => RO() || globalThis.__hiOld, SMASH_KEYS = new Set(['smash', 'stick', 'slicesmash', 'jumpsmash']);
-function overBody(d, sm) {
+function overBody(d, sm, dr = 0) {
   const at = T => { let i = 0; while (i < T.length - 2 && d > T[i + 1][0]) i++; const a = T[i], b = T[i + 1], c = T[Math.max(0, i - 1)], e = T[Math.min(T.length - 1, i + 2)], h = b[0] - a[0], u = clampN((d - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u; return [1, 2, 3, 4, 5].map(k => (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * h * (b[k] - c[k]) / (b[0] - c[0]) + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * h * (e[k] - a[k]) / (e[0] - a[0])); };
-  const A = at(CLEAR), B = at(SMASH), m = A.map((v, k) => v + (B[k] - v) * sm), r = Math.PI / 180;
+  const A = at(CLEAR), B = at(SMASH), D = dr > 0 ? at(DROP) : A, m = A.map((v, k) => v + (B[k] - v) * sm + (D[k] - v) * dr * (1 - sm)), r = Math.PI / 180;
   return { ys: m[0] * r, yh: m[1] * r, lean: m[2] * r, tilt: m[3] * r, crouch: m[4], fly: 0 };
 }
 function jumpPose(d) {
@@ -552,7 +554,7 @@ const rotV = (v, r) => { const l = r.length(); return l < 1e-6 ? v : v.applyAxis
 // 手腕：先決定手腕的樣子，再讓手臂和身體去配合它碰到球。[wY 拇指側＋／小指側－, wZ 手心側＋／手背側－]，真人範圍約 wY -0.6～0.3、wZ -1.1～0.9
 const BACK = new Set(['bnet', 'blift', 'bunder', 'bover', 'bkill', 'bside', 'serveB']); // 反手：用手背那面打
 const lowK = k => !WOLD() && (k === 'bunder' || k === 'under'); // 低手接殺：身體可以壓低一點去接（影片：前傾 36 度、髖高 0.84 腿長）
-const OTURN = 0.12, oTurn = (O, T, d, m) => { const e = overBody(OTURN, m), u = smooth(clampN((d - T.d0) / (OTURN - T.d0), 0, 1)); O.ys = T.ys + (e.ys - T.ys) * u; O.yh = T.yh + (e.yh - T.yh) * u; return O; };
+const OTURN = 0.12, oTurn = (O, T, d, m, dr) => { const e = overBody(OTURN, m, dr), u = smooth(clampN((d - T.d0) / (OTURN - T.d0), 0, 1)); O.ys = T.ys + (e.ys - T.ys) * u; O.yh = T.yh + (e.yh - T.yh) * u; return O; };
 // 繞頭頂：身體往左後方倒過去打（影片：擊球時往後倒約 25 度、往左倒約 30 度；遊戲取一半多，才站得穩），打完再直起來
 const rthBody = (O, k, d) => { if (k !== 'rth') return O; const w = smooth(clampN((d + 0.45) / 0.35, 0, 1)) * (1 - smooth(clampN((d - 0.2) / 0.3, 0, 1))); O.lean -= 0.16 * w; O.tilt += (-0.42 - O.tilt) * w; return O; };
 const TURNK = new Set(['lift', 'blift']); // 放網不加：肩膀沒先轉到位會搆不到球
@@ -597,6 +599,7 @@ if (V14811()) for (const [k, M, E, t] of [ // 收拍照影片：平抽往網子�
   ['under', [[0.05, -0.55, 0.83], [0.15, 0.25, 0.96], [0.1, 0.8, 0.6]], [[0.5, -0.5, 0.7], [0.62, 0.72, 0.3], [0.6, 0.78, -0.15]], { hold: 0.36, end: 0.72 }],
   ['bunder', [[-0.1, -0.5, 0.86], [0.1, 0, 1], [0, 0.5, 0.87]], [[-0.2, -0.35, 0.92], [0, 0.3, 0.95], [-0.25, 0.75, 0.6]], { hold: 0.28, end: 0.64 }],
 ]) { const r = v => nf(v, -DBY[k]).toArray(), f = FIN[k]; FIN[k] = { ...f, ...t, M: fk(r(M[0]), r(M[1]), r(M[2]), f.M.wY, f.M.wZ), E: fk(r(E[0]), r(E[1]), r(E[2]), f.E.wY, f.E.wZ) }; }
+if (V14815()) FIN.drop = { M: fk([-0.42, 0, 0.91], [0.12, 0.6, 0.79], [0.1, 0.25, 0.96], -0.2, 0.25), E: fk([-0.17, -0.78, 0.6], [0.35, -0.5, 0.79], [0.3, -0.7, 0.65], -0.2, 0.25), tE: 0.42, hold: 0.46, end: 0.85 }; // 吊球、切球（KNSU GXjWemDLJO0，CC BY）：手臂往前慢慢放下，不是整個甩過去
 if (V14814()) // 反手推球收拍（Yi Tai「反手推球」_HghCku-PjM，經作者同意）：拍子往前推出去就停，手臂跟著往前下方放，不往上收
   FIN.bpush = { M: fk([-0.12, -0.35, 0.93], [0.12, -0.1, 0.99], [0.08, 0.12, 0.99], -0.2, -0.1), E: fk([-0.1, -0.62, 0.78], [0.18, -0.4, 0.9], [0.02, -0.2, 0.98], -0.15, -0.15), tE: 0.2, hold: 0.27, end: 0.66 };
 if (!RO()) { FIN.rth = FIN.over; FIN.serveF = FIN.lift; }
@@ -969,9 +972,9 @@ export class Rig {
     // 站著打的高遠、殺球：身體照影片的軌（準備階段也算）
     const oSw = sp && (kind === 'over' || kind === 'rth') && d < 0.5, oPre = !sp && !a.letGo && antic > 0 && (aKind === 'over' || aKind === 'rth') && an.tPlan != null, oOn = !OOLD() && !J0 && jw < 0.01 && (oSw || oPre), od = oSw ? d : oPre ? -Math.max(0.12, an.tPlan) : 0.5;
     this.ow = clampN((this.ow || 0) + (oOn ? dt / (oSw && d < 0 ? Math.min(0.2, Math.max(dt, -d * 0.7)) : 0.25) : -dt / 0.2), 0, 1); if (oSw && d >= 0 && d < 0.3 && oOn) this.ow = 1;
-    const okey = oSw ? (d >= 0 ? a.lastKey : a.swKey) : a.swKey; if (WOLD() || !(oSw && d >= 0)) this.osm = clampN((this.osm ?? 0) + (SMASH_KEYS.has(okey) ? 1 : -1) * dt / 0.08, 0, 1);
-    const O = !J && this.ow > 0 ? overBody(oOn ? od : 0.5, oOn || !this.oLast ? this.osm : this.oLast) : null, ow = O ? smooth(this.ow) : 0; if (O && oOn) this.oLast = this.osm;
-    if (O && !WOLD()) { if (oSw && s0 && d < OTURN) { if (!this.oT || this.oT.t !== a.swingT) this.oT = { t: a.swingT, d0: Math.min(d, -0.02), ys: this.chY ?? O.ys, yh: this.oYh ?? O.yh }; oTurn(O, this.oT, d, this.osm); } this.oYh = O.yh; } else this.oYh = null; // 上半身從滑的那一刻一路轉過擊球點，中間不停
+    const okey = oSw ? (d >= 0 ? a.lastKey : a.swKey) : a.swKey; if (WOLD() || !(oSw && d >= 0)) this.osm = clampN((this.osm ?? 0) + (SMASH_KEYS.has(okey) ? 1 : -1) * dt / 0.08, 0, 1); if (!(oSw && d >= 0)) this.odr = clampN((this.odr ?? 0) + (V14815() && DROPS.has(okey) ? 1 : -1) * dt / 0.08, 0, 1);
+    const O = !J && this.ow > 0 ? overBody(oOn ? od : 0.5, oOn || !this.oLast ? this.osm : this.oLast, this.odr) : null, ow = O ? smooth(this.ow) : 0; if (O && oOn) this.oLast = this.osm;
+    if (O && !WOLD()) { if (oSw && s0 && d < OTURN) { if (!this.oT || this.oT.t !== a.swingT) this.oT = { t: a.swingT, d0: Math.min(d, -0.02), ys: this.chY ?? O.ys, yh: this.oYh ?? O.yh }; oTurn(O, this.oT, d, this.osm, this.odr); } this.oYh = O.yh; } else this.oYh = null; // 上半身從滑的那一刻一路轉過擊球點，中間不停
     if (O && V14813()) rthBody(O, oOn ? (oSw ? kind : aKind) : this.oK, oOn ? od : 0.5); if (O && oOn) this.oK = oSw ? kind : aKind;
     if (O) pose = jBody(pose, O, ow);
     this.chY = this.yaw + pose.yaw;
@@ -1015,7 +1018,7 @@ export class Rig {
         const lgH = preOn ? LUNGE_KINDS.has(hk) : lg, s1 = preOn ? null : s0, rl = preOn ? trackOf(hk) : real, K0 = swingPose(hk, 0, from, lgH, s1) || pose, KB = rl ? K0 : swingPose(hk, 0.06, from, lgH, null) || K0, KW = K0;
         const P0 = { ...KB, rU: K0.rU, rF: K0.rF, tw: KW.tw, wY: KW.wY, wZ: KW.wZ, shr: SHRUG[hk] || 0 }; if (nK && !preOn) nTurn(P0, 0); else nyaw(P0); if (LUNGE_KINDS.has(hk) && !a.lunge && !preOn) { P0.drop = Math.min(P0.drop, lowK(hk) ? 0.22 : 0.12); P0.lean = Math.min(P0.lean, lowK(hk) ? 0.5 : 0.3); }
         const jh = jumpY > 0.02 || (a.jumpH > 0.05 && Math.abs((a.jumpT ?? -9) - tHit) < 0.02) ? Math.max(jumpY, hk === 'kill' || hk === 'bkill' ? a.jumpH || 0 : hopH(a.jumpH || 0)) : 0;
-        const ln = P0.lean, k = Math.min(1, jh / 0.25); if (J0) Object.assign(P0, jBody(P0, jumpPose(0), 1)); else if (oOn) { const m0 = SMASH_KEYS.has(a.swKey) ? 1 : 0, b0 = overBody(0, m0); if (!WOLD() && oSw && s0 && this.oT && this.oT.t === a.swingT) oTurn(b0, this.oT, 0, m0); if (V14813()) rthBody(b0, hk, 0); Object.assign(P0, jBody(P0, b0, 1)); } else if (jh > 0.05) P0.lean = ln * (1 - k) - 0.05 * k; /* 跳起來時上身比較直 */
+        const ln = P0.lean, k = Math.min(1, jh / 0.25); if (J0) Object.assign(P0, jBody(P0, jumpPose(0), 1)); else if (oOn) { const m0 = SMASH_KEYS.has(a.swKey) ? 1 : 0, d0r = V14815() && DROPS.has(a.swKey) ? 1 : 0, b0 = overBody(0, m0, d0r); if (!WOLD() && oSw && s0 && this.oT && this.oT.t === a.swingT) oTurn(b0, this.oT, 0, m0, d0r); if (V14813()) rthBody(b0, hk, 0); Object.assign(P0, jBody(P0, b0, 1)); } else if (jh > 0.05) P0.lean = ln * (1 - k) - 0.05 * k; /* 跳起來時上身比較直 */
         const at = dh < -0.004 && an.hitAt ? an.hitAt : a.pos, F = this.faceFK(P0), y0 = jh - P0.drop * this.scale - (this.xDrop || 0);
         const c = rotY(F.c.x, F.c.z, th), sh = rotY(F.sh.x, F.sh.z, th), B3 = new THREE.Vector3(cb.x - at.x, cb.y - y0, cb.z - at.z), e = B3.clone().sub(new THREE.Vector3(c.x, F.c.y, c.z)); // 球離「照原本動作」的拍面多遠
         const S3 = new THREE.Vector3(e.x * 0.3, e.y < 0 ? e.y * 0.3 : 0, e.z * 0.3), r = B3.clone().sub(new THREE.Vector3(sh.x, F.sh.y, sh.z)).sub(S3), l = r.length(), LO = (BENT_KINDS.has(hk) ? 0.72 : 0.93) - RKD, HI = this.armU + this.armF + (HOP_KINDS.has(hk) ? 0.53 : 0.42) - RKD; // 肩膀到球：太近就讓開、太遠就靠過去，其他交給手臂
@@ -1264,8 +1267,9 @@ export class Rig {
       const END = PHI[kind] ? 0.42 : 0.34; // 收拍：從擊球那一刻的姿勢一路帶到收拍位置（先快後慢、不回頭），拍子才不會打完晃一下
       const FH = kind === 'serveB' && V14813() && a.lastKey !== 'sserve' ? FIN.serveH : FIN[kind];
       if (H.xDone && !H.C && FH) { // 收拍：從真正擊球的姿勢出發，經過 M 收到 E
-        const C = armDelta(H.P0, H.x, 1), Fn = a.lastKey === 'push' && ['net', 'bnet', 'under', 'bunder'].includes(kind) ? (BACK.has(kind) ? FIN.bpush : FIN.push) : J0 && !AOLD() ? FIN.jump : FH; H.C = { rU: C.rU, rF: C.rF, tw: C.tw || 0, wY: C.wY || 0, wZ: C.wZ || 0 }; let M = Fn.M, E = Fn.E;
+        const C = armDelta(H.P0, H.x, 1), Fn = a.lastKey === 'push' && ['net', 'bnet', 'under', 'bunder'].includes(kind) ? (BACK.has(kind) ? FIN.bpush : FIN.push) : J0 && !AOLD() ? FIN.jump : V14815() && FIN.drop && DROPS.has(a.lastKey) && (kind === 'over' || kind === 'rth') ? FIN.drop : FH; H.C = { rU: C.rU, rF: C.rF, tw: C.tw || 0, wY: C.wY || 0, wZ: C.wZ || 0 }; let M = Fn.M, E = Fn.E;
         if (Fn.rel) { const s = C.rU.clone().add(C.rF); s.y = 0; s.normalize(); const ax = s.cross(YAXIS).normalize(), up = (w, a, b) => ({ ...H.C, rU: C.rU.clone().applyAxisAngle(ax, w * a), rF: C.rF.clone().applyAxisAngle(ax, w * b) }); M = up(Fn.rel, 0.5, 0.8); E = up(Fn.rel, 0.8, 1.4);
+          if (V14815() && a.lastKey === 'cross') { const s2 = BACK.has(kind) ? -1 : 1, sw = (w, f) => { const o = up(w, 0.3, 1); o.rF.applyAxisAngle(YAXIS, s2 * f); return o; }; M = sw(0.02, 0.3); E = sw(0.05, 0.55); } // 勾對角（黃嘉欣「反手拍勾對角」dmSvLV8I8FA，CC BY）：手臂伸直停在低的地方，只有拍子往對角橫著帶過去（正手左右相反）
           if (V14814() && a.lastKey === 'spin') { const s2 = BACK.has(kind) ? -1 : 1, cut = (w, f) => { const o = up(w, 0.4, 1.7); o.rF.applyAxisAngle(YAXIS, s2 * f); return o; }; M = cut(Fn.rel * 0.7, 0.35); E = cut(Fn.rel, 0.6); } // 搓球（葉師傅教羽球「正手搓球」P47m0wuRDRQ，經作者同意）：拍面放平，從球的下面橫著切過去（反手左右相反）
         }
         this.fin = { ...Fn, kind, t: a.swingT, C: H.C, M, E };
