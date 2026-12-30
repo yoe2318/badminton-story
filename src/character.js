@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14820';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK } from './strokes_data.js?v=14821';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -388,7 +388,32 @@ function sideFrame(d, S) {
     arms: mixV(set(a.A), set(b.A), ['rU', 'rF', 'lU', 'lF']), legs: mixV(set(a.L), set(b.L), ['rT', 'rS', 'lT', 'lS']),
   };
 }
-export const DIVE_LEN = 1.3;
+const O21 = typeof window !== 'undefined' && !!(window.__rhythmOld || window.__v14817 || window.__v14818 || window.__v14819 || window.__v14820); // 測試用：1.48.21 之前
+export const DIVE_LEN = O21 ? 1.3 : 1.62;
+// 魚躍（2026-12-31 使用者：很假）：以前只量幾個角度、手調 8 個姿勢；現在整段逐格骨架直接帶進來。遊戲時間 → 影片第幾格：
+//   滑的那一刻＝右腳正要蹬直（74）→ 伸到最長、打到球（86）→ 左手先撐地、彎手肘放下來（100）→ 影片裡為了講解趴著不動的那段拿掉 → 撐起來（132）→ 右腳收到手旁邊（146）→ 轉回面向網、站起來（158）
+const DT_KEYS = [[0, 74], [0, 86], [0.42, 100], [0.5, 117], [0.84, 132], [1.13, 146], [1.4, 158]];
+export function diveFrameNo(t, tc = 0.2) {
+  if (t <= tc) return 74 + 12 * clampN(t / tc, 0, 1);
+  const s = (t - tc) * 1.4 / (DIVE_LEN - tc); let i = 1; while (i < DT_KEYS.length - 2 && s > DT_KEYS[i + 1][0]) i++;
+  const a = DT_KEYS[i], b = DT_KEYS[i + 1]; return a[1] + (b[1] - a[1]) * clampN((s - a[0]) / (b[0] - a[0]), 0, 1);
+}
+export const diveTurn = (t, tc) => smooth(clampN((diveFrameNo(t, tc) - 143) / 13, 0, 1)); // 起身時轉回面向網：0→1
+const DN = ['rU', 'rF', 'lU', 'lF', 'rT', 'rS', 'lT', 'lS'];
+function diveTrack(t, tc) {
+  const n = diveFrameNo(t, tc), D = DIVE_TRACK, x = clampN((n - D[0][0]) / 2, 0, D.length - 1.001), i = Math.floor(x), u = x - i, a = D[i], b = D[i + 1], m = k => a[k] + (b[k] - a[k]) * u, o = {};
+  DN.forEach((k, j) => { o[k] = V(m(4 + j * 3), m(5 + j * 3), m(6 + j * 3)).normalize(); });
+  const F = n > 138 ? 146 - 4 * smooth(clampN((n - 146) / 12, 0, 1)) : m(2);
+  const up = ramp(n, 129, 136, 146, 152); // 屁股抬最高的那段：前傾最多 97 度（裙子不要翻起來），高度跟著低一點
+  return { n, p: m(1) / 100 + (Math.min(m(1) / 100, 1.7) - m(1) / 100), f: F / 142, h: m(3) / 100 - 0.1 * up, arms: { rU: o.rU, rF: o.rF, lU: o.lU, lF: o.lF }, legs: { rT: o.rT, rS: o.rS, lT: o.lT, lS: o.lS } };
+}
+// 兩節手腳：從 S 伸到 T，彎的方向照 d1（影片的方向）
+function ik2(S, T, l1, l2, d1) {
+  const v = T.clone().sub(S), L = clampN(v.length(), Math.abs(l1 - l2) + 0.02, (l1 + l2) * 0.998); v.normalize();
+  const c = clampN((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), pole = d1.clone().addScaledVector(v, -d1.dot(v)); if (pole.lengthSq() < 1e-4) pole.set(0.3, 0.2, 1).addScaledVector(v, -v.dot(V(0.3, 0.2, 1))); pole.normalize();
+  const u1 = v.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), u2 = v.clone().multiplyScalar(L).addScaledVector(u1, -l1).normalize(); return [u1.normalize(), u2];
+}
+const ramp = (n, a, b, c, d) => Math.min(smooth(clampN((n - a) / (b - a), 0, 1)), 1 - smooth(clampN((n - c) / (d - c), 0, 1))); // a～b 進、c～d 出
 function diveFrame(d) {
   const tt = Math.max(0, d);
   let i = 0; while (i < DIVE_KEYS.length - 2 && tt > DIVE_KEYS[i + 1].t) i++;
@@ -542,6 +567,22 @@ function swingPoseOld(kind, d, from, lunge) {
 }
 
 // ---------- 讀檔 ----------
+// 短裙裡面的安全褲（真的羽球裙也有）：拿身體那層的大腿上半段再畫一次，往外 5 毫米、深色
+function addShorts(vrm) {
+  const B = n => vrm.humanoid.getRawBoneNode(n), y = o => o.getWorldPosition(new THREE.Vector3()).y, body = []; let skirt = false; vrm.scene.updateMatrixWorld(true);
+  vrm.scene.traverse(o => { if (/^J_Sec_[LR]_Skirt/.test(o.name)) skirt = true; if (o.isSkinnedMesh && [].concat(o.material).some(m => /Body_\d+_SKIN/.test(m.name))) body.push(o); });
+  if (!skirt) return; const knee = y(B('leftLowerLeg')), hi = y(B('hips')) + 0.09; let cr = hi; // 胯部高度直接量（每個角色腿長不一樣）
+  for (const o of body) { const P = o.geometry.attributes.position, I = o.geometry.index, v = new THREE.Vector3(); if (I) for (let i = 0; i < I.count; i++) { v.fromBufferAttribute(P, I.getX(i)).applyMatrix4(o.matrixWorld); if (Math.abs(v.x) < 0.012 && v.y > knee && v.y < cr) cr = v.y; } }
+  const lo = cr - (cr - knee) * 0.25;
+  for (const o of body) {
+    const g = o.geometry, P = g.attributes.position, I = g.index, idx = [], v = new THREE.Vector3(), ok = i => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return v.y > lo && v.y < hi; };
+    if (!I) continue; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (ok(a) || ok(b) || ok(c)) idx.push(a, b, c); } if (!idx.length) continue;
+    const G = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'skinIndex', 'skinWeight']) G.setAttribute(k, g.attributes[k]); G.setIndex(idx);
+    const m = new THREE.MeshLambertMaterial({ color: 0x20242e, side: THREE.DoubleSide }); m.name = 'SafetyShorts';
+    m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vShY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShY = position.y; transformed += normalize(normal) * 0.005;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShY;').replace('void main() {', `void main() {\n if (vShY < ${lo.toFixed(4)} || vShY > ${hi.toFixed(4)}) discard;`); };
+    const S = new THREE.SkinnedMesh(G, m); S.name = 'SafetyShorts'; S.frustumCulled = false; S.bindMode = o.bindMode; o.parent.add(S); S.position.copy(o.position); S.quaternion.copy(o.quaternion); S.scale.copy(o.scale); S.bind(o.skeleton, o.bindMatrix);
+  }
+}
 export async function loadVRM(url) {
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
@@ -561,6 +602,7 @@ export async function loadVRM(url) {
       for (const m of mats) m.userData.outlineParameters = { visible: false }; // MToon 自己有描邊
     }
   });
+  addShorts(vrm);
   return vrm;
 }
 
@@ -897,6 +939,56 @@ export class Rig {
     [B.spine, B.chest, B.rU, B.rF, B.rH].forEach((n, i) => n.quaternion.copy(q[i])); return v;
   }
   // 某個姿勢的拍面中心、拍面朝向、肩膀（身體座標、公尺，從 root 算起）
+  // 撲球、撐地、起身時裙子順著大腿蓋好，不要翻起來（只在魚躍時，結束 0.3 秒內放回原本的物理）
+  skirtGuard(dv, dt, legs) {
+    const on = dv && !O21; this.skK = clampN((this.skK || 0) + (on ? dt / 0.06 : -dt / 0.3), 0, 1); if (!this.skK && !this.skOn) return;
+    const M = this.vrm.springBoneManager; if (!M) return;
+    if (!this.skJ) this.skJ = [...M.joints].filter(j => /skirt/i.test(j.bone.name)).map(j => ({ j, s: /_L_/.test(j.bone.name) ? 'l' : 'r', back: /back/i.test(j.bone.name), g: j.settings.gravityDir.clone(), p: j.settings.gravityPower, d: j.settings.dragForce }));
+    this.skOn = this.skK > 0; this.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = new THREE.Vector3();
+    for (const q of this.skJ) { const S = q.j.settings; if (!this.skOn) { S.gravityDir.copy(q.g); S.gravityPower = q.p; S.dragForce = q.d; continue; }
+      const B = this.b, T = q.s === 'l' ? B.lT : B.rT, C = q.s === 'l' ? B.lS : B.rS; C.getWorldPosition(v); T.getWorldPosition(o); v.sub(o).normalize(); S.gravityDir.copy(v); S.gravityPower = q.p + (3 - q.p) * this.skK; S.dragForce = q.d + (0.5 - q.d) * this.skK; }
+  }
+  // 短裙：物理算完之後，裙骨直接貼回大腿（光靠重力拉不住）
+  skirtHold() {
+    if (!this.skOn || !this.skJ) return; const k = smooth(this.skK);
+    for (const q of this.skJ) { if (/coat/i.test(q.j.bone.name) || !q.j._initialLocalRotation) continue; q.j.bone.quaternion.slerp(q.j._initialLocalRotation, k); q.j.bone.updateMatrix(); q.j.bone.updateMatrixWorld(true); }
+  }
+  // 魚躍：髖部照影片走，撐地的手、踩地的腳釘在地上（手腳的角度重新算），其他照影片的角度
+  diveBody(dv, a, t, rootPos, th) {
+    const PT = (x, y, z) => new THREE.Vector3(x, y, z); // 位置（V 會縮成長度 1）
+    const D = a.dive, n = dv.n, K = D.K || (D.K = {}), hy = this.hipOff.R.y, L = this.L1 + this.L2, sc = L / 0.8, face = this.faceRot > 1 ? -1 : 1;
+    if (!K.L0) { K.L0 = this.legsG || dv.legs; K.th0 = th; } // 起跳前的腿：前 0.09 秒接過來
+    const w0 = smooth(clampN((t - D.t0) / 0.09, 0, 1)), w1 = 1 - smooth(clampN((n - 150) / 8, 0, 1)); // 最後接回站姿
+    if (w0 < 1) for (const k in dv.legs) if (K.L0[k]) dv.legs[k] = K.L0[k].clone().lerp(dv.legs[k], w0).normalize();
+    dv.p = dv.p * w0 * (0.35 + 0.65 * w1); const h = (dv.h * sc) * w0 + hy * 0.86 * (1 - w0), hs = h + (hy * 0.86 - h) * (1 - w1);
+    const hx = D.from.x + D.dir.x * D.len * dv.f, hz = D.from.z + D.dir.z * D.len * dv.f, sp = Math.sin(dv.p) * hy;
+    const R0 = PT(hx - Math.sin(th) * sp, hs - Math.cos(dv.p) * hy, hz - Math.cos(th) * sp); Object.assign(rootPos, { x: R0.x, y: R0.y, z: R0.z });
+    const E = new THREE.Quaternion().setFromEuler(new THREE.Euler(face * dv.p, this.yaw, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(YAXIS, this.faceRot)), Ei = E.clone().invert();
+    const toB = p => p.clone().sub(R0).applyQuaternion(Ei), toW = p => p.clone().applyQuaternion(E).add(R0);
+    const F = this.faceFK({ lean: 0, tilt: 0, yaw: 0, rU: dv.arms.rU, rF: dv.arms.rF, tw: 0, wY: 0, wZ: 0 }), sh = { r: F.sh, l: PT(-F.sh.x, F.sh.y, F.sh.z) };
+    // 撐地點：髖部最後停的地方往前 0.3 公尺左右（影片：左手 36 公分、右手 41 公分）、左右各約一個肩寬
+    const up0 = Math.atan2(D.dir.x, D.dir.z), wx = (f, l, y) => { const q = rotY(l, f, up0); return PT(D.from.x + D.dir.x * D.len * 1.04 + q.x, y, D.from.z + D.dir.z * D.len * 1.04 + q.z); };
+    const arm = (s, T, w) => { if (w <= 0) return; const U = s + 'U', G = s + 'F', S = sh[s], [u, f] = ik2(S, toB(T), this.armU, this.armF, dv.arms[U]); dv.arms[U] = dv.arms[U].clone().lerp(u, w).normalize(); dv.arms[G] = dv.arms[G].clone().lerp(f, w).normalize(); };
+    const RCH = this.armU + this.armF; arm('l', wx(0.16 + RCH * 0.4, 0.23, 0.05), ramp(n, 86, 91, 144, 149)); arm('r', wx(0.2 + RCH * 0.4, -0.21, 0.06), ramp(n, 90, 97, 147, 152));
+    { // 拍子：手撐在地上時，拍子貼著地板往前放（不要插進地板）；手腕轉的角度慢慢逼近
+      const w = ramp(n, 87, 92, 147, 153); dv.wrist = null;
+      if (w > 0) { const q = rotY(0.25, 1, up0), want = PT(q.x, 0.06, q.z).normalize().applyQuaternion(Ei), g = K.w || (K.w = [0, 0, 0]), er = v => RACKET_AXIS.clone().applyQuaternion(handQ(dv.arms.rF, v[0], v[1], v[2])).dot(want), lim = [2.6, 1.3, 1.5]; let b = er(g);
+        for (const st of K.w1 ? [0.2, 0.06] : [0.8, 0.4, 0.2, 0.1, 0.05]) for (let r = 0; r < (K.w1 ? 2 : 6); r++) for (let i = 0; i < 3; i++) for (const sg of [-1, 1]) { const v = g.slice(); v[i] = clampN(v[i] + sg * st, -lim[i], lim[i]); const e = er(v) - 0.004 * Math.abs(v[0]); if (e > b) { b = e; g[i] = v[i]; } }
+        K.w1 = 1; dv.wrist = { w, tw: g[0], wY: g[1], wZ: g[2] }; }
+    }
+    // 腳：先算影片的位置，該踩地的釘住，其他不要插到地板下面
+    const hip = { r: this.hipOff.R, l: this.hipOff.L }, end = (s, k) => { const o = hip[s].clone().addScaledVector(dv.legs[s + 'T'], this.L1); return k ? toW(o) : toW(o.addScaledVector(dv.legs[s + 'S'], this.L2)); };
+    const leg = (s, T) => { const [u, f] = ik2(hip[s], toB(T), this.L1, this.L2, dv.legs[s + 'T']); dv.legs[s + 'T'] = u; dv.legs[s + 'S'] = f; };
+    const an = this.ankleY, G = { r: [[70, 73, 83, 86], [143, 146, 170, 171]], l: [[70, 73, 84, 88], [148, 151, 170, 171]] };
+    for (const s of ['r', 'l']) {
+      let P = end(s), hold = 0;
+      G[s].forEach((g, i) => { const w = ramp(n, ...g), key = s + i; if (w <= 0) return; if (!K[key] || (w < 0.98 && n < g[1])) K[key] = P.clone(); const T = K[key].clone(); T.y = s === 'l' && i === 0 ? an + 0.06 : an; P = P.clone().lerp(T, w); hold = w; });
+      const flo = n > 90 && n < 136 ? 0.07 : an; if (P.y < flo) { P.y = flo; hold = 1; } if (hold > 0) leg(s, P);
+      const kn = end(s, 1); if (kn.y < 0.06) { const T = P.clone(), S = hip[s], kb = toB(PT(kn.x, 0.06, kn.z)); dv.legs[s + 'T'] = kb.sub(S).normalize(); dv.legs[s + 'S'] = toB(T).sub(S.clone().addScaledVector(dv.legs[s + 'T'], this.L1)).normalize(); }
+    }
+    const lie = ramp(n, 90, 97, 120, 128), flat = (a0, a1) => smooth(clampN((n - a0) / (a1 - a0), 0, 1)), st = 1 - smooth(clampN((n - 80) / 6, 0, 1)), pf = s => { const m = 0.5 + 0.8 * lie, u = s === 'r' ? Math.max(st, flat(139, 146)) : flat(146, 152); return m + (-dv.p - m) * u; };
+    dv.pitch = { R: pf('r') * w0, L: pf('l') * w0 };
+  }
   faceFK(P) {
     const B = this.b, s0 = this.v0 ? -1 : 1, S = this.scale, L = n => new THREE.Vector3(n.position.x * s0, n.position.y, n.position.z * s0);
     const qS = new THREE.Quaternion().setFromEuler(new THREE.Euler(P.lean * 0.6, P.yaw * 0.4, P.tilt * 0.5)), qC = qS.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(P.lean * 0.4, P.yaw * 0.6, P.tilt * 0.5)));
@@ -1092,17 +1184,17 @@ export class Rig {
       if (!J0 && up > (oOn ? 0.17 : 0.1) && up > jumpY) { jumpY = up - 0.05; if (!(a.jumpH > 0)) an.jumpProg = on ? 0.45 : 0.5 + 0.5 * (1 - clampN(SH.y / 0.4, 0, 1)); }
     }
     // 魚躍：身體往前倒成水平、往球的方向滑出去，趴一下再起來
-    const dv = a.swingKind === 'dive' && a.dive && (O18 ? d > -0.05 && d < DIVE_LEN : t >= a.dive.t0 - 0.01 && t - a.dive.t0 < DIVE_LEN) ? (a.dive.side ? sideFrame(O18 ? d : t - a.dive.t0, a.dive.side) : diveFrame(O18 ? d : t - a.dive.t0)) : null;
+    const dv = a.swingKind === 'dive' && a.dive && (O18 ? d > -0.05 && d < DIVE_LEN : t >= a.dive.t0 - 0.01 && t - a.dive.t0 < DIVE_LEN) ? (a.dive.side ? sideFrame(O18 ? d : t - a.dive.t0, a.dive.side) : O21 ? diveFrame(O18 ? d : t - a.dive.t0) : diveTrack(t - a.dive.t0, a.dive.tc)) : null;
     const dive = dv ? 1 : 0;
-    if (dv) { // 位置照飛出去的距離算（從起跳點出發，最後停在落地的地方）
+    if (dv && !O21) this.diveBody(dv, a, t, rootPos, th); else if (dv) {
       rootPos.x = a.dive.from.x + a.dive.dir.x * a.dive.len * dv.f;
       rootPos.z = a.dive.from.z + a.dive.dir.z * a.dive.len * dv.f;
       rootPos.y = dv.l;
       // 身體是繞腳底倒下去的：倒下時髖部離腳底約一個腿長。把整個人往回挪這段距離，髖部才會停在飛出去的那一點（起身時不會整個人往腳那邊滑回去）
       const tilt = Math.sin(Math.max(dv.r || 0, dv.p || 0)) * this.hipOff.R.y * (dv.r ? 0.9 : 0.75);
       if (O19) { rootPos.x -= a.dive.dir.x * tilt; rootPos.z -= a.dive.dir.z * tilt; } else { const h = this.yaw + this.faceRot; rootPos.x -= Math.sin(h) * tilt; rootPos.z -= Math.cos(h) * tilt; } // 起身轉回來時，以髖部為中心轉
-      pose = { ...pose, lean: 0, tilt: 0, yaw: 0 };
     }
+    if (dv) pose = { ...pose, lean: 0, tilt: 0, yaw: 0 };
     if (jumpY > 0.05 && !J) { // 空中：上升時微微展腹蓄力，擊球那一下往前收
       const kj = Math.min(1, jumpY / 0.25), arch = d < -0.03 ? -0.14 : d < 0.12 ? -0.14 + (d + 0.03) / 0.15 * 0.44 : 0.3;
       pose = { ...pose, lean: pose.lean * (1 - kj) + arch * kj };
@@ -1131,7 +1223,7 @@ export class Rig {
     if (dv) { // 魚躍：腿照時間軸（蹬地 → 往後伸直 → 跪起來 → 右腳往前踩）
       this.air = true;
       legs = dv.legs;
-      this.footYaw = { R: 0, L: 0 }; this.footPitch = { R: 0.6, L: 0.6 };
+      this.footYaw = { R: 0, L: 0 }; this.footPitch = dv.pitch || { R: 0.6, L: 0.6 };
     } else if (jAir) {
       if (!WOLD()) { if (this.air0 && this.air0.t === t && this.lastY != null) this.airOff = clampN(rootPos.y - this.lastY - (this.lastVy || 0) * dt, -0.15, 0.15); this.airOff = (this.airOff || 0) * Math.exp(-14 * dt); rootPos.y -= this.airOff; }
       legs = jLegs; this.xDrop = (this.xDrop || 0) * Math.exp(-12 * dt); rootPos.y -= this.xDrop;
@@ -1284,6 +1376,7 @@ export class Rig {
       const out = new THREE.Vector3(0, 0.6, -0.8 * a.side).applyQuaternion(E).normalize(), D = armDelta(P0, this.solveArm(P0, F.sh, tgt, out, null, false, false, 1), 1), w = d < 0 ? smooth(clampN((d + 0.1) / 0.08, 0, 1)) : 1 - smooth(clampN(d / 0.14, 0, 1));
       arms.rU = arms.rU.clone().lerp(D.rU, w).normalize(); arms.rF = arms.rF.clone().lerp(D.rF, w).normalize(); pose = { ...pose, tw: D.tw * w, wY: D.wY * w, wZ: D.wZ * w };
     }
+    if (dv && dv.wrist) { const q = dv.wrist, m = (x, y) => (x || 0) + (y - (x || 0)) * q.w; pose = { ...pose, tw: m(pose.tw, q.tw), wY: m(pose.wY, q.wY), wZ: m(pose.wZ, q.wZ) }; }
     // 手臂也往球的方向伸一點（擊球那一刻手不會離球太遠或太偏，手腕才轉得到）
     const cp = a.contactP;
     if (H && !dv && PHI[hk] && dh < 0) { // 低球、還沒打到：整隻手伸直，從下往前上帶
@@ -1414,6 +1507,7 @@ export class Rig {
     const face = this.faceRot > 1 ? -1 : 1;
     this.root.rotation.set(face * (dv ? dv.p : 0), this.yaw, dv && dv.r ? face * dv.side * dv.r : 0, 'YXZ');
     this.vrm.scene.rotation.y = this.faceRot + (this.v0 ? Math.PI : 0) + (dv && dv.s ? dv.side * dv.s : 0); // 側撲落地後沿身體長軸翻到背上
+    this.skirtGuard(dv, dt, legs);
     const G = this.stage; // 「球員」分頁的展示：站在固定位置、轉到指定角度（要在頭髮、裙子的物理之前轉，不然會甩歪）
     if (G) { this.root.position.set(G.x, rootPos.y, G.z); this.root.rotation.set(0, G.yaw, 0);
       const dy = (G.yaw - (this.stageYaw ?? G.yaw)) * 0.85; this.stageYaw = G.yaw; // 用手指轉的時候，頭髮跟著身體轉 85%，只留一點點甩動
@@ -1424,7 +1518,7 @@ export class Rig {
       this.settled = !!G; this.vrm.humanoid.update(); this.root.updateMatrixWorld(true); this.vrm.springBoneManager?.reset();
       for (let i = 0; i < 30; i++) this.vrm.update(1 / 30);
     }
-    this.vrm.update(dt);
+    this.vrm.update(dt); this.skirtHold();
   }
 
   // 腿：大腿、小腿都指向 IK 算出的方向，而且正面朝膝蓋彎的方向；腳掌平貼地面、腳尖朝 footYaw

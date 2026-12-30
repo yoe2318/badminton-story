@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14820';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14820';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14820';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14820';
-import * as DYE from './dye.js?v=14820';
-import * as ACCS from './acc.js?v=14820';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14820';
-import { buildArena } from './arena.js?v=14820';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14820';
-import * as TN from './tourney.js?v=14820';
-import { drawBracket, matchAt } from './bracket.js?v=14820';
-import * as GR from './growth.js?v=14820';
-import * as CR from './career.js?v=14820';
-import * as AC from './achieve.js?v=14820';
-import * as SH from './shop.js?v=14820';
-import * as SK from './skill.js?v=14820';
-import * as DY from './daily.js?v=14820';
-import * as N from './net.js?v=14820';
-import * as NL from './netload.js?v=14820';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14820';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14821';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14821';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14821';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14821';
+import * as DYE from './dye.js?v=14821';
+import * as ACCS from './acc.js?v=14821';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14821';
+import { buildArena } from './arena.js?v=14821';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14821';
+import * as TN from './tourney.js?v=14821';
+import { drawBracket, matchAt } from './bracket.js?v=14821';
+import * as GR from './growth.js?v=14821';
+import * as CR from './career.js?v=14821';
+import * as AC from './achieve.js?v=14821';
+import * as SH from './shop.js?v=14821';
+import * as SK from './skill.js?v=14821';
+import * as DY from './daily.js?v=14821';
+import * as N from './net.js?v=14821';
+import * as NL from './netload.js?v=14821';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14821';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -927,7 +927,7 @@ function hit(a, key, o) {
   const smartBase = !lesson && (!auto(a) || dOf(a).tactic > 0);
   a.base = smartBase ? singlesBase(a, key, res.sim.land) : { x: 0, z: a.side * 3.4 }; a.coolUntil = simT + 0.25;
   // 打完回位：跨步的話先蹬回來；跳殺要等落地
-  if (o.fancy === 'dive' && !O18() && a.dive && a.dive.pre && simT - a.dive.t0 < 0.3) { // 已經撲出去了：接著飛完
+  if (o.fancy === 'dive' && !O18() && a.dive && a.dive.pre && simT - a.dive.t0 < 0.34) { // 已經撲出去了：接著飛完
     const D = a.dive; D.pre = 0; a.pos = { x: clamp(D.from.x + D.dir.x * D.len, -3.4, 3.4), z: D.from.z + D.dir.z * D.len }; a.vel = { x: 0, z: 0 };
     a.lunge = true; a.fw = null; a.recoverUntil = a.pendingRecover = D.t0 + DIVE_LEN;
   }
@@ -1010,6 +1010,7 @@ function hit(a, key, o) {
 
 // 發球先揮拍、再打到球（2026-12-30 照真人骨架；以前一滑球就飛走，沒有揮拍的過程）。站反手站姿就用反手發，站正手站姿就用正手發
 const O20 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818 || globalThis.__v14819); // 測試用：1.48.20 之前
+const O21 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818 || globalThis.__v14819 || globalThis.__v14820); // 測試用：1.48.21 之前
 const O19 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818); // 測試用：1.48.19 之前
 // 電腦連續撲球（2026-12-31 使用者：撲球也要拉拍，連續撲變成瞬間的事）：整局比賽骨架裡同一個人連續兩拍最快隔 1.1 秒。撲完 1.1 秒內不能再撲、不能在網前殺；任何球都至少要 0.55 秒收拍再引拍
 const KILL_GAP = 1.1, killFrom = a => (O19() || !auto(a) ? 0 : (a.killT ?? -9) + KILL_GAP), reactK = a => Math.max(reactOf(a), O19() || !auto(a) ? 0 : (a.killT ?? -9) + 0.43 - simT);
@@ -1271,8 +1272,8 @@ function humanSwing(g, early) {
   if (!O18() && k0 !== 'jumpsmash' && k0 !== 'kill' && !(me.jumpH > 0.05) && phase === 'rally' && me.contactP) { // 會打出花式：從滑的那一刻就做花式的動作
     const rc = reachOf(me, me.contactP), f = fancyOf({ dh: rc.d, R: rc.R, y: me.contactP.y, lat: rc.lat, fwd: rc.fwd }); if (f) { me.swingKind = f; me.dive = null; }
     if (f === 'dive' && !me.pendingRecover) { // 魚躍：手指一滑就撲出去，伸到最長的那一刻打到球（以前先打到球、人才飛出去，拍子離球 1 公尺多）
-      const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.4).pts.find(q => q.t >= 0.16 || q.y < 0.18);
-      if (q && q.y > 0.08) { pending.t = me.swingT = simT + Math.max(0.05, q.t); pending.dive = 1; me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = true; me.fw = null; me.vel = { x: 0, z: 0 }; me.recoverUntil = pending.t; startDive(me); me.dive.pre = 1; }
+      const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.4).pts.find(q => q.t >= (O21() ? 0.16 : 0.24) || q.y < (O21() ? 0.18 : 0.32) && q.t >= (O21() ? 0 : 0.14) || q.y < 0.12);
+      if (q && q.y > 0.08) { pending.t = me.swingT = simT + Math.max(0.05, q.t); pending.dive = 1; me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = true; me.fw = null; me.vel = { x: 0, z: 0 }; me.recoverUntil = pending.t; startDive(me); me.dive.pre = 1; me.dive.tc = pending.t - simT; }
     }
   }
   if (online() && me.jumpH > 0) N.send('pre', { slot: me.slot, pn: NETM.pn, t: N.hostNow(), rise: me.jumpRise, jumpH: me.jumpH });
@@ -1350,7 +1351,7 @@ const NOPULL_KEYS = new Set(['clear', 'lift', 'smash', 'stick', 'slicesmash']);
 function startDive(a) {
   if (!O19()) { // 影片（o-3CgkktuO4）往旁邊救球：整個人轉向球、胸口朝下撲出去，不是側躺；起身時再轉回面向網
     const L = a.lungeAt, s = a.side, dl = Math.hypot(L.lat, L.fwd) || 1, yaw = clamp(Math.atan2(-L.lat, L.fwd), -1.75, 1.75);
-    a.dive = { from: { ...a.pos }, dir: { x: L.lat / dl * s, z: -L.fwd / dl * s }, len: clamp((dl - 1.3) / 0.59, 0.7, 1.9), yaw, t0: simT, side: 0 }; return;
+    a.dive = { from: { ...a.pos }, dir: { x: L.lat / dl * s, z: -L.fwd / dl * s }, len: O21() ? clamp((dl - 1.3) / 0.59, 0.7, 1.9) : clamp((dl - (globalThis.__dg ?? 1.2)) / 0.54, 0.7, 2.0), yaw, t0: simT, side: 0 }; return;
   }
   const L = a.lungeAt, yawD = clamp(Math.atan2(-L.lat, Math.max(0.2, L.fwd)), -1.3, 1.3), s = a.side, dir = { x: -Math.sin(yawD) * s, z: -Math.cos(yawD) * s }; let len = clamp(Math.hypot(L.lat, L.fwd) - 0.45, 0.6, 1.3);
   const sideD = Math.abs(L.lat) > Math.max(0.25, L.fwd) * 0.8; if (sideD) { len = clamp(Math.hypot(L.lat, L.fwd) - 0.3, 0.6, 1.9); const dl = Math.hypot(L.lat, L.fwd) || 1; dir.x = L.lat / dl * s; dir.z = -L.fwd / dl * s; }
@@ -1965,7 +1966,7 @@ function updateAnim(a) {
   }
   else if (swinging && kind === 'behind') yaw = 0.9; // 背後接球：身體往左轉過去
   else if (!swinging && an.planKind === 'behind') yaw = 0.9 * an.antic;
-  else if (kind === 'dive' && a.dive && simT - a.dive.t0 < DIVE_LEN) yaw = O19() ? a.dive.yaw : a.dive.yaw * (1 - smooth01((simT - a.dive.t0 - 0.93) / 0.27));
+  else if (kind === 'dive' && a.dive && simT - a.dive.t0 < DIVE_LEN) yaw = O19() ? a.dive.yaw : a.dive.yaw * (1 - (O21() ? smooth01((simT - a.dive.t0 - 0.93) / 0.27) : diveTurn(simT - a.dive.t0, a.dive.tc)));
   else if (!O19() && !swinging && an.planKind === 'dive' && a.plan) { const L = relOf(a, a.plan); yaw = clamp(Math.atan2(-L.lat, Math.max(0.05, L.fwd)), -1.75, 1.75) * 0.7 * an.antic; } // 還沒撲之前就先轉向球 // 魚躍：整個過程都朝撲出去的方向（趴著時身體不會轉）
   else if (swinging && a.lunge && a.lungeAt) yaw = clamp(Math.atan2(-a.lungeAt.lat, Math.max(0.2, a.lungeAt.fwd)), -1.1, 1.1); // 跨步朝向球
   else if (an.planKind === 'bover' && an.tPlan < 0.35) yaw = 2.3; // 反手頭頂：球過頭頂時才轉身背對網
