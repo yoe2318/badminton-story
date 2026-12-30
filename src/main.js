@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14810';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14810';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14810';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14810';
-import * as DYE from './dye.js?v=14810';
-import * as ACCS from './acc.js?v=14810';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14810';
-import { buildArena } from './arena.js?v=14810';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14810';
-import * as TN from './tourney.js?v=14810';
-import { drawBracket, matchAt } from './bracket.js?v=14810';
-import * as GR from './growth.js?v=14810';
-import * as CR from './career.js?v=14810';
-import * as AC from './achieve.js?v=14810';
-import * as SH from './shop.js?v=14810';
-import * as SK from './skill.js?v=14810';
-import * as DY from './daily.js?v=14810';
-import * as N from './net.js?v=14810';
-import * as NL from './netload.js?v=14810';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14810';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14811';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14811';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14811';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14811';
+import * as DYE from './dye.js?v=14811';
+import * as ACCS from './acc.js?v=14811';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14811';
+import { buildArena } from './arena.js?v=14811';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14811';
+import * as TN from './tourney.js?v=14811';
+import { drawBracket, matchAt } from './bracket.js?v=14811';
+import * as GR from './growth.js?v=14811';
+import * as CR from './career.js?v=14811';
+import * as AC from './achieve.js?v=14811';
+import * as SH from './shop.js?v=14811';
+import * as SK from './skill.js?v=14811';
+import * as DY from './daily.js?v=14811';
+import * as N from './net.js?v=14811';
+import * as NL from './netload.js?v=14811';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14811';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -949,7 +949,7 @@ function hit(a, key, o) {
   else if (spec.jump) squeak(a, 0.42); // 跳殺落地
   else if (a.lunge) squeak(a, 0, 0.9); // 跨步：前腳腳跟煞住
   if (kmh >= 300 && !lesson) roar(0.35, 380); // 很快的殺球：觀眾「喔～」
-  hitStop = spec.jump ? 0.02 : feel === 'heavy' ? 0.045 : feel === 'solid' ? 0.02 : 0.006; // 擊球瞬間的停頓：重擊停一下、輕球幾乎不停
+  hitStop = spec.jump ? (globalThis.__v14810 ? 0.02 : 0) : feel === 'heavy' ? (globalThis.__v14810 ? 0.045 : 0.02) : feel === 'solid' ? 0.02 : 0.006; // 擊球瞬間的停頓：重擊停一下、輕球幾乎不停
   shake = Math.max(shake, feel === 'heavy' ? (spec.jump ? 0.38 : 0.28) : feel === 'solid' ? 0.06 : 0);
   if (a === me) {
     const tags = [o.quality ? QUAL[o.quality] : '', o.noPull ? '沒拉拍' : '', Math.abs(o.curve || 0) > CURVE_MIN ? '弧線' : '', o.hold ? '停頓' : ''].filter(Boolean).join('・');
@@ -1199,6 +1199,9 @@ function humanSwing(g, early) {
   if (!waitKill && !globalThis.__rhythmOld && !(pending.warp && !globalThis.__v1489)) { /* planOver 已經算好（球會掉快一點），不要用原速再蓋掉 */ // 球還會再飛 0.05～0.18 秒才打到：手臂要對準「那時候」的球，不是現在的球（以前擊球那一刻會跳一下）
     const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.5).pts.find(q => simT + q.t >= pending.t);
     if (q) { me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = q.y < 2.2 && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) > 0.8; }
+    if (q && q.y < 2.2 && !globalThis.__v14810 && me.jumpH <= 0 && LOWKINDS.has(me.swingKind)) { // 平快球：滑的當下球可能還在網前，用「打到那一刻」的位置決定動作，不要擊球那格才從放網換成接殺
+      const k = classify(g, zoneOf(q.y), Math.abs(q.z) < 2.6, q.y), s = strokeOf(me, q); if (k !== 'kill' && LOWKINDS.has(s)) { me.swKey = k; me.swingKind = k === 'lift' ? (s[0] === 'b' ? 'blift' : 'lift') : s; }
+    }
   }
   if (online() && me.jumpH > 0) N.send('pre', { slot: me.slot, pn: NETM.pn, t: N.hostNow(), rise: me.jumpRise, jumpH: me.jumpH });
   netSendSk();
@@ -1206,6 +1209,7 @@ function humanSwing(g, early) {
 
 // 頭上的球（2026-12-30 使用者：為甚麼不是我手指滑的時候就打）：手指一往上滑就開始揮、放開後最多約 0.12 秒擊球。
 // 球要掉到拍子搆得到的高度才打（HIT_Y），差的那一點時間讓球稍微掉快一些（pending.warp），不讓人空等
+const LOWKINDS = new Set(['net', 'bnet', 'under', 'bunder', 'side', 'bside', 'lift', 'blift']);
 const v88 = () => globalThis.__rhythmOld || globalThis.__v1488;
 const v87 = () => globalThis.__rhythmOld || globalThis.__v1487;
 let earlyUsed = false;
@@ -1226,6 +1230,7 @@ function planOver(k0, early) {
   const cap = early ? 0.2 : 0.1, R = Math.max(min, w <= cap ? w : cap + (w - cap) * (early ? 0.5 : 0.25));
   if (early) { pending.early = 1; pending.pts = pts; pending.t0 = simT; }
   if (!j) me.jumpH = 0;
+  if (!j && !early && !globalThis.__v14810 && pending.g && pending.g.dir === 'up') me.swKey = classify(pending.g, zoneOf(pending.y0), Math.abs(shuttle.p.z) < 2.6, pending.y0); // 身體照最後真的會打出去的球種擺（以前打到那一刻才從高遠換成殺球）
   setContact(w, R, q); pending.wT = w; me.jumpRise = Math.max(0.05, j ? 0.18 : R);
 }
 // 手指還在滑：已經看得出是往上、球也快到了，就先開始揮
@@ -1855,6 +1860,8 @@ function updateAnim(a) {
     yaw = Math.min(-1.0 * an.antic, fy < 0 ? Math.max(fy, -1.15) : 0); // 側身：肩膀對網（影片：幾乎轉 90°）
   }
   else if (swinging && (kind === 'bside' || kind === 'bunder' || kind === 'bnet' || kind === 'blift' || kind === 'bkill')) yaw = 0.8; // 反手：身體轉向左、右肩對著球
+  else if (!globalThis.__v14810 && !globalThis.__rhythmOld && ((swinging && kind === 'side') || an.planKind === 'side') && (swinging || an.antic > 0)) { const f = a.fw && simT < a.fw.end + 0.3 ? yawAt(a.fw, simT) || 0 : 0, u = swinging ? 1 : an.antic; yaw = f + (Math.min(f, -0.6) - f) * u; } // 正手平抽：側身（影片：骨盆轉 60～70 度）
+  else if (!globalThis.__v14810 && !globalThis.__rhythmOld && !swinging && an.planKind === 'bside' && an.antic > 0) { const f = a.fw && simT < a.fw.end + 0.3 ? yawAt(a.fw, simT) || 0 : 0; yaw = f + (0.8 - f) * an.antic; } // 反手：等球時右肩就先朝網，不要揮了才轉
   else if (a.fw && yawAt(a.fw, simT) !== null && simT < a.fw.end + 0.3) yaw = yawAt(a.fw, simT); // 照步法轉身
   else if (an.gait === 'back') yaw = -0.6; // 退後場：側身
   an.bodyYaw = yaw;
