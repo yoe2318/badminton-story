@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1489';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1489';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=1489';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1489';
-import * as DYE from './dye.js?v=1489';
-import * as ACCS from './acc.js?v=1489';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1489';
-import { buildArena } from './arena.js?v=1489';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1489';
-import * as TN from './tourney.js?v=1489';
-import { drawBracket, matchAt } from './bracket.js?v=1489';
-import * as GR from './growth.js?v=1489';
-import * as CR from './career.js?v=1489';
-import * as AC from './achieve.js?v=1489';
-import * as SH from './shop.js?v=1489';
-import * as SK from './skill.js?v=1489';
-import * as DY from './daily.js?v=1489';
-import * as N from './net.js?v=1489';
-import * as NL from './netload.js?v=1489';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1489';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14810';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14810';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14810';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14810';
+import * as DYE from './dye.js?v=14810';
+import * as ACCS from './acc.js?v=14810';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14810';
+import { buildArena } from './arena.js?v=14810';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14810';
+import * as TN from './tourney.js?v=14810';
+import { drawBracket, matchAt } from './bracket.js?v=14810';
+import * as GR from './growth.js?v=14810';
+import * as CR from './career.js?v=14810';
+import * as AC from './achieve.js?v=14810';
+import * as SH from './shop.js?v=14810';
+import * as SK from './skill.js?v=14810';
+import * as DY from './daily.js?v=14810';
+import * as N from './net.js?v=14810';
+import * as NL from './netload.js?v=14810';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14810';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1196,7 +1196,7 @@ function humanSwing(g, early) {
     if (!q0 || q0.y <= TOP) me.jumpH = 0; // 沒有先下拉再上滑（跳殺），腳就不離地
   }
   if (!v87() && !waitKill && k0 !== 'kill' && ['over', 'rth', 'bover'].includes(me.swingKind)) planOver(k0, early);
-  if (!waitKill && !globalThis.__rhythmOld) { // 球還會再飛 0.05～0.18 秒才打到：手臂要對準「那時候」的球，不是現在的球（以前擊球那一刻會跳一下）
+  if (!waitKill && !globalThis.__rhythmOld && !(pending.warp && !globalThis.__v1489)) { /* planOver 已經算好（球會掉快一點），不要用原速再蓋掉 */ // 球還會再飛 0.05～0.18 秒才打到：手臂要對準「那時候」的球，不是現在的球（以前擊球那一刻會跳一下）
     const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.5).pts.find(q => simT + q.t >= pending.t);
     if (q) { me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = q.y < 2.2 && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) > 0.8; }
   }
