@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES } from './strokes_data.js?v=1484';
+import { STROKES, JUMP } from './strokes_data.js?v=1485';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -319,6 +319,21 @@ function trackPose(T, K, d) {
   const f = (a, b, c, e) => w1 * b + w2 * h * (c - a) / s1 + w3 * c + w4 * h * (e - b) / s2, o = { ...(d < 0 ? mixPose(K.prep, K.hit, smooth(clampN((d + 0.2) / 0.2, 0, 1))) : mixPose(K.hit, K.follow, smooth(clampN(d / 0.25, 0, 1)))) };
   for (const k of ['lean', 'yaw', 'tilt', 'drop']) o[k] = f(p0[k], p1[k], p2[k], p3[k]);
   for (const k of ['rU', 'rF']) o[k] = V(f(p0[k].x, p1[k].x, p2[k].x, p3[k].x), f(p0[k].y, p1[k].y, p2[k].y, p3[k].y), f(p0[k].z, p1[k].z, p2[k].z, p3[k].z)).normalize();
+  return o;
+}
+// 跳殺（2026-12-30 使用者：動作怪怪的）：身體、骨盆、兩腿照真人影片的軌（strokes_data.js 的 JUMP），手臂和拍子照原本的
+const JOLD = () => RO() || globalThis.__jumpOld;
+export const hopH = h => (JOLD() || h <= 0.35 ? h : 0.35 + (h - 0.35) * 0.25); // 畫面上跳多高：遊戲裡的 0.6～0.75 → 0.41～0.45 公尺（影片約 0.4）；打不打得到、體力還是照原本的數字算
+const HIP_W = 0.118; // 真人骨盆的一半寬是腿長的 0.118 倍（量影片），角色比較窄：腿多往外張一點，兩腳的距離才跟影片一樣
+const JTAKE = -0.27; // 影片裡蹬離地面是擊球前 0.27 秒
+const jTime = (tj, rise, hang) => (tj < -rise ? JTAKE + (tj + rise) : tj < 0 ? tj * -JTAKE / rise : (tj = Math.max(0, tj - hang)) < 0.32 ? tj * 0.78 : 0.25 + tj - 0.32); // 遊戲時間 → 影片時間（玩家起跳比較快，就照比例縮）
+function jumpPose(d) {
+  let i = 0; while (i < JUMP.length - 2 && d > JUMP[i + 1].d) i++;
+  const a = JUMP[i], b = JUMP[i + 1], u = clampN((d - a.d) / (b.d - a.d), 0, 1), o = {};
+  for (const k of ['ys', 'yh', 'lean', 'tilt']) o[k] = a[k] + (b[k] - a[k]) * u;
+  for (const k of ['rT', 'rS', 'lT', 'lS']) o[k] = V(...a[k]).lerp(V(...b[k]), u).normalize();
+  o.crouch = 0.15 * smooth(clampN((d + 0.68) / 0.2, 0, 1)) * (1 - smooth(clampN((d + 0.4) / 0.13, 0, 1))) + 0.15 * smooth(clampN((d - 0.1) / 0.16, 0, 1)) * (1 - smooth(clampN((d - 0.36) / 0.3, 0, 1))); // 起跳前蹲、落地緩衝
+  o.fly = smooth(clampN((d + 0.3) / 0.14, 0, 1)) * (1 - smooth(clampN((d - 0.1) / 0.16, 0, 1))); // 人在空中：身體拉直
   return o;
 }
 function swingTrack(T, K, d, from, start) {
@@ -778,12 +793,17 @@ export class Rig {
       pose = { ...Bd, rU: A.rU, rF: A.rF, lU: A.lU, lF: A.lF, wZ: W.wZ, tw: W.tw, wY: W.wY };
     }
     else if (a.touching) pose = mixPose(from, (KINDS[a.prepKind] || OVER).prep, Math.max(antic, 0.35 + 0.6 * clampN(a.charge || 0, 0, 1))); // 按住蹲低：手先引拍
-    if (a.charge > 0) pose = { ...pose, drop: pose.drop + 0.25 * a.charge, lean: pose.lean + 0.15 * a.charge };
+    if (a.charge > 0) pose = { ...pose, drop: pose.drop + (JOLD() ? 0.25 : 0.13) * a.charge, lean: pose.lean + 0.15 * a.charge };
     if (!sp && speed > 0.4) { // 移動中：重心壓低、上身往要去的方向傾
       const k = Math.min(1, speed / 3.5);
       pose = { ...pose, drop: pose.drop + 0.12 * k, lean: pose.lean + 0.34 * clampN((an.fwdV || 0) / 3.5, 0, 1) + 0.06 * k, tilt: pose.tilt - 0.14 * clampN((an.latV || 0) / 3.5, -1, 1) }; // 跑起來：重心壓低、往前衝時上身前傾；往後退上身保持直
     }
     this.lastPose = pose;
+    const rise = a.jumpRise || 0.275, tj = t - (a.jumpT ?? -9), hang = a.jumpHang || 0, J0 = !JOLD() && a.jumpH > 0.3 && (kind === 'over' || kind === 'rth') && tj > -rise - 0.45 && tj < 0.75 + hang;
+    this.jw = clampN((this.jw || 0) + (J0 && tj < 0.45 + hang ? dt / (tj < 0 ? Math.min(0.14, Math.max(dt, -tj * 0.7)) : 0.05) : -dt / 0.25), 0, 1); // 接進去、接出來
+    const J = J0 || (this.jw > 0 && this.jLast) ? jumpPose(jTime(tj, rise, hang)) : null, jw = J ? this.jw : 0; this.jLast = !!J;
+    const jBody = (P, j, w) => ({ ...P, lean: P.lean + (j.lean - P.lean) * w, tilt: P.tilt + (Math.min(j.tilt, kind === 'rth' && tj < 0.2 ? P.tilt : 9) - P.tilt) * w, yaw: P.yaw + (clampN(j.ys - this.yaw, -1.2, 1.2) - P.yaw) * w, drop: (P.drop + j.crouch * w) * (1 - j.fly * w) + 0.02 * j.fly * w });
+    if (J) pose = jBody(pose, J, jw);
     if (sp && LUNGE_KINDS.has(kind) && !a.lunge) pose = { ...pose, drop: Math.min(pose.drop, 0.12), lean: Math.min(pose.lean, 0.3) }; // 球很近：小跨步就好
 
     const prevQ = this.smoothBones.map(n => n.quaternion.clone());
@@ -823,8 +843,8 @@ export class Rig {
       if (!H.done) {
         const lgH = preOn ? LUNGE_KINDS.has(hk) : lg, s1 = preOn ? null : s0, rl = preOn ? trackOf(hk) : real, K0 = swingPose(hk, 0, from, lgH, s1) || pose, KB = rl ? K0 : swingPose(hk, 0.06, from, lgH, null) || K0, KW = K0;
         const P0 = { ...KB, rU: K0.rU, rF: K0.rF, tw: KW.tw, wY: KW.wY, wZ: KW.wZ, shr: SHRUG[hk] || 0 }; if (LUNGE_KINDS.has(hk) && !a.lunge && !preOn) { P0.drop = Math.min(P0.drop, 0.12); P0.lean = Math.min(P0.lean, 0.3); }
-        const jh = jumpY > 0.02 || (a.jumpH > 0.05 && Math.abs((a.jumpT ?? -9) - tHit) < 0.02) ? Math.max(jumpY, a.jumpH || 0) : 0;
-        const ln = P0.lean, k = Math.min(1, jh / 0.25); if (jh > 0.05) P0.lean = ln * (1 - k) - 0.05 * k; /* 跳起來時上身比較直 */
+        const jh = jumpY > 0.02 || (a.jumpH > 0.05 && Math.abs((a.jumpT ?? -9) - tHit) < 0.02) ? Math.max(jumpY, hk === 'kill' || hk === 'bkill' ? a.jumpH || 0 : hopH(a.jumpH || 0)) : 0;
+        const ln = P0.lean, k = Math.min(1, jh / 0.25); if (J0) Object.assign(P0, jBody(P0, jumpPose(0), 1)); else if (jh > 0.05) P0.lean = ln * (1 - k) - 0.05 * k; /* 跳起來時上身比較直 */
         const at = dh < -0.004 && an.hitAt ? an.hitAt : a.pos, F = this.faceFK(P0), y0 = jh - P0.drop * this.scale - (this.xDrop || 0);
         const c = rotY(F.c.x, F.c.z, th), sh = rotY(F.sh.x, F.sh.z, th), B3 = new THREE.Vector3(cb.x - at.x, cb.y - y0, cb.z - at.z), e = B3.clone().sub(new THREE.Vector3(c.x, F.c.y, c.z)); // 球離「照原本動作」的拍面多遠
         const S3 = new THREE.Vector3(e.x * 0.3, e.y < 0 ? e.y * 0.3 : 0, e.z * 0.3), r = B3.clone().sub(new THREE.Vector3(sh.x, F.sh.y, sh.z)).sub(S3), l = r.length(), LO = (BENT_KINDS.has(hk) ? 0.72 : 0.93) - RKD, HI = this.armU + this.armF + (HOP_KINDS.has(hk) ? 0.53 : 0.42) - RKD; // 肩膀到球：太近就讓開、太遠就靠過去，其他交給手臂
@@ -839,8 +859,11 @@ export class Rig {
       const on = H && dh < 0.02, soft = on && preOn ? 1 - smooth(clampN((an.tPlan - 0.05) / 0.25, 0, 1)) : 1, T = on ? H.s.clone().multiplyScalar(soft) : new THREE.Vector3(), D = T.sub(SH), back = 1 - Math.exp(-dt * 7);
       if (!on) { D.x *= back; D.z *= back; } const h = Math.hypot(D.x, D.z), mh = 2.2 * dt, mv = 3 * dt; if (h > mh) { D.x *= mh / h; D.z *= mh / h; }
       if (!on && SH.y > 0.02) { this.shV = (this.shV || 0) + 9.8 * dt; D.y = Math.max(D.y, -this.shV * dt); } else { this.shV = 0; if (!on) D.y *= back; D.y = clampN(D.y, -mv, mv); }
-      SH.add(D); rootPos.x += SH.x; rootPos.z += SH.z; rootPos.y += SH.y;
-      if (SH.y > 0.1 && SH.y > jumpY) { jumpY = SH.y - 0.05; if (!(a.jumpH > 0)) an.jumpProg = on ? 0.45 : 0.5 + 0.5 * (1 - clampN(SH.y / 0.4, 0, 1)); }
+      if (J0 && this.jUpT !== a.jumpT) { this.jUpT = a.jumpT; this.jUp = SH.y > 0.04; if (this.air) this.air0 = { t, L: this.legsL, yaw: { ...this.footYaw }, pitch: { ...this.footPitch } }; } // 起跳前身體已經浮起來了：不要先掉回去
+      const jr = J0 && !(this.jUp && tj < 0) ? clampN(jumpY / Math.max(0.05, hopH(a.jumpH)), 0, 1) : 1; if (J0 && !on) { D.y = 0; if (tj > 0 && jr <= 0) SH.y = 0; } // 跳殺：多補的高度跟著同一條跳躍曲線上去、下來，不要還沒蹬地就先浮起來
+      SH.add(D); rootPos.x += SH.x; rootPos.z += SH.z; rootPos.y += SH.y * jr;
+      const up = SH.y - (JOLD() ? 0 : Math.max(0, pose.drop - 0.08) * this.scale); // 還蹲著的時候身體往上，是腿在伸直，不是離地
+      if (!J0 && up > 0.1 && up > jumpY) { jumpY = up - 0.05; if (!(a.jumpH > 0)) an.jumpProg = on ? 0.45 : 0.5 + 0.5 * (1 - clampN(SH.y / 0.4, 0, 1)); }
     }
     // 魚躍：身體往前倒成水平、往球的方向滑出去，趴一下再起來
     const dv = a.swingKind === 'dive' && a.dive && d > -0.05 && d < DIVE_LEN ? (a.dive.side ? sideFrame(d, a.dive.side) : diveFrame(d)) : null;
@@ -854,17 +877,39 @@ export class Rig {
       rootPos.x -= a.dive.dir.x * tilt; rootPos.z -= a.dive.dir.z * tilt;
       pose = { ...pose, lean: 0, tilt: 0, yaw: 0 };
     }
-    if (jumpY > 0.05) { // 空中：上升時微微展腹蓄力，擊球那一下往前收
+    if (jumpY > 0.05 && !J) { // 空中：上升時微微展腹蓄力，擊球那一下往前收
       const kj = Math.min(1, jumpY / 0.25), arch = d < -0.03 ? -0.14 : d < 0.12 ? -0.14 + (d + 0.03) / 0.15 * 0.44 : 0.3;
       pose = { ...pose, lean: pose.lean * (1 - kj) + arch * kj };
     }
     // 腿：在地上用 IK（腳真的踩地）；跳起來時用剪刀腳姿勢
-    let legs;
+    let legs, jAir = false, jLegs = null;
+    if (J0 && !dv && tj > -rise && (jumpY > 0 || this.air) && this.jLand !== a.jumpT) { // 跳殺：腳蹬直了才離地，腳碰到地才算落地
+      const hipAt = f => { const o = this.hipOff[f], h = rotY(o.x, o.z, th + (this.pelv || 0)); return new THREE.Vector3(rootPos.x + h.x, rootPos.y - (this.xDrop || 0) + o.y, rootPos.z + h.z); }, LL = this.L1 + this.L2;
+      const toB = (v, n) => { const r = rotY(v.x, v.z, -this.yaw), sg = n[0] === 'r' ? 'R' : 'L', w = Math.max(0, HIP_W - Math.abs(this.hipOff[sg].x) / LL), o = rotY(sg === 'R' ? -w : w, 0, this.pelv || 0); return V(r.x + o.x, v.y, r.z + o.z).normalize(); }, footAt = (f, L) => { const k = f === 'R' ? 'r' : 'l', q = L[k + 'T'].clone().multiplyScalar(this.L1).addScaledVector(L[k + 'S'], this.L2), r = rotY(q.x, q.z, th), h = hipAt(f); return { x: h.x + r.x, y: h.y + q.y, z: h.z + r.z }; };
+      if (!this.air) {
+        const far = f => { const p = this.footPos(f, t), h = hipAt(f); return Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z); }, F = { rT: toB(J.rT, 'r'), rS: toB(J.rS, 'r'), lT: toB(J.lT, 'l'), lS: toB(J.lS, 'l') }; // 腿快蹬直、或身體已經夠高（空中的腿伸得下去不會插進地板）才離地
+        if (Math.max(far('R'), far('L')) > LL * 0.985 || (jumpY > 0.05 && Math.min(footAt('R', F).y, footAt('L', F).y) > this.ankleY)) { this.air = true; this.air0 = { t, L: this.legsG, yaw: { ...this.footYaw }, pitch: { ...this.footPitch } }; }
+      }
+      if (this.air) {
+        this.pelv = (this.pelv || 0) + clampN(clampN(J.yh - this.yaw, -1.2, 1.2) - (this.pelv || 0), -10 * dt, 10 * dt);
+        const A0 = this.air0, u = A0 && A0.L ? smooth(clampN((t - A0.t) / 0.1, 0, 1)) : 1, fw = V(Math.sin(this.pelv), 0, Math.cos(this.pelv)); jLegs = {};
+        for (const n of ['rT', 'rS', 'lT', 'lS']) { const v = toB(J[n], n); jLegs[n] = u < 1 ? A0.L[n].clone().lerp(v, u).normalize() : v; }
+        for (const f of ['r', 'l']) { const b = jLegs[f + 'T'].clone().sub(jLegs[f + 'S']).addScaledVector(fw, 0.4), ax = jLegs[f + 'T']; jLegs[f + 'B'] = b.addScaledVector(ax, -b.dot(ax)).normalize(); }
+        const pR = footAt('R', jLegs), pL = footAt('L', jLegs);
+        const dn = clampN((tj - hang) / 0.32, 0, 1), to = (a, b) => a + (b - a) * u;
+        this.footYaw = { R: to(A0?.yaw?.R ?? 0, this.pelv - 0.15), L: to(A0?.yaw?.L ?? 0, this.pelv + 0.15) }; this.footPitch = { R: to(A0?.pitch?.R ?? 0.3, 0.55 - 0.4 * dn), L: to(A0?.pitch?.L ?? 0.3, 0.55 - 0.4 * dn) };
+        if (tj > 0.08 + hang && (jumpY <= 0 || Math.min(pR.y, pL.y) <= this.ankleY + 0.01)) { this.jLand = a.jumpT; if (this.feet) for (const [f, p] of [['R', pR], ['L', pL]]) Object.assign(this.feet[f], { sw: false, x: p.x, z: p.z, toe: th + this.footYaw[f] }); this.air = false; for (const m of a.fw ? a.fw.moves : []) if (m.air) m.started = true; } // 落在腳真的碰到的地方，不要跳格；步法裡「空中那一步」就不用再踩一次
+        else jAir = true;
+      }
+    }
     if (dv) { // 魚躍：腿照時間軸（蹬地 → 往後伸直 → 跪起來 → 右腳往前踩）
       this.air = true;
       legs = dv.legs;
       this.footYaw = { R: 0, L: 0 }; this.footPitch = { R: 0.6, L: 0.6 };
-    } else if (jumpY > 0.05) {
+    } else if (jAir) {
+      legs = jLegs; this.xDrop = (this.xDrop || 0) * Math.exp(-12 * dt); rootPos.y -= this.xDrop;
+    } else if (jumpY > 0.05 && !J0) {
+      if (!this.air) this.air0 = JOLD() ? null : { t, L: this.legsG, yaw: { ...this.footYaw }, pitch: { ...this.footPitch } };
       this.air = true;
       legs = { rT: pose.rT.clone(), rS: pose.rS.clone(), lT: pose.lT.clone(), lS: pose.lS.clone() };
       const k = Math.min(1, jumpY / 0.25), jp = an.jumpProg || 0;
@@ -875,6 +920,8 @@ export class Rig {
       legs.rT.lerp(R[0], k).normalize(); legs.rS.lerp(R[1], k).normalize();
       legs.lT.lerp(L[0], k).normalize(); legs.lS.lerp(L[1], k).normalize();
       this.footYaw = { R: 0, L: 0 }; this.footPitch = { R: 0.3, L: 0.3 };
+      const A0 = this.air0, u = A0 && A0.L ? smooth(clampN((t - A0.t) / 0.1, 0, 1)) : 1; // 小跳：也從離地那一刻的腿接過去，不跳格
+      if (u < 1) { for (const n of ['rT', 'rS', 'lT', 'lS']) legs[n] = A0.L[n].clone().lerp(legs[n], u).normalize(); for (const n of ['rB', 'lB']) legs[n] = A0.L[n].clone().lerp(V(0, 0, 1), u).normalize(); for (const f of ['R', 'L']) { this.footYaw[f] = A0.yaw[f] * (1 - u); this.footPitch[f] = A0.pitch[f] + (0.3 - A0.pitch[f]) * u; } }
     } else {
       if (this.air && this.feet) { // 落地：左腳先著地在後、右腳在前
         this.air = false;
@@ -910,7 +957,7 @@ export class Rig {
       const tgtDrop = clampN(need, 0, lunging ? (killK || (hiB && cy > 1.5) ? 0.12 : sideK ? 0.15 : 0.3) : 0.06), xd = this.xDrop || 0; // 只有跨步才大幅降低（最多 30 公分：前腳大腿接近水平、後腳伸直），平常最多 6 公分
       this.xDrop = xd + (tgtDrop - xd) * Math.min(1, dt * (tgtDrop > xd ? 10 : 6)); // 蹲下跟著跨步的速度、站起來慢
       rootPos.y -= this.xDrop;
-      if (!RO() && this.lastY != null && dt < 0.1) rootPos.y = this.lastY + clampN(rootPos.y - this.lastY, -3 * dt, 3 * dt); // 身體高低不要一格就跳（最快 3 公尺/秒）
+      if (!RO() && this.lastY != null && dt < 0.1) rootPos.y = this.lastY + clampN(rootPos.y - this.lastY, -(J ? 3.5 : 3) * dt, (J ? 6 : 3) * dt); // 身體高低不要一格就跳（最快 3 公尺/秒）
       let toeR = this.feet.R.toe ?? th; const toeL = this.feet.L.toe ?? th;
       if (lunging && !RO() && !globalThis.__knOld) { // 跨步（2026-12-30 使用者：蹲下像青蛙）
         const lo = Math.max(fR.y, 0.1) + this.L2 + 0.03 - clampN((0.85 - cy) * 0.45, 0, 0.14) - this.hipOff.R.y; // 屁股最低跟膝蓋差不多高（大腿水平），不要沉到膝蓋下面
@@ -936,10 +983,11 @@ export class Rig {
         const pull = (o, x, z) => { const bx = o[x] - hx, bz = o[z] - hz, bh = Math.hypot(bx, bz); if (bh > mx) { const k = 1 - (1 - mx / bh) * w; o[x] = hx + bx * k; o[z] = hz + bz * k; } };
         if (B.sw) pull(B, 'tx', 'tz'); else { pull(B, 'x', 'z'); fL.x = B.x; fL.z = B.z; }
       }
+      if (J) pv += (clampN(J.yh - this.yaw, -1.2, 1.2) - pv) * jw;
       this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -7 * dt, 7 * dt); // 骨盆轉向側面：最快 7 弧度/秒
       const [rT, rS, rB] = this.legIK('R', rootPos, th, fR, kneeR);
       const [lT, lS, lB] = this.legIK('L', rootPos, th, fL, kneeL);
-      legs = { rT, rS, lT, lS, rB, lB };
+      legs = this.legsG = { rT, rS, lT, lS, rB, lB };
       this.footYaw = { R: clampN(wrapA(toeR - th), -1.2, 1.2), L: clampN(wrapA(toeLk - th), -1.2, legOld() ? 1.2 : 2.2) };
       const vl = Math.hypot(a.vel?.x || 0, a.vel?.z || 0);
       const behind = f => { const F = this.feet[f]; if (F.sw || vl < 0.8) return 0; return -((F.x - a.pos.x) * a.vel.x + (F.z - a.pos.z) * a.vel.z) / vl; };
@@ -948,9 +996,9 @@ export class Rig {
       if (!an.stance && !this.feet.L.sw) this.footPitch.L = Math.max(this.footPitch.L, lunging ? 0.6 : 0.12); // 跨步的後腳：腳跟抬起、腳尖內側拖地
     }
 
-    this.lastY = dv ? null : rootPos.y;
+    this.legsL = legs; this.lastY = dv ? null : rootPos.y;
     const B = this.b;
-    if (this.air) this.pelv = (this.pelv || 0) * Math.max(0, 1 - 10 * dt);
+    if (this.air && !jAir) this.pelv = (this.pelv || 0) * Math.max(0, 1 - 10 * dt);
     const pvY = this.pelv || 0; B.hips.rotation.set(0, pvY, 0);
     B.spine.rotation.set(pose.lean * 0.6, pose.yaw * 0.4, pose.tilt * 0.5);
     if (pvY) B.spine.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(YAXIS, -pvY)); // 骨盆轉、上半身不跟著轉（手臂的計算不變）

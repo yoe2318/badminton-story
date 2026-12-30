@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1484';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1484';
-import { attachGesture, chargeOf } from './gesture.js?v=1484';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1484';
-import * as DYE from './dye.js?v=1484';
-import * as ACCS from './acc.js?v=1484';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1484';
-import { buildArena } from './arena.js?v=1484';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1484';
-import * as TN from './tourney.js?v=1484';
-import { drawBracket, matchAt } from './bracket.js?v=1484';
-import * as GR from './growth.js?v=1484';
-import * as CR from './career.js?v=1484';
-import * as AC from './achieve.js?v=1484';
-import * as SH from './shop.js?v=1484';
-import * as SK from './skill.js?v=1484';
-import * as DY from './daily.js?v=1484';
-import * as N from './net.js?v=1484';
-import * as NL from './netload.js?v=1484';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1484';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1485';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1485';
+import { attachGesture, chargeOf } from './gesture.js?v=1485';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1485';
+import * as DYE from './dye.js?v=1485';
+import * as ACCS from './acc.js?v=1485';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1485';
+import { buildArena } from './arena.js?v=1485';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1485';
+import * as TN from './tourney.js?v=1485';
+import { drawBracket, matchAt } from './bracket.js?v=1485';
+import * as GR from './growth.js?v=1485';
+import * as CR from './career.js?v=1485';
+import * as AC from './achieve.js?v=1485';
+import * as SH from './shop.js?v=1485';
+import * as SK from './skill.js?v=1485';
+import * as DY from './daily.js?v=1485';
+import * as N from './net.js?v=1485';
+import * as NL from './netload.js?v=1485';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1485';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -4351,10 +4351,11 @@ const CAM = { y: 7.2, z: 12.8, ay: 0.3, az: -0.6 }; // 鏡頭：高度、距離�
 // 跳躍：jumpT＝最高點（擊球），之前 jumpRise 秒蹬地，之後 0.32 秒落地；prog 0→0.5 上升、0.5→1 下降
 function jumpOf(a) {
   const rise = a.jumpRise || 0.275, fall = 0.32, t0 = simT - (a.jumpT ?? -9), t = t0 > 0 ? Math.max(0, t0 - (a.jumpHang || 0)) : t0; // jumpHang：滯空
+  const jH = a.swingKind === 'kill' || a.swingKind === 'bkill' ? a.jumpH : hopH(a.jumpH || 0);
   if (!a.jumpH || t < -rise) return { y: 0, prog: -1 };
   if (t > fall) return { y: 0, prog: 2 };
-  if (t < 0) { const u = (t + rise) / rise; return { y: a.jumpH * Math.sin(u * Math.PI / 2), prog: u * 0.5 }; }
-  const u = t / fall; return { y: a.jumpH * Math.cos(u * Math.PI / 2), prog: 0.5 + u * 0.5 };
+  if (t < 0) { const u = (t + rise) / rise; return { y: jH * Math.sin(u * Math.PI / 2), prog: u * 0.5 }; }
+  const u = t / fall; return { y: jH * Math.cos(u * Math.PI / 2), prog: 0.5 + u * 0.5 };
 }
 // 視角：0 標準（看全場）、1 近距離、2 肩後（跟在球員後面）、3 球員視角（眼睛高度，看著球）
 const camPos = new THREE.Vector3(0, 7.2, 12.8), camAt = new THREE.Vector3(0, 0.3, -0.6);
@@ -4603,7 +4604,7 @@ window.__testThrow = (p, v) => { // 測試用：直接丟一顆電腦打過來�
   phase = 'rally'; cpu.swingT = simT; me.plan = predictContact(simulate({ ...p }, { ...v }).pts, me.side, simT, me.pos, HUMAN.react);
   me.letGo = false; me.stand = standFor(me, me.plan); me.splitT = simT; me.reactAt = simT + HUMAN.react; planFootwork(me);
 };
-window.__testHit = (key, o, at) => { if (at) { Object.assign(shuttle.p, at); cpu.pos.x = at.x; cpu.pos.z = at.z - 0.4; } shuttle.held = false; hit(cpu, key, o || {}); }; // 測試用：讓電腦打指定的球
+window.__testHit = (key, o, at, by) => { const h = by || cpu; if (at) { Object.assign(shuttle.p, at); h.pos.x = at.x; h.pos.z = at.z + 0.4 * h.side; } shuttle.held = false; hit(h, key, o || {}); }; // 測試用：讓電腦打指定的球
 window.__serveMe = even => { scores[0] = even ? 0 : 1; scores[1] = 0; server = 0; serverActor = me; setupServe(); }; // 測試用：輪到我在右區（雙數）或左區發球
 window.__testMeHit = (key, o, at, mp) => { Object.assign(shuttle.p, at); me.pos.x = mp ? mp.x : at.x; me.pos.z = mp ? mp.z : at.z + 0.4; me.lungeAt = relOf(me, at); shuttle.held = false; phase = 'rally'; hit(me, key, o || {}); const s = simulate({ ...shuttle.p }, { ...shuttle.v }); return s.land; }; // 測試用：玩家打指定的球，回傳落點
 window.__npcLooks = () => [cpu, mate, cpu2].map(a => ({ mid: a.mid, look: a.npcLook, url: a.rigURL })); window.__loadMe = async (c, o) => { settings.me = c; if (o != null) { if (c === 7) settings.outfit7 = o; else settings.outfit = o; } await loadMe(); return me.rigURL; }; // 測試用：換自己的角色、衣服
