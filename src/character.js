@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1486';
+import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1487';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -950,6 +950,10 @@ export class Rig {
         put('L', -0.25, -0.25); put('R', 0.25, 0.3);
       }
       this.updateFeet(a, t, an, th, sp, d);
+      if (!FO() && !globalThis.__paoOld && oOn && oSw && d > -0.13 && d < 0 && this.ovStep !== a.swingT) { // 影片：擊球那一下兩腳前後交換——左腳往後落地、右腳往前踢出去
+        this.ovStep = a.swingT; const p = an.hitAt || a.pos, s = a.side, y0 = s > 0 ? Math.PI : 0, sm = SMASH_KEYS.has(a.swKey);
+        if (!this.feet.L.sw) this.step('L', p.x - 0.1 * s, p.z + 0.32 * s, t, -d + 0.05, 0.05, y0); if (!this.feet.R.sw) this.step('R', p.x + 0.16 * s, p.z - 0.3 * s, t, -d + (sm ? 0.16 : 0.1), sm ? 0.16 : 0.08, y0);
+      }
       if (oOn && oSw && d > -0.12 && d < 0 && this.ovStep !== a.swingT && !this.feet.R.sw && !SMASH_KEYS.has(a.swKey)) { this.ovStep = a.swingT; const p = an.hitAt || a.pos, s = a.side; this.step('R', p.x + 0.17 * s, p.z - 0.12 * s, t, -d + 0.06, 0.06, s > 0 ? Math.PI : 0); }
       for (const [sw, st] of [['R', 'L'], ['L', 'R']]) {
         const F = this.feet[sw];

@@ -31,6 +31,7 @@ export function planMove(a, S, o) {
     return { lat: rel.lat + (dx / dl) * reach, fwd: rel.fwd + (df / dl) * reach };
   };
   const stance = (foot, frac) => ({ lat: rel.lat * frac + (foot === 'R' ? 0.2 : -0.2), fwd: rel.fwd * frac + (foot === 'R' ? 0.04 : -0.04) });
+  const at2 = (f, ld, ft) => ({ lat: rel.lat * f + rel.lat / dist * ld + (ft === 'R' ? 0.1 : -0.1), fwd: rel.fwd * f + rel.fwd / dist * ld }); // 腳落在身體前面 ld 公尺（跑步）
   const front = rel.fwd > 0.45 && rel.fwd >= Math.abs(rel.lat) * 0.6;
   const rear = rel.fwd < -0.45 && -rel.fwd >= Math.abs(rel.lat) * 0.6;
   const fh = rel.lat >= -0.2;
@@ -51,7 +52,7 @@ export function planMove(a, S, o) {
       } else if (dist > 1.0) add('L', { lat: Math.min(rel.lat * 0.45 - 0.1, 0), fwd: Math.min(rel.fwd * 0.45 - 0.15, 0.3) }, 0.4, 0.18, 0.06, -0.15); // 近：左腳小並步（停在右腳左後方）→ 右腳跨步
       add('R', lungeFoot(), 1, 0.27, 0.13, -0.2, !o.kill); // 右腳跨出、落地那一刻擊球（撲球教學：Hit and Land）；高的跳撲不跨
     } else { // 反手網前：以左腳為軸轉身 → 右腳跨過去
-      if (dist > 1.0 && !FO()) { const f = clamp((dist - 1.55) / dist, 0.28, 0.42); add('L', { lat: rel.lat * f + rel.lat / dist * 0.36 - 0.1, fwd: rel.fwd * f + rel.fwd / dist * 0.36 }, f, 0.2, 0.09, 0.6); moves[moves.length - 1].big = true; } // 影片骨架（2 號點）：左腳往球的方向跨一大步，不是原地轉
+      if (dist > (PO() ? 1.0 : 1.5) && !FO()) { const f = clamp((dist - 1.55) / dist, 0.28, 0.42); add('L', { lat: rel.lat * f + rel.lat / dist * 0.36 - 0.1, fwd: rel.fwd * f + rel.fwd / dist * 0.36 }, f, 0.2, 0.09, 0.6); moves[moves.length - 1].big = true; } // 影片骨架（2 號點）：左腳往球的方向跨一大步，不是原地轉
       else add('L', { lat: -0.28 + rel.lat * 0.2, fwd: 0.08 + rel.fwd * 0.2 }, 0.25, 0.16, 0.05, 0.6);
       add('R', lungeFoot(), 1, 0.29, 0.13, 0.85, !o.kill);
     }
@@ -88,19 +89,28 @@ export function planMove(a, S, o) {
           if (i < n) add('L', { lat: rel.lat * f + 0.02, fwd: rel.fwd * f + 0.2 }, f, 0.16, 0.05, -1.1);
         }
       } else { // 影片骨架（黃嘉欣 後場步法）：並步比較大（一組約 0.9 m）、每一步身體走一樣遠，右腳落在身體前面、左腳靠到右腳旁邊不超過
+        if (!PO()) { // 影片（後場兩點高遠）：右腳小步 → 左腳越過右腳 → 右腳踩定、側身約 80°；路遠就多一組。踩定時右腳在身體後面、左腳在前面
+          const n = Math.max(1, Math.round((dist / 0.55 + 1) / 2)), N = 2 * n - 1, w = i => (i === 1 ? 0.7 : 1), T = N - 0.3 * (N > 1 ? 1 : 0); let c = 0;
+          for (let i = 1; i <= N; i++) { c += N > 1 ? w(i) : 1; const f = c / T, ft = i % 2 ? 'R' : 'L', k = i === N; add(ft, k ? { lat: rel.lat + 0.18, fwd: rel.fwd - 0.36 } : at2(f, 0.3, ft), Math.min(1, f), k ? 0.22 : i === 1 ? 0.18 : 0.2, 0.09, i === 1 ? -0.9 : -1.3, false, k ? 0.2 : 0); }
+        } else {
         const n = Math.max(1, Math.round((dist / 0.45 + 1) / 2)), N = 2 * n - 1, ul = rel.lat / dist, uf = rel.fwd / dist;
         for (let i = 1; i <= n; i++) {
           const fr = (2 * i - 1) / N, fl = 2 * i / N, r = { lat: rel.lat * fr + ul * 0.3 + 0.12, fwd: rel.fwd * fr + uf * 0.3 };
           add('R', i === n ? { lat: rel.lat + 0.3, fwd: rel.fwd - 0.12 } : r, fr, 0.23, 0.1, -1.1, false, i === n ? 0.3 : 0);
           if (i < n) add('L', { lat: r.lat - ul * 0.14 - 0.12, fwd: r.fwd - uf * 0.14 + 0.05 }, fl, 0.16, 0.06, -1.1);
         }
+        }
       }
+    } else if (!PO()) { // 影片（左後場頭頂）：左腳小步 → 右腳往左後大步踩定、側身約 75°；路遠就先多一組
+      const n = Math.max(1, Math.round(dist / 1.25)), N = 2 * n; let c = 0; const T = n * 2;
+      for (let i = 1; i <= N; i++) { c += i % 2 ? 0.8 : 1.2; const f = c / T, ft = i % 2 ? 'L' : 'R', k = i === N; add(ft, k ? { lat: rel.lat - 0.12, fwd: rel.fwd - 0.36 } : at2(f, 0.3, ft), Math.min(1, f), k ? 0.24 : 0.19, 0.09, i === 1 ? -0.7 : -1.2, false, k ? 0.2 : 0); }
     } else { // 頭頂側（左後場）：右腳先往後蹬、轉身 → 左腳往左後方跨到位，重心壓在左腳
       add('R', { lat: rel.lat * 0.45 + 0.22, fwd: rel.fwd * 0.45 + 0.05 }, 0.45, 0.18, 0.07, -0.6);
       add('L', { lat: rel.lat - 0.25, fwd: rel.fwd - 0.12 }, 1, 0.24, 0.1, -0.7, false, 0.3);
     }
   } else if (rel.lat >= 0) { // 正手側邊：（遠的話）左腳並步 → 右腳側跨
-    if (dist > 1.1) { // 並步：右腳先往右移 → 左腳靠過來（停在右腳左邊，不交叉）→ 右腳再跨出去
+    if (dist > 0.75 && !PO()) add('L', { lat: rel.lat * 0.4 + 0.06, fwd: rel.fwd * 0.4 }, 0.4, 0.17, 0.05, -0.3); // 影片（中場接殺、抽球）：左腳先靠過來 → 右腳跨出去
+    else if (dist > 1.1) { // 並步：右腳先往右移 → 左腳靠過來（停在右腳左邊，不交叉）→ 右腳再跨出去
       add('R', { lat: rel.lat * 0.4 + 0.22, fwd: rel.fwd * 0.4 }, 0.4, 0.16, 0.06, -0.3);
       add('L', { lat: rel.lat * 0.4 - 0.12, fwd: rel.fwd * 0.4 }, 0.45, 0.15, 0.05, -0.3);
     }
@@ -133,6 +143,16 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
   if (dist < 0.35) return null;
   const moves = [];
   let frac = 0;
+  const ov = ['over', 'rth', 'bover'].includes(a.swingKind) && Math.abs(tStart - (a.swingT ?? -9)) < 0.5;
+  if (!PO() && Math.abs(rel.fwd) > Math.abs(rel.lat) * 0.8 && dist > 0.6) { // 影片：前後回位是兩腳輪流跑（不是並步）。打完網前：右腳先往後大步蹬回；打完後場：兩腳剛交換、右腳在前，左腳先往前
+    const n = Math.max(2, Math.round((dist + (afterLunge ? 0.2 : 0)) / 0.55)), ul = rel.lat / dist, uf = rel.fwd / dist; let ft = afterLunge ? 'R' : ov ? 'L' : rel.fwd > 0 ? 'R' : 'L';
+    for (let i = 1; i <= n; i++) {
+      const f0 = afterLunge ? Math.min(0.35 / dist, 1 / n) : 1 / n, f = f0 + (1 - f0) * (i - 1) / (n - 1), k = i >= n - 1, sd = ft === 'R' ? 0.2 : -0.2, ld = k ? 0 : 0.28, g = k ? 1 : f; // 最後兩步：兩腳在位置上張開站好
+      moves.push({ foot: ft, to: W(rel.lat * g + ul * ld + sd * (k ? 1 : 0.6), rel.fwd * g + uf * ld + (ft === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: (i === 1 && afterLunge ? 0.24 : 0.165) * pace, lift: 0.08, yaw: 0 });
+      ft = ft === 'R' ? 'L' : 'R';
+    }
+    const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1); if (fw) fw.recover = true; return fw;
+  }
   if (afterLunge) { // 右腳蹬回、收到左腳旁
     frac = Math.min(1, 0.35 / dist);
     moves.push({ foot: 'R', to: W(rel.lat * frac + 0.2, rel.fwd * frac + 0.04), body: W(rel.lat * frac, rel.fwd * frac), dur: 0.24, lift: 0.08, yaw: 0 });
@@ -186,6 +206,7 @@ export function planJumpFollow(a, target, tStart, fall) {
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
 const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const PO = () => FO() || !!globalThis.__paoOld; // 測試用：2026-12-30 照包建邦影片（作者同意）改兩點步伐之前
 const FO = () => !!globalThis.__fwOld || RO(); // 測試用：2026-12-30 照影片骨架改步伐之前
 const LUNGE_LEG = 0.57; // 跨步落地時，前腳至少在身體前面多遠（公尺）
 const STEP_CAP = 0.8, STEP_CAP2 = 0.8, LUNGE_CAP = 1.2; // 步子跟以前一樣大（2026-12-30 試過 0.62：太碎，看起來像在滑） // 步子大一點（影片比對：真人大步蹬地）
