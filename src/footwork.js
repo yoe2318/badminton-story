@@ -109,7 +109,7 @@ export function planMove(a, S, o) {
       add('R', lungeFoot(), 1, dl * g, 0.12, yw, true);
     }
   }
-  return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep, a.spdK || 1);
+  return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep, a.spdK || 1, a);
 }
 
 // 回位：跨步後右腳先蹬回，再用並步回到中間
@@ -174,6 +174,7 @@ export function planJumpFollow(a, target, tStart, fall) {
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
 const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const LUNGE_LEG = 0.57; // 跨步落地時，前腳至少在身體前面多遠（公尺）
 const STEP_CAP = 0.8, STEP_CAP2 = 0.8, LUNGE_CAP = 1.2; // 步子跟以前一樣大（2026-12-30 試過 0.62：太碎，看起來像在滑） // 步子大一點（影片比對：真人大步蹬地）
 function splitSteps(moves, P, side) {
   const out = []; let from = { ...P };
@@ -198,7 +199,7 @@ function splitSteps(moves, P, side) {
   }
   return out;
 }
-function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, spd = 1) { // spd：步子快慢（1＝玩家的速度）
+function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, spd = 1, a = {}) { // spd：步子快慢（1＝玩家的速度）
   if (!moves.length) return null;
   moves = splitSteps(moves, P, side);
   if (spd !== 1) moves.forEach(m => { if (!m.air) m.dur /= spd; });
@@ -229,6 +230,14 @@ function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, 
     if (!m.air) m.lift = Math.max(m.lift || 0, Math.min(0.17, 0.04 + m.stepLen * 0.15)); // 步子大就抬高（跑步的樣子）；空中那一段不算
     m.bodyFrom = from; from = m.body; cur = m.t0 + m.dur;
     if (m.lunge && contact) m.toe = yawOf(contact.x - m.to.x, contact.z - m.to.z);
+    if (m.lunge && contact && !RO() && !globalThis.__knOld) { // 2026-12-30 使用者：蹲下像青蛙。前腳要踩在身體前面夠遠（小腿接近垂直、大腿接近水平），腳尖和膝蓋對著跨出去的方向；以前踩在屁股下面、腳尖又對著旁邊的球，膝蓋就往外頂
+      const dx = m.to.x - m.body.x, dz = m.to.z - m.body.z, d = Math.hypot(dx, dz);
+      if (d > 0.05) {
+        const ux = dx / d, uz = dz / d; const leg = a.rig && a.rig.L1 ? (a.rig.L1 + a.rig.L2) * 0.71 : LUNGE_LEG; let k = Math.max(d, leg); // 腿長的跨遠一點
+        if (uz * side < 0) k = Math.max(d, Math.min(k, (m.body.z * side - 0.12) / (-uz * side))); // 腳不要踩過網
+        m.to = { x: m.body.x + ux * k, z: m.body.z + uz * k }; m.toe = yawOf(ux, uz);
+      }
+    }
   });
   if (!RO()) spreadLunge(moves, P);
   return { moves, end: cur };

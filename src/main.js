@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1482';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1482';
-import { attachGesture, chargeOf } from './gesture.js?v=1482';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1482';
-import * as DYE from './dye.js?v=1482';
-import * as ACCS from './acc.js?v=1482';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1482';
-import { buildArena } from './arena.js?v=1482';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1482';
-import * as TN from './tourney.js?v=1482';
-import { drawBracket, matchAt } from './bracket.js?v=1482';
-import * as GR from './growth.js?v=1482';
-import * as CR from './career.js?v=1482';
-import * as AC from './achieve.js?v=1482';
-import * as SH from './shop.js?v=1482';
-import * as SK from './skill.js?v=1482';
-import * as DY from './daily.js?v=1482';
-import * as N from './net.js?v=1482';
-import * as NL from './netload.js?v=1482';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1482';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1483';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1483';
+import { attachGesture, chargeOf } from './gesture.js?v=1483';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1483';
+import * as DYE from './dye.js?v=1483';
+import * as ACCS from './acc.js?v=1483';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1483';
+import { buildArena } from './arena.js?v=1483';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1483';
+import * as TN from './tourney.js?v=1483';
+import { drawBracket, matchAt } from './bracket.js?v=1483';
+import * as GR from './growth.js?v=1483';
+import * as CR from './career.js?v=1483';
+import * as AC from './achieve.js?v=1483';
+import * as SH from './shop.js?v=1483';
+import * as SK from './skill.js?v=1483';
+import * as DY from './daily.js?v=1483';
+import * as N from './net.js?v=1483';
+import * as NL from './netload.js?v=1483';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1483';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -849,12 +849,13 @@ function hit(a, key, o) {
       res = best;
     }
   }
-  if (!o.net && key === 'lift') { // 貼網挑球要很陡才過得了網：最高不超過 5 m，太高就讓球落淺一點
-    const apex = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0);
-    for (let i = 0; i < 6 && apex(res) > 7 && depth > 5.6; i++) { depth -= 0.3; res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1)); }
-    for (let i = 0; i < 20 && apex(res) > 7; i++) { // 還是太高（太貼網、太低才挑）：出手速度一點一點壓下來，變成比較短的挑球
-      const v = { x: res.v.x * 0.93, y: res.v.y * 0.93, z: res.v.z * 0.93 };
-      res = { v, sim: simulate({ ...shuttle.p }, v) };
+  if (!o.net && key === 'lift') { // 貼網挑球要很陡才過得了網：最高約 4.7 m（以前允許到 7 m；2026-12-30 使用者：挑太高），太高就讓球落淺一點，但一定要過網
+    const APEX = globalThis.__rhythmOld ? 7 : 4.7, apex = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0);
+    for (let i = 0; i < 6 && apex(res) > APEX && depth > 5.6; i++) { depth -= 0.3; res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1)); }
+    for (let i = 0; i < 40 && apex(res) > APEX; i++) { // 還是太高（太貼網、太低才挑）：出手速度一點一點壓下來，變成比較短的挑球
+      const v = { x: res.v.x * 0.97, y: res.v.y * 0.97, z: res.v.z * 0.97 }, sim = simulate({ ...shuttle.p }, v);
+      if (!(sim.netY > NET_H + 0.04)) break; // 再壓就掛網了
+      res = { v, sim };
     }
   }
   shuttle.v = { ...res.v }; a.outV = { ...res.v }; // 拍面要朝球飛出去的方向
