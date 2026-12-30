@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14812';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14812';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14812';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14812';
-import * as DYE from './dye.js?v=14812';
-import * as ACCS from './acc.js?v=14812';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14812';
-import { buildArena } from './arena.js?v=14812';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14812';
-import * as TN from './tourney.js?v=14812';
-import { drawBracket, matchAt } from './bracket.js?v=14812';
-import * as GR from './growth.js?v=14812';
-import * as CR from './career.js?v=14812';
-import * as AC from './achieve.js?v=14812';
-import * as SH from './shop.js?v=14812';
-import * as SK from './skill.js?v=14812';
-import * as DY from './daily.js?v=14812';
-import * as N from './net.js?v=14812';
-import * as NL from './netload.js?v=14812';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14812';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14813';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14813';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14813';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14813';
+import * as DYE from './dye.js?v=14813';
+import * as ACCS from './acc.js?v=14813';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14813';
+import { buildArena } from './arena.js?v=14813';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14813';
+import * as TN from './tourney.js?v=14813';
+import { drawBracket, matchAt } from './bracket.js?v=14813';
+import * as GR from './growth.js?v=14813';
+import * as CR from './career.js?v=14813';
+import * as AC from './achieve.js?v=14813';
+import * as SH from './shop.js?v=14813';
+import * as SK from './skill.js?v=14813';
+import * as DY from './daily.js?v=14813';
+import * as N from './net.js?v=14813';
+import * as NL from './netload.js?v=14813';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14813';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -595,7 +595,7 @@ function standFor(a, c) {
       const ok = p => 0.2 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) / 3.6 <= tAvail, R1 = mk(-0.35);
       if (ok(F)) return F; if (ok(R1)) return R1;
     }
-    const R = mk(-0.35), dR = Math.hypot(R.x - a.pos.x, R.z - a.pos.z), Bo = mk(-0.85);
+    const R = mk(-0.35), dR = Math.hypot(R.x - a.pos.x, R.z - a.pos.z), Bo = mk(globalThis.__v14812 ? -0.85 : -0.72);
     if (dF <= dB + 0.6 && can(dF)) return F;      // 跑得到：正手
     if (dR <= dB + (dbl() ? 1.6 : 0.6) && can(dR)) return R; // 偏左一點：頭頂（雙打幾乎一律繞頭頂用正手）
     return Bo;                                    // 來不及繞過去：反手頭頂（背對網）
@@ -645,7 +645,7 @@ function setupServe() {
     a.walking = false; a.pendingRecover = 0; a.pos = { ...p };
   }
   const s = serverActor;
-  for (const a of actors) { a.base = { ...a.pos }; a.plan = null; a.letGo = false; a.vel = { x: 0, z: 0 }; a.stand = null; a.fw = null; }
+  for (const a of actors) { a.base = { ...a.pos }; a.plan = null; a.letGo = false; a.vel = { x: 0, z: 0 }; a.stand = null; a.fw = null; a.sv = null; }
   s.serveType = s.human && !settings.demo ? 'sserve' : Math.random() < 0.55 ? 'sserve' : 'lserve';
   Object.assign(shuttle, { held: true, lastHitter: null, tumble: false, netFault: false, serve: false, bounces: 0, restT: 0, spin: 0 });
   trailHist.length = 0;
@@ -659,6 +659,8 @@ function setupServe() {
 function holdShuttle() {
   const s = serverActor;
   shuttle.p = globalThis.__rhythmOld ? { x: s.pos.x + 0.3 * s.side, y: 1.0, z: s.pos.z - 0.25 * s.side } : { x: s.pos.x + 0.12 * s.side, y: 1.0, z: s.pos.z - 0.6 * s.side }; // 球拿在身體前面、拍子的前方（以前太靠近身體，拍子打不到）
+  if (!svOld()) { const c = svAt(svKind(s)); shuttle.p = { x: s.pos.x + c.x * s.side, y: c.y, z: s.pos.z - c.z * s.side }; }
+  if (!svOld() && svKind(s) === 'serveF') shuttle.p.y += 4.9 * (SV_F ** 2 - (s.sv ? Math.max(0, SV_F - (s.sv.t - simT)) ** 2 : 0)); // 正手發球：球先拿高，開始揮拍才放手讓它掉下來
   shuttle.v = { x: 0, y: 0, z: 0 };
 }
 
@@ -893,7 +895,7 @@ function hit(a, key, o) {
   Object.assign(shuttle, { held: false, hitT: simT, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   const kind0 = a.swingKind, fresh = Math.abs(simT - (a.swingT ?? -9)) < 0.12;
-  a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (!v88() && !spec.serve && fresh && (kind0 === 'over' || kind0 === 'rth') && shuttle.p.y >= (key === 'jumpsmash' ? 1.5 : 1.85) && shuttle.p.y < 2.2 ? kind0 : null) || /* 已經在做頭頂揮拍，擊球那一刻不要改成側身平抽（跳殺的收拍、腿、落地會整個斷掉） */ (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
+  a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (!v88() && !spec.serve && fresh && (kind0 === 'over' || kind0 === 'rth') && shuttle.p.y >= (key === 'jumpsmash' ? 1.5 : 1.85) && shuttle.p.y < 2.2 ? kind0 : null) || /* 已經在做頭頂揮拍，擊球那一刻不要改成側身平抽（跳殺的收拍、腿、落地會整個斷掉） */ (spec.serve ? (!svOld() && phase === 'serve' ? svKind(a) : key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
   a.lastKey = key;
   if (window.__hitLog) window.__hitLog.push({ g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow(), kind: a.swingKind, x: +(shuttle.p.x * a.side).toFixed(2), px: +(a.pos.x * a.side).toFixed(2), lat: +relOf(a, shuttle.p).lat.toFixed(2), y: +shuttle.p.y.toFixed(2), me: a === me }); // 測試用：混雙誰在前場打
   if (!ATTACK_KEYS.has(key) && !(rearScissor(shuttle.p) && ['clear', 'aclear', 'fastdrop', 'slowdrop', 'slicedrop'].includes(key))) a.jumpH = 0; // 不是殺球就不跳（後場頭頂球的小跳例外）
@@ -972,9 +974,19 @@ function hit(a, key, o) {
   setHint();
 }
 
+// 發球先揮拍、再打到球（2026-12-30 照真人骨架；以前一滑球就飛走，沒有揮拍的過程）。站反手站姿就用反手發，站正手站姿就用正手發
+const svOld = () => globalThis.__rhythmOld || globalThis.__v14812;
+const svKind = a => (a.serveType === 'lserve' ? 'serveF' : 'serveB'), SV_F = 0.3, SV_B = 0.12;
+const svAt = k => (k === 'serveF' ? { x: 0.14, y: 0.95, z: 0.62 } : { x: 0.01, y: 0.87, z: 0.68 }); // 球在身體的哪裡被打到：反手發＝拍子前面、手臂幾乎不用動；正手發＝右前方
+function doServe(a, key, o) {
+  if (svOld()) return hit(a, key, o);
+  if (a.sv) return;
+  const k = svKind(a), T = k === 'serveF' ? SV_F : key === 'sserve' ? SV_B : SV_B + 0.04, s = a.side;
+  a.sv = { t: simT + T, key, o }; a.swingT = a.sv.t; a.swingKind = k; a.lunge = false; a.jumpH = 0; a.swKey = key; { const c = svAt(k); a.contactP = { x: a.pos.x + c.x * s, y: c.y, z: a.pos.z - c.z * s }; }
+}
 function aiServe(a) {
   const D = dOf(a), key = a.serveType || (Math.random() < D.tactic * 0.2 ? 'lserve' : 'sserve');
-  hit(a, key, { tx: -Math.sign(a.pos.x) * rand(0.5, 2.0), depthFrac: key === 'sserve' ? rand(0, 0.5 + D.err * 0.5) : Math.random(), quality: 'good', errK: D.err, safe: 0.5 });
+  doServe(a, key, { tx: -Math.sign(a.pos.x) * rand(0.5, 2.0), depthFrac: key === 'sserve' ? rand(0, 0.5 + D.err * 0.5) : Math.random(), quality: 'good', errK: D.err, safe: 0.5 });
 }
 
 function aiChoose(a) {
@@ -1159,7 +1171,7 @@ function humanSwing(g, early) {
     const key = short ? 'sserve' : (g.speedN || 0) > 3.2 ? 'fserve' : 'lserve';
     const tx = sx * clamp(1.3 + g.aimX * sx * 1.1, 0.25, 2.35); // 往右滑＝落點往右（發球一定要發到對角的發球區，所以只能在那一區裡左右調）
     const depthFrac = g.type === 'tap' ? 0 : short ? clamp(((g.lenN || 0) - 0.06) / 0.3, 0, 1) : g.depthFrac;
-    hit(me, key, { tx, depthFrac, quality: 'good' });
+    doServe(me, key, { tx, depthFrac, quality: 'good' });
     return;
   }
   let lead = globalThis.__rhythmOld || Math.hypot(shuttle.v.x, shuttle.v.y, shuttle.v.z) > 12 ? 0.05 : 0.08; // 滑完到擊球：快球 0.05 秒、慢球 0.08 秒（揮拍看得到、球只多飛十幾公分）
@@ -1857,7 +1869,7 @@ function updateAnim(a) {
   const swinging = Math.abs(simT - a.swingT) < 0.6 && !(simT - a.swingT > 0.22 && a.fw && a.fw.recover); // 打完開始回位：身體跟著轉回來（不然回位的腳步對著轉開的身體看起來會交叉）
   const kind = a.swingKind;
   const tgt = a.plan && a.stand ? a.stand : null;
-  if (swinging && kind === 'bover') yaw = 2.3; // 反手頭頂：背對網
+  if (swinging && kind === 'bover') yaw = globalThis.__v14812 || simT < a.swingT - 0.1 ? 2.3 : 1.75; // 反手頭頂：背對網
   else if (swinging && kind === 'behind') yaw = 0.9; // 背後接球：身體往左轉過去
   else if (kind === 'dive' && a.dive && simT - a.dive.t0 < DIVE_LEN) yaw = a.dive.yaw; // 魚躍：整個過程都朝撲出去的方向（趴著時身體不會轉）
   else if (swinging && a.lunge && a.lungeAt) yaw = clamp(Math.atan2(-a.lungeAt.lat, Math.max(0.2, a.lungeAt.fwd)), -1.1, 1.1); // 跨步朝向球
@@ -1892,6 +1904,7 @@ function fixed() {
   if (phase === 'drill') { moveActors(); if (drill) drillTick(); return; }
   if (phase === 'serve') {
     holdShuttle();
+    if (serverActor.sv) { const s = serverActor, q = s.sv; if (simT >= q.t) { s.sv = null; hit(s, q.key, q.o); } return; }
     if (auto(serverActor) && simT >= phaseT) {
       const s = serverActor;
       aiServe(s);
