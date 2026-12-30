@@ -97,6 +97,18 @@ export function planMove(a, S, o) {
     add('L', { lat: -0.15 + rel.lat * 0.25, fwd: rel.fwd * 0.25 }, 0.25, 0.16, 0.06, 0.8);
     add('R', o.mid ? lungeFoot() : { lat: rel.lat - 0.1, fwd: rel.fwd + 0.15 }, 1, 0.29, 0.12, 1.0, true);
   }
+  // 來不及跑完小步（2026-12-30 使用者：網前雙腳在後、重心在前）：以前照樣先跑小步，球到了大步還沒跨出去。真人會省掉小步直接跨：球到的那一刻前腳剛好落地
+  if (!RO() && !globalThis.__noFlow && reachLow && !rear && C && !o.killStep && !o.kill && !o.chase && dist > 0.3) {
+    const spd = a.spdK || 1, avail = (o.tHit - 0.03 - o.tStart) * spd, need = splitSteps(moves.map(m => ({ ...m })), P, a.side).reduce((s, m) => s + m.dur, 0); // 補完小碎步的總時間
+    if (avail < need * 0.85 - 0.02) {
+      const A = Math.max(avail, 0.17), k = Math.min(1, 4.8 * Math.max(avail, 0.06) / dist); // 身體最快約 4.8 m/s（跟以前趕路時一樣）：到不了的部分靠跨步和伸手
+      if (avail < 0.17 && o.now != null) o = { ...o, tStart: Math.min(o.tStart, Math.max(o.now, o.tHit - 0.2)) }; // 連反應都來不及：反射式跨一小步
+      rel.lat *= k; rel.fwd *= k; moves.length = 0;
+      const yw = fh ? -0.2 : 0.85, D = dist * k, pre = Math.max(0, D - 1.1), n = pre > 0.15 ? Math.ceil(pre / 0.95) : 0, ds = n ? Math.max(0.13, pre / n * 0.2) : 0, dl = Math.max(0.22, Math.min(1.1, D) * 0.29), g = Math.max(1, A / (n * ds + dl)); // 一、兩個大步衝＋跨步，時間剛好填滿
+      for (let i = 1; i <= n; i++) { const f = pre * i / n / D, ft = (n - i) % 2 === 0 ? 'L' : 'R'; add(ft, { lat: rel.lat * f + (ft === 'L' ? -0.17 : 0.17), fwd: rel.fwd * f + 0.05 }, f, ds * g, 0.09, yw); moves[moves.length - 1].run = true; }
+      add('R', lungeFoot(), 1, dl * g, 0.12, yw, true);
+    }
+  }
   return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep, a.spdK || 1);
 }
 
@@ -194,6 +206,15 @@ function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, 
   if (tHit != null) {
     const avail = tHit - 0.03 - tStart;
     if (avail < total) { const k = clamp(avail / total, moves.some(m => m.run) ? 0.8 : 0.85, 1); moves.forEach(m => { m.dur *= k; }); total *= k; }
+  }
+  // 時間多（2026-12-30 使用者：網前會頓一下，雙腳在後、重心在前）：以前先跑完小步再停著等跨步。現在步子放慢、把時間走滿，一路走到跨出去；還有剩就晚一點起步（在準備姿勢看球）
+  if (!RO() && !globalThis.__noFlow && !lateStart && tHit != null && moves[moves.length - 1].lunge && !moves.some(m => m.run)) {
+    let slack = tHit - 0.03 - tStart - total;
+    if (slack > 0.02) {
+      const k = Math.min(1.35, 1 + slack / total); moves.forEach((m, i) => { m.dur *= i === moves.length - 1 ? Math.min(k, 1.2) : k; }); total = moves.reduce((s, m) => s + m.dur, 0);
+      slack = tHit - 0.03 - tStart - total; const wait = Math.min(0.25, Math.max(0, slack)); tStart += wait; slack -= wait;
+      if (slack > 0.02 && moves.length > 1) { const L = total - moves[moves.length - 1].dur, q = 1 + slack / L; for (let i = 0; i < moves.length - 1; i++) moves[i].dur *= q; total += slack; }
+    }
   }
   // 撲球（搶網）：算好時間才起跑，一路衝到擊球那一刻（不提早到網前站著等）
   if (lateStart && tHit != null) tStart = Math.max(tStart, tHit - 0.03 - total);

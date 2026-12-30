@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES } from './strokes_data.js?v=1481';
+import { STROKES } from './strokes_data.js?v=1482';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -753,6 +753,10 @@ export class Rig {
     if (!RO() && !an.stance) base = { ...base, drop: base.drop + (0.08 + (an.mode === 'def' ? 0.11 : 0.05) * (an.alert || 0)) * (1 - 0.8 * Math.min(1, speed / 1.8)) }; /* 跑起來就抬回來，不要蹲著跑 */ /* 腳張越開蹲越低：膝蓋才會彎（不是劈腿） */ // 重心再低一點；預期殺球蹲更低
     const antic = an.antic || 0, aKind = an.planKind;
     let from = antic > 0 && KINDS[aKind] ? mixPose(base, KINDS[aKind].prep, antic) : base;
+    if (!RO() && !globalThis.__noFlow && antic > 0 && LUNGE_KINDS.has(aKind) && a.fw) { // 身體前傾、蹲低跟著跨出去的那隻腳一起做，不要腳還在後面重心就先往前
+      const lm = a.fw.moves.find(m => m.lunge), g = lm ? smooth(clampN((t - lm.t0 + 0.06) / (lm.dur * 0.8), 0, 1)) : 1;
+      if (g < 1) from = { ...from, lean: base.lean + (from.lean - base.lean) * g, drop: base.drop + (from.drop - base.drop) * g };
+    }
     if (!RO() && antic > 0.9 && KINDS[aKind] && KINDS[aKind].drop && an.tPlan != null && an.tPlan < 0.36) { from = mixPose(from, KINDS[aKind].drop, 0.85 * smooth(clampN((0.36 - an.tPlan) / 0.26, 0, 1))); from = mixPose(from, KINDS[aKind].hit, 0.3 * smooth(clampN((0.1 - an.tPlan) / 0.12, 0, 1))); } // 拍子慢慢沉下去、快到時手肘先帶上來 // 頭頂球快到了：手肘先抬、拍子沉到背後，等著揮
     const from0 = from;
     let pose = from0;

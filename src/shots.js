@@ -1,4 +1,4 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1481';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=1482';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
@@ -64,6 +64,13 @@ export function predictContact(pts, side, t0, pos, react = 0.18, opt = {}) { // 
     const a = pts[i - 1], q = pts[i];
     if (mine(q) && mine(a) && a.y > 2.8 && q.y <= 2.8) return mk(q, 'high');
   }
+  // 後場的球最高點不到 2.8 m（推後場、平高球、快吊）：以前一路等它掉到 0.85 m 才打（站著等 → 反手）。來得及就在高點用正手打（2026-12-30 使用者）
+  if (pos && !globalThis.__rhythmOld && !globalThis.__noFlow) {
+    for (const q of pts) {
+      if (q.z * side < 3.2 || q.y < 2.25 || q.y > 2.8 || Math.hypot(q.vx, q.vz) > 14) continue;
+      if (q.t >= react + 0.1 + Math.hypot(q.x - pos.x, q.z - pos.z) / 3.8) return mk(q, 'high');
+    }
+  }
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1], q = pts[i];
     if (mine(q) && a.y > 1.3 && q.y <= 1.3 && Math.hypot(q.vx, q.vz) > 9) {
@@ -87,6 +94,16 @@ export function predictContact(pts, side, t0, pos, react = 0.18, opt = {}) { // 
       const need = react + 0.12 + Math.max(0, Math.hypot(q.x - pos.x, q.z - pos.z) - 0.8) / 3.8;
       if (q.t >= need) return mk(q, 'low');
     }
+  }
+  // 網前的球在高點來不及：讓它再掉一點，等腳跨到再打（最低 0.45 m），不要選一個跑不到的高點（2026-12-30 使用者：雙腳在後、重心在前搆球）
+  if (Math.abs(end.z) < 3.0 && pos && !globalThis.__rhythmOld && !globalThis.__noFlow) {
+    let best = null, bl = Infinity;
+    for (const q of pts) {
+      if (q.z * side <= 0.12 || q.z * side > 2.8 || q.y > 1.4 || q.y < 0.45 || q.vy > 0) continue;
+      const late = react + 0.08 + Math.max(0, Math.hypot(q.x - pos.x, q.z - pos.z) - 0.9) / 3.9 - q.t;
+      if (late < bl) { bl = late; best = q; } if (late <= 0) break;
+    }
+    if (best) return mk(best, 'low');
   }
   if (Math.abs(end.z) < 2.2) for (const q of pts) if (q.z * side > 0.3 && q.y <= 1.4 && q.vy < 0) return mk(q, 'low'); // 離網至少 0.3 m（太貼網拍子會碰網）
   for (let i = 1; i < pts.length; i++) {

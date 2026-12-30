@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1481';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1481';
-import { attachGesture, chargeOf } from './gesture.js?v=1481';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1481';
-import * as DYE from './dye.js?v=1481';
-import * as ACCS from './acc.js?v=1481';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1481';
-import { buildArena } from './arena.js?v=1481';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1481';
-import * as TN from './tourney.js?v=1481';
-import { drawBracket, matchAt } from './bracket.js?v=1481';
-import * as GR from './growth.js?v=1481';
-import * as CR from './career.js?v=1481';
-import * as AC from './achieve.js?v=1481';
-import * as SH from './shop.js?v=1481';
-import * as SK from './skill.js?v=1481';
-import * as DY from './daily.js?v=1481';
-import * as N from './net.js?v=1481';
-import * as NL from './netload.js?v=1481';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1481';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1482';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1482';
+import { attachGesture, chargeOf } from './gesture.js?v=1482';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM } from './character.js?v=1482';
+import * as DYE from './dye.js?v=1482';
+import * as ACCS from './acc.js?v=1482';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1482';
+import { buildArena } from './arena.js?v=1482';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1482';
+import * as TN from './tourney.js?v=1482';
+import { drawBracket, matchAt } from './bracket.js?v=1482';
+import * as GR from './growth.js?v=1482';
+import * as CR from './career.js?v=1482';
+import * as AC from './achieve.js?v=1482';
+import * as SH from './shop.js?v=1482';
+import * as SK from './skill.js?v=1482';
+import * as DY from './daily.js?v=1482';
+import * as N from './net.js?v=1482';
+import * as NL from './netload.js?v=1482';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1482';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -590,11 +590,16 @@ function standFor(a, c) {
   // 來得及嗎：起動 0.2 秒＋平均約 3 m/s
   const tAvail = c.t !== undefined ? c.t - simT : 9, can = d => 0.2 + d / 3.0 <= tAvail;
   if (over) {
+    if (!globalThis.__rhythmOld && !globalThis.__noFlow) { // 有時間就一定用正手：先看跑不跑得到，不比哪邊近（2026-12-30 使用者：時間很多還在原地等、用反手）
+      const ok = p => 0.2 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) / 3.6 <= tAvail, R1 = mk(-0.35);
+      if (ok(F)) return F; if (ok(R1)) return R1;
+    }
     const R = mk(-0.35), dR = Math.hypot(R.x - a.pos.x, R.z - a.pos.z), Bo = mk(-0.85);
     if (dF <= dB + 0.6 && can(dF)) return F;      // 跑得到：正手
     if (dR <= dB + (dbl() ? 1.6 : 0.6) && can(dR)) return R; // 偏左一點：頭頂（雙打幾乎一律繞頭頂用正手）
     return Bo;                                    // 來不及繞過去：反手頭頂（背對網）
   }
+  if (!globalThis.__rhythmOld && !globalThis.__noFlow && low && Math.abs(c.z) > 3.4 && tAvail > 0.75 && 0.2 + dF / 3.6 <= tAvail) return F; // 後場低球、時間夠：繞過去用正手
   if (can(dF) && dF <= dB + 0.4) return F;
   return can(dB) || dB < dF ? B : F;
 }
@@ -1679,7 +1684,7 @@ function planFootwork(a) {
       }
     }
   }
-  const fw = planMove(a, S, { chase: !!a.chase, contact: pl, tStart, tHit: pl.t, stroke: strokeOf({ pos: S, side: a.side }, pl), low, mid: !low && pl.y < 2.2, kill: pl.kind === 'mid' && pl.y > 2.3 && Math.abs(pl.z) < 2.3, killStep: pl.kind === 'mid' && pl.y > 1.55 && Math.abs(pl.z) < 2.3, start: keep ? keep.body : { ...a.pos } });
+  const fw = planMove(a, S, { now: keep ? keep.t0 + keep.dur : simT, chase: !!a.chase, contact: pl, tStart, tHit: pl.t, stroke: strokeOf({ pos: S, side: a.side }, pl), low, mid: !low && pl.y < 2.2, kill: pl.kind === 'mid' && pl.y > 2.3 && Math.abs(pl.z) < 2.3, killStep: pl.kind === 'mid' && pl.y > 1.55 && Math.abs(pl.z) < 2.3, start: keep ? keep.body : { ...a.pos } });
   if (fw && keep) fw.moves.unshift(keep);
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
 }
@@ -3525,6 +3530,7 @@ function netHit(m) {
     else return false;
   }
   if (phase === 'netwait') phase = 'rally';
+  if (NETM.landAt) { (NETM.unland ||= []).push(Math.round(performance.now() - NETM.landAt)); NETM.landAt = 0; } // 測試用：這邊球先落地、對方其實有打到（計時要歸零）
   const held = NETM.bhold && NETM.bhold.hitT === shuttle.hitT ? simT - NETM.bhold.t : 0; NETM.bhold = null; // 球在拍子前面停了多久
   if (held > 0) (NETM.held ||= []).push(Math.round(held * 1000)); // 測試用
   const lag = netLag(m.t), t0 = simT, oldBall = { ...shuttle.p }, oldPos = { x: a.pos.x, z: a.pos.z }; // 目前畫面上的球和那個人：新位置只能從這裡慢慢滑過去，不能倒退跳回去
