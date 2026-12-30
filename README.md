@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.47.0
+- 版本：1.48.0
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -12,3 +12,6 @@
 - `m2/cc0_H.vrm`（玄）：VRoid 官方 β 版範本「HairSample_Male」，pixiv Inc. 以 CC0 釋出，檔案內授權欄位為 CC0；縮小貼圖（tools/shrink_vrm.py）。同上連結。
 - `m2/ao_*1.vrm`（青）、`m2/cat_*1.vrm`（貓耳的新衣服）：改自 player 的運動服版（tools/make_ao.py：換髮色、眼睛、加眼鏡和衣服），授權同 `m2/player.vrm`。其中 `*_xhood*`（帽 T 長袖／短袖）的帽 T 和黑長褲取自 HairSample_Male（CC0），照骨頭位置對齊後換上。
 - 以上模型放在 `m2/` 的都拿掉了臉的表情形狀（tools/strip_morph.py；遊戲不做表情），其他不變。
+
+## 動作資料
+- 正手挑球（`src/strokes_data.js`）：從「羽球小教室-挑球（Net Lift）」抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），原片 https://www.youtube.com/watch?v=G96Jzvpd0-0

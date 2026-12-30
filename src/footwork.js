@@ -113,13 +113,21 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
     frac = Math.min(1, 0.35 / dist);
     moves.push({ foot: 'R', to: W(rel.lat * frac + 0.2, rel.fwd * frac + 0.04), body: W(rel.lat * frac, rel.fwd * frac), dur: 0.24, lift: 0.08, yaw: 0 });
   }
-  // 並步：一次約 0.75 公尺，左右交替
-  const n = Math.max(1, Math.ceil((dist * (1 - frac)) / 0.75));
+  // 並步：一次約 0.75 公尺，左右交替（新版：真的並步——領頭腳先跨、另一腳跟上靠攏，身體一直面向網）
+  const SL = RO() ? 0.75 : 0.58, n = Math.max(1, Math.ceil((dist * (1 - frac)) / SL)); // 回位：步子短、步頻快（速度不變）
   const sideways = Math.abs(rel.lat) > Math.abs(rel.fwd) * 0.8;
   let foot = afterLunge ? 'L' : sideways ? (rel.lat < 0 ? 'L' : 'R') : 'R'; // 側向回位：往哪邊移就那邊的腳先動（不交叉）；前後回位：右腳先（後場往前回時後面的右腳先上）
-  for (let i = 1; i <= n; i++) {
+  if (!RO()) { // 並步：領頭的腳（往哪邊移就哪隻；往前後移時右腳領）跨出去、身體跟著到位，另一腳靠過來（不交叉）
+    const lead = sideways ? (rel.lat < 0 ? 'L' : 'R') : (rel.fwd > 0 ? 'R' : 'L'), trail = lead === 'R' ? 'L' : 'R', o = ft => (ft === 'R' ? 0.2 : -0.2);
+    const m = Math.max(1, Math.ceil((dist * (1 - frac)) / 1.0)); // 一組並步約 1 m、0.29 秒（約 3.5 m/s，跟以前回位一樣快；每一步都要看得到）
+    for (let i = 1; i <= m; i++) {
+      const f = frac + ((1 - frac) * i) / m, fm = frac + ((1 - frac) * (i - 0.4)) / m;
+      moves.push({ foot: lead, to: W(rel.lat * f + o(lead) * 1.15, rel.fwd * f + (lead === 'R' ? 0.04 : -0.04)), body: W(rel.lat * fm, rel.fwd * fm), dur: 0.17 * pace, lift: 0.1, yaw: 0 });
+      moves.push({ foot: trail, to: W(rel.lat * f + o(trail) * 0.85, rel.fwd * f + (trail === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: 0.12 * pace, lift: 0.07, yaw: 0 });
+    }
+  } else for (let i = 1; i <= n; i++) {
     const f = frac + ((1 - frac) * i) / n;
-    moves.push({ foot, to: W(rel.lat * f + (foot === 'R' ? 0.2 : -0.2), rel.fwd * f + (foot === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: 0.21 * pace, lift: 0.07, yaw: 0 });
+    moves.push({ foot, to: W(rel.lat * f + (foot === 'R' ? 0.2 : -0.2), rel.fwd * f + (foot === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: (RO() ? 0.21 : 0.21 * SL / 0.75) * pace, lift: 0.07, yaw: 0 });
     foot = foot === 'R' ? 'L' : 'R';
   }
   const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1);
@@ -153,12 +161,13 @@ export function planJumpFollow(a, target, tStart, fall) {
 
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
-const STEP_CAP = 0.8, LUNGE_CAP = 1.2; // 步子大一點（影片比對：真人大步蹬地）
+const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const STEP_CAP = 0.8, STEP_CAP2 = 0.8, LUNGE_CAP = 1.2; // 步子跟以前一樣大（2026-12-30 試過 0.62：太碎，看起來像在滑） // 步子大一點（影片比對：真人大步蹬地）
 function splitSteps(moves, P, side) {
   const out = []; let from = { ...P };
   for (const m of moves) {
     const dx = m.body.x - from.x, dz = m.body.z - from.z, d = Math.hypot(dx, dz);
-    const cap = m.lunge ? LUNGE_CAP : m.run ? 1.05 : STEP_CAP, sec = m.run ? 0.19 : 0.24; // 每公尺最少幾秒：衝刺約 5.3 m/s、平常約 4.2 m/s
+    const cap = m.lunge ? LUNGE_CAP : m.run ? 1.05 : RO() ? STEP_CAP : STEP_CAP2, sec = m.run ? 0.19 : 0.24; // 每公尺最少幾秒：衝刺約 5.3 m/s、平常約 4.2 m/s
     let extra = Math.ceil(d / cap) - 1;
     // 補的步要和前一步換腳：不然會出現同一隻腳連踩兩次（例如左、左、右跨步）
     const prevFoot = out.length ? out[out.length - 1].foot : null;
@@ -200,7 +209,24 @@ function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, 
     m.bodyFrom = from; from = m.body; cur = m.t0 + m.dur;
     if (m.lunge && contact) m.toe = yawOf(contact.x - m.to.x, contact.z - m.to.z);
   });
+  if (!RO()) spreadLunge(moves, P);
   return { moves, end: cur };
+}
+// 最後一步跨步不要自己滑一大段（以前前兩步原地踏、最後 0.29 秒移 1.37 m，看起來像順移）：多的距離分給前面幾步，時間都不變
+function spreadLunge(moves, P) {
+  const i = moves.length - 1, m = moves[i];
+  if (i < 1 || !m.lunge || m.air || m.stepLen < 0.85) return;
+  const total = Math.hypot(m.body.x - P.x, m.body.z - P.z), before = moves[i - 1].t0 + moves[i - 1].dur - moves[0].t0;
+  const want = Math.max(0.7, total * m.dur * 1.35 / (before + m.dur * 1.35)); // 照時間分配，跨步可以比小步快 1.35 倍
+  if (m.stepLen <= want) return;
+  const share = (total - want) / total, end = { ...m.body };
+  for (let j = 0; j < i; j++) { // 前面每一步照時間平均走完剩下的路，腳跟著身體一起挪
+    const f = (moves[j].t0 + moves[j].dur - moves[0].t0) / before * share, q = moves[j];
+    const nx = P.x + (end.x - P.x) * f, nz = P.z + (end.z - P.z) * f, dx = nx - q.body.x, dz = nz - q.body.z;
+    q.body = { x: nx, z: nz }; q.to = { x: q.to.x + dx, z: q.to.z + dz };
+  }
+  let from = { ...P };
+  for (const q of moves) { q.bodyFrom = from; from = q.body; q.stepLen = Math.hypot(q.body.x - q.bodyFrom.x, q.body.z - q.bodyFrom.z); q.lift = Math.max(q.lift || 0, Math.min(0.17, 0.04 + q.stepLen * 0.15)); }
 }
 
 // 照時間算身體位置
@@ -216,7 +242,7 @@ export function bodyAt(fw, t) {
 // 跑步時身體的上下起伏：每一步中間身體往上彈（騰空），步子越大彈越高
 export function bobAt(fw, t) {
   for (const m of fw.moves) {
-    if (t >= m.t0 && t <= m.t0 + m.dur) { if (m.air) return 0; const u = (t - m.t0) / m.dur; return Math.sin(Math.PI * u) * Math.min(0.07, (m.stepLen || 0) * 0.08); }
+    if (t >= m.t0 && t <= m.t0 + m.dur) { if (m.air) return 0; const u = (t - m.t0) / m.dur; return Math.sin(Math.PI * u) * (RO() ? Math.min(0.07, (m.stepLen || 0) * 0.08) : Math.min(0.05, (m.stepLen || 0) * 0.08)); /* 重心壓低、身體不上下晃 */ }
   }
   return 0;
 }
