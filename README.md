@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.8
+- 版本：1.48.9
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -17,6 +17,8 @@
 - 正手挑球（`src/strokes_data.js`）：從「羽球小教室-挑球（Net Lift）」抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），原片 https://www.youtube.com/watch?v=G96Jzvpd0-0
 - 跨步的腿（`src/character.js` 的 LEG）：從「羽球小教室-挑球（Net Lift）」和「羽球小教室-網前挑球」量骨架再修改，作者、授權同上（CC BY 3.0），第二支原片 https://www.youtube.com/watch?v=-LhCrnk7VYc
 - 跳殺的身體和腿（`src/strokes_data.js` 的 JUMP）：從「How to jump smash in badminton」抓出骨架再修改，作者 Badminton Ting Tong，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=VLi28coFP2Q
+- 反手挑球（`src/character.js`）：量骨架的肩膀、手臂、頭的角度再修改。「Rückhand Unterhand Clear (6)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=5rWsYFAfdtM ；「反手拍挑球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=Q4-yicel6WQ
+- 正手、反手放網（`src/character.js`）：量骨架的角度再修改。「正反手網前放小球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=so0MT8fTkMY
 - 高遠球的身體（`src/strokes_data.js` 的 CLEAR）：從「Vorhand Überkopf Clear (3)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=MB9R-6KX6o4
 - 殺球的身體（`src/strokes_data.js` 的 SMASH）：從「Smash Grundschlagübung (1)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=YBb04uyZU8c
 - 步伐（`src/footwork.js`、`src/character.js` 的步序、時間、髖部高度）：從 4 支步法教學影片抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=AalX1ASyKsI 、 https://www.youtube.com/watch?v=GjTi9-1PIIQ 、 https://www.youtube.com/watch?v=GKM3D4Goxzc 、 https://www.youtube.com/watch?v=-S_tH2Mrk3E

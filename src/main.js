@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1488';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1488';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=1488';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1488';
-import * as DYE from './dye.js?v=1488';
-import * as ACCS from './acc.js?v=1488';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1488';
-import { buildArena } from './arena.js?v=1488';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1488';
-import * as TN from './tourney.js?v=1488';
-import { drawBracket, matchAt } from './bracket.js?v=1488';
-import * as GR from './growth.js?v=1488';
-import * as CR from './career.js?v=1488';
-import * as AC from './achieve.js?v=1488';
-import * as SH from './shop.js?v=1488';
-import * as SK from './skill.js?v=1488';
-import * as DY from './daily.js?v=1488';
-import * as N from './net.js?v=1488';
-import * as NL from './netload.js?v=1488';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1488';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1489';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1489';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=1489';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1489';
+import * as DYE from './dye.js?v=1489';
+import * as ACCS from './acc.js?v=1489';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1489';
+import { buildArena } from './arena.js?v=1489';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1489';
+import * as TN from './tourney.js?v=1489';
+import { drawBracket, matchAt } from './bracket.js?v=1489';
+import * as GR from './growth.js?v=1489';
+import * as CR from './career.js?v=1489';
+import * as AC from './achieve.js?v=1489';
+import * as SH from './shop.js?v=1489';
+import * as SK from './skill.js?v=1489';
+import * as DY from './daily.js?v=1489';
+import * as N from './net.js?v=1489';
+import * as NL from './netload.js?v=1489';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1489';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -795,7 +795,7 @@ function hit(a, key, o) {
   if (o.backhand && !spec.serve) depth -= key === 'clear' ? 1.2 : 0.3; // 反手頭頂高遠不容易打深（反手下手挑球照樣挑得到底）
   let pn = 1; // 高球的力道（0＝很輕、1＝全力）：高遠、挑球的高度和深度跟著走（2026-12-30 使用者：力道大才打得又高又遠）
   if ((key === 'clear' || key === 'lift') && !o.net && !globalThis.__rhythmOld) {
-    const pw = (o.power ?? (auto(a) ? 0.78 + 0.22 * Math.random() : 0.75)) * (o.quality === 'poor' ? 0.8 : o.quality === 'good' ? 0.93 : 1) * (o.backhand ? 0.85 : 1) * (1 - 0.18 * tiredOf(a));
+    const pw = (o.power ?? (auto(a) ? 0.78 + 0.22 * Math.random() : 0.75)) * (o.quality === 'poor' ? 0.8 : o.quality === 'good' ? 0.93 : 1) * (o.backhand && (key === 'clear' || v88()) ? 0.85 : 1) * (1 - 0.18 * tiredOf(a)); // 反手下手挑球跟正手一樣有力，不扣
     pn = clamp((pw - 0.5) / 0.45, 0, 1); depth -= (key === 'clear' ? 1.0 : 0.8) * (1 - pn); // 輕輕打：落在中後場
   }
   const err = ({ perfect: 0.08, good: 0.4, poor: 1.0 }[o.quality || 'good'] + (o.backhand ? 0.15 : 0)) * (o.errK ?? 1) * (1 + 0.8 * tiredOf(a)) * errSt;
@@ -853,6 +853,10 @@ function hit(a, key, o) {
       res = best;
     }
   }
+  if (!o.net && key === 'lift' && !v88()) { // 挑球直接看最高點：輕 4.0 m、用力 4.7 m（2026-12-30 使用者：有時候會挑得很低；以前只給角度，離網遠、球低、反手都會只剩 3.4 m）
+    const want = 4.0 + 0.65 * pn - 0.4 * clamp((shuttle.p.y - 1.1) / 0.5, 0, 1), top = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0); // 高點搶到的可以平一點
+    for (let g = 38; g <= 74 && top(res) < want; g++) { const r = planShot({ ...shuttle.p }, tx, -a.side * depth, { ...sp2, angle: g }, clamp(power, 0, 1)); if (top(r) > top(res)) res = r; }
+  }
   if (!o.net && (key === 'lift' || (key === 'push' && !globalThis.__rhythmOld))) { // 貼網挑球要很陡才過得了網：最高約 4.7 m（以前允許到 7 m；2026-12-30 使用者：挑太高），太高就讓球落淺一點，但一定要過網
     const APEX = globalThis.__rhythmOld ? 7 : 4.7, apex = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0);
     for (let i = 0; i < 6 && apex(res) > APEX && depth > 5.6; i++) { depth -= 0.3; res = planShot({ ...shuttle.p }, tx, -a.side * depth, sp2, clamp(power, 0, 1)); }
@@ -863,10 +867,10 @@ function hit(a, key, o) {
     }
     if (!globalThis.__rhythmOld && apex(res) > APEX + 0.6) { // 球就在網子旁邊、又比網低：以前會用離譜的速度打到 9～11 m 高。改成陡陡地輕輕挑過去，落在前場（真人在這裡也只能這樣）
       const h = Math.hypot(res.v.x, res.v.z) || 1, zd = -a.side * Math.max(0.75, Math.abs(res.v.z) / h), xd = Math.sign(res.v.x) * Math.sqrt(1 - zd * zd); let best = null;
-      for (let deg = 60; deg <= 86; deg += 2) for (let sp = 7; sp <= 15; sp += 1) {
+      for (let deg = 60; deg <= 86; deg += 2) for (let sp = 7; sp <= (v88() ? 15 : 18); sp += 1) {
         const c = sp * Math.cos(deg / 57.3), v = { x: xd * c, y: sp * Math.sin(deg / 57.3), z: zd * c }, sim = simulate({ ...shuttle.p }, v);
         if (!(sim.netY > NET_H + 0.05)) continue;
-        const r = { v, sim }, top = apex(r), e = sim.pts[sim.pts.length - 1], sc = Math.abs(e.z) - Math.max(0, top - 4) * 3; // 越深越好，但不要高過 4 m
+        const r = { v, sim }, top = apex(r), e = sim.pts[sim.pts.length - 1], sc = Math.abs(e.z) - Math.max(0, top - (v88() ? 4 : 4.6)) * 3; // 越深越好，但不要高過 4 m
         if (!best || sc > best.sc) best = { ...r, sc };
       }
       if (best) res = { v: best.v, sim: best.sim };
@@ -881,7 +885,8 @@ function hit(a, key, o) {
   for (const b of actors) b.chase = false;
   Object.assign(shuttle, { held: false, hitT: simT, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
-  a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
+  const kind0 = a.swingKind, fresh = Math.abs(simT - (a.swingT ?? -9)) < 0.12;
+  a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (!v88() && !spec.serve && fresh && (kind0 === 'over' || kind0 === 'rth') && shuttle.p.y >= (key === 'jumpsmash' ? 1.5 : 1.85) && shuttle.p.y < 2.2 ? kind0 : null) || /* 已經在做頭頂揮拍，擊球那一刻不要改成側身平抽（跳殺的收拍、腿、落地會整個斷掉） */ (spec.serve ? (key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
   a.lastKey = key;
   if (window.__hitLog) window.__hitLog.push({ g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow(), kind: a.swingKind, x: +(shuttle.p.x * a.side).toFixed(2), px: +(a.pos.x * a.side).toFixed(2), lat: +relOf(a, shuttle.p).lat.toFixed(2), y: +shuttle.p.y.toFixed(2), me: a === me }); // 測試用：混雙誰在前場打
   if (!ATTACK_KEYS.has(key) && !(rearScissor(shuttle.p) && ['clear', 'aclear', 'fastdrop', 'slowdrop', 'slicedrop'].includes(key))) a.jumpH = 0; // 不是殺球就不跳（後場頭頂球的小跳例外）
@@ -1201,6 +1206,7 @@ function humanSwing(g, early) {
 
 // 頭上的球（2026-12-30 使用者：為甚麼不是我手指滑的時候就打）：手指一往上滑就開始揮、放開後最多約 0.12 秒擊球。
 // 球要掉到拍子搆得到的高度才打（HIT_Y），差的那一點時間讓球稍微掉快一些（pending.warp），不讓人空等
+const v88 = () => globalThis.__rhythmOld || globalThis.__v1488;
 const v87 = () => globalThis.__rhythmOld || globalThis.__v1487;
 let earlyUsed = false;
 const HIT_J = 2.7; // 跳殺：跳起來打得到的高度
@@ -1290,6 +1296,7 @@ function humanTryHit(sw) {
   if (sw.over && !fancy && key === 'lift' && r.y >= 1.5) key = 'smash'; // 滑的時候球還在頭上：打出去就是殺球，不會因為晚了一點變成挑球
   if (jumped) key = r.y >= 1.5 ? 'jumpsmash' : 'drive'; // 起跳＝殺：球夠高就跳殺，太低就平快抽過去（絕不變挑球）
   if (!fancy && sw.k0 === 'kill' && r.y >= 1.3 && sw.g.dir === 'up') key = 'kill'; // 滑的那一刻球比網高＝撲球（不因為晚 0.05 秒變挑球）
+  if (!fancy && key === 'kill' && r.y < 1.56 && !v88()) key = r.y < 1.42 ? 'lift' : 'push'; // 已經掉到網帶以下：壓不下去（以前會變成不高不低的怪球），改成推後場；再低就挑
   if (fancy) key = sw.g.dir === 'down' || sw.g.type === 'tap' ? (r.y < 1.0 ? 'net' : 'block') : 'lift'; // 花式只能救回去：放小球或挑高
   hit(me, key, { aimX: sw.g.aimX, tap: sw.g.type === 'tap', depthFrac: sw.g.depthFrac, power: sw.g.power, quality, hold: sw.g.hold,
                  curve: sw.g.curve, y: r.y, backhand: stroke[0] === 'b', rth: stroke === 'rth', fancy });

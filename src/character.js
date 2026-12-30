@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1488';
+import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1489';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -173,6 +173,17 @@ const DIVE = {
 // 每個動作的手腕和前臂：準備時扣腕、外旋 → 擊球時甩腕、內旋 → 收拍
 // [wZ 手腕前後扣（屈／伸）, tw 前臂轉, wY 手腕往拇指側（＋，拍頭翹起）／小指側（－，拍頭往下壓）]
 // 擊球那一瞬間的手腕另外由「拍頭找球」接手（見 update），這裡管的是準備和收拍
+// 反手挑球、正反手放網的身體和左手（2026-12-31 照真人骨架）：[引拍, 擊球, 收拍]，數字＝影片量到的平均（弧度、方向）
+//   反手挑球：KNSU「Rückhand Unterhand Clear (6)」5rWsYFAfdtM、黃嘉欣羽球小教室「反手拍挑球」Q4-yicel6WQ；放網：黃嘉欣羽球小教室「正反手網前放小球」so0MT8fTkMY（都是 CC BY）
+// 重點：右腳跨出去時右肩也送出去（肩膀轉左 50～65 度），左手往後張開平衡；以前幾乎正對網子只伸手
+const V88 = () => !(RO() || globalThis.__v1488);
+if (V88()) for (const [K, yaw, lean, tilt, lU, lF] of [
+  [NET, [0.75, 0.95, 0.9], [0.26, 0.34, 0.4], [0, -0.03, -0.1], [[0.5, -0.6, -0.5], [0.55, -0.28, -0.76], [0.55, -0.5, -0.65]], [[0.95, -0.1, 0.1], [0.83, -0.2, -0.5], [0.88, -0.3, -0.3]]],
+  [BNET, [0.95, 0.95, 1.0], [0.16, 0.22, 0.32], [0.03, 0.04, 0.03], [[0.5, -0.65, -0.4], [0.35, -0.62, -0.68], [0.35, -0.76, -0.52]], [[0.8, -0.1, 0.2], [0.77, -0.42, -0.35], [0.5, -0.72, 0]]],
+  [BLIFT, [0.77, 0.95, 0.66], [0.14, 0.2, 0.22], [-0.05, -0.08, -0.1], [[-0.05, -0.84, -0.52], [-0.02, -0.8, -0.59], [0.05, -0.8, -0.58]], [[0.05, -0.9, -0.42], [0, -0.87, -0.47], [0, -0.87, -0.45]]],
+]) ['prep', 'hit', 'follow'].forEach((ph, i) => { K[ph] = { ...K[ph], yaw: yaw[i], lean: lean[i], tilt: tilt[i], lU: V(...lU[i]).normalize(), lF: V(...lF[i]).normalize() }; });
+// 擊球前手肘先彎著帶頭、碰到球才打直（影片：反手挑球擊球前 0.1～0.2 秒彎 50 度、放網彎 45～60 度）：[最多再彎幾弧度, 從幾秒前開始放開, 上臂分到幾成]
+const LEAD = { blift: [0.85, 0.13, 0.5], bnet: [0.5, 0.2, 0.45], net: [0.5, 0.2, 0.45] };
 const WRIST = {
   OVER: [[-1.0, -0.5, 0.35], [0.05, 0.35, 0], [0.7, 0.9, -0.45]],
   RTH: [[-1.0, -0.5, 0.35], [0.05, 0.35, 0], [0.7, 0.9, -0.45]],
@@ -479,7 +490,8 @@ const FIN = RO() ? {} : {
   side: { M: fk([-0.35, 0, 0.94], [0.05, 0.25, 0.97], [0.35, 0.5, 0.79], -0.2, 0.2), E: fk([0.05, 0, 1], [0.6, 0.45, 0.66], [0.9, 0.4, -0.1], 0, 0.2), tE: 0.26, hold: 0.34, end: 0.68 },
   over: { M: fk([-0.1, 0.35, 0.93], [0.08, 0.1, 0.99], [0.25, -0.35, 0.9], -0.3, 0.45), E: fk([0.42, -0.62, 0.66], [0.62, -0.72, 0.3], [0.55, -0.8, -0.25], -0.2, 0.3), tE: 0.32, hold: 0.38, end: 0.75 },
   kill: { M: fk([-0.25, 0.2, 0.95], [-0.05, 0.05, 1], [0.1, -0.35, 0.93], -0.3, 0.5), E: fk([-0.25, 0.02, 0.97], [0, -0.25, 0.97], [0.15, -0.7, 0.7], -0.3, 0.5), tE: 0.16, hold: 0.26, end: 0.6 },
-  blift: { M: fk([-0.02, 0.05, 1], [-0.02, 0.25, 0.97], [0.1, 0.7, 0.7], -0.15, -0.15), E: fk([-0.2, 0.42, 0.88], [-0.22, 0.62, 0.75], [-0.3, 0.95, 0.02], -0.1, -0.25), tE: 0.26, hold: 0.48, end: 0.82 },
+  blift: globalThis.__v1488 ? { M: fk([-0.02, 0.05, 1], [-0.02, 0.25, 0.97], [0.1, 0.7, 0.7], -0.15, -0.15), E: fk([-0.2, 0.42, 0.88], [-0.22, 0.62, 0.75], [-0.3, 0.95, 0.02], -0.1, -0.25), tE: 0.26, hold: 0.48, end: 0.82 }
+    : { M: fk([0.02, 0.05, 1], [0.2, 0.38, 0.9], [0.05, 0.6, 0.8], -0.15, -0.15), E: fk([0.05, 0.3, 0.95], [0.2, 0.58, 0.79], [-0.15, 0.9, 0.42], -0.1, -0.25), tE: 0.2, hold: 0.36, end: 0.78 }, // 影片：打完手臂往前上方伸直、停 0.3 秒左右，再放下來
   bunder: { M: fk([-0.05, -0.15, 0.99], [0, 0.4, 0.92], [0, 0.75, 0.66], -0.15, -0.2), E: fk([-0.35, 0.1, 0.93], [-0.35, 0.8, 0.48], [-0.65, 0.75, 0.1], 0, -0.15), tE: 0.26, hold: 0.36, end: 0.7 },
   bside: { M: fk([-0.1, 0, 0.99], [0, 0.3, 0.95], [-0.1, 0.6, 0.79], -0.2, -0.15), E: fk([-0.45, 0, 0.9], [-0.6, 0.45, 0.66], [-0.85, 0.5, 0.15], 0, -0.2), tE: 0.26, hold: 0.34, end: 0.68 },
   bkill: { M: fk([0.05, 0.2, 0.98], [0, 0.05, 1], [-0.1, -0.35, 0.93], -0.3, -0.5), E: fk([0, 0.02, 1], [-0.12, -0.25, 0.96], [-0.25, -0.7, 0.68], -0.3, -0.5), tE: 0.16, hold: 0.26, end: 0.6 },
@@ -1091,6 +1103,10 @@ export class Rig {
         let c = wt * (2 - wt); if (low(c) < 0.1) { let a0 = 0, b0 = c; for (let i = 0; i < 5; i++) { const m = (a0 + b0) / 2; if (low(m) < 0.1) b0 = m; else a0 = m; } c = a0; }
         T.tw += ck[2] * c; T.wY += ck[0] * c; T.wZ += ck[1] * c;
       }
+      const LD = V88() && LEAD[hk]; if (LD) { // 手肘帶頭
+        const b = LD[0] * (NETK.has(hk) ? smooth(clampN(-dh / LD[1], 0, 1)) : Math.min(1, -dh / LD[1]) ** 0.8) * clampN((at.y + F.sh.y - 0.55) / 0.3, 0, 1); // 球很低就少彎一點（拍頭才不會戳地）
+        T.rU.applyAxisAngle(ax, -b * LD[2]); T.rF.applyAxisAngle(ax, NETK.has(hk) ? -b * 0.9 : b * (1 - LD[2])); // 放網：前臂抬著、拍頭先舉高；挑球：前臂垂著、拍頭在下面
+      }
       const k = Math.max(1 - Math.exp(-dt * 11), clampN(dt / Math.max(1e-3, -dh), 0, 1) * (preOn ? 0 : 1)), A = armMix(this.armS || { rU: arms.rU, rF: arms.rF, tw: pose.tw || 0, wY: pose.wY || 0, wZ: pose.wZ || 0 }, T, k);
       arms.rU = A.rU; arms.rF = A.rF; pose = { ...pose, tw: A.tw, wY: A.wY, wZ: A.wZ };
     } else if (H && !dv && !H.pre) { // 手臂：拍面中心剛好在球上
@@ -1188,7 +1204,9 @@ export class Rig {
     // 平滑：上半身姿勢之間不要用跳的；只有擊球前後一瞬間保持俐落
     const crisp = sp && (Math.abs(d) < 0.1 || (KINDS[kind] && KINDS[kind].drop && d > -0.16 && d < 0.1));
     const k0 = 1 - Math.exp(-dt * 16), k = RO() ? (crisp || this.settled === undefined ? 1 : k0) : this.settled === undefined || (H && PHI[hk]) ? 1 : sp ? Math.max(k0, smooth(clampN((0.2 - Math.abs(d)) / 0.12, 0, 1))) : k0; // 慢慢變俐落（以前到擊球前 0.1 秒才一下子跟上，會跳）
-    this.smoothBones.forEach((n, i) => { const tgt = n.quaternion.clone(); n.quaternion.copy(prevQ[i]).slerp(tgt, k); });
+    const headOn = V88() && an.look && B.head && B.neck && !dv; if (!headOn) this.hd = null;
+    this.smoothBones.forEach((n, i) => { if (headOn && (n === B.neck || n === B.head)) return; const tgt = n.quaternion.clone(); n.quaternion.copy(prevQ[i]).slerp(tgt, k); });
+    if (headOn) this.headMove(an, a, d, sp, th, dt, pose);
     this.root.position.set(rootPos.x, rootPos.y, rootPos.z);
     // 魚躍：整個人往前倒（繞身體左右軸轉）
     const face = this.faceRot > 1 ? -1 : 1;
@@ -1217,6 +1235,24 @@ export class Rig {
     if (footPitch) foot.quaternion.multiply(qY.setFromAxisAngle(XAXIS, footPitch));
   }
 
+  // 頭（2026-12-31 使用者：頭的擺動也很重要）：照影片量到的規律
+  // 1. 身體轉，頭不跟著轉（臉一直朝球）；2. 擊球前後臉停在擊球點，打完約 0.15 秒才抬起來找球；3. 轉頭有慣性，不會一格就甩過去；4. 頭只負責大部分，剩下是眼睛
+  headMove(an, a, d, sp, th, dt, pose) {
+    const B = this.b, c = a.contactP, near = sp && c && c.y != null ? (d < 0 ? smooth(clampN((d + 0.12) / 0.12, 0, 1)) : 1 - smooth(clampN((d - 0.1) / 0.14, 0, 1))) : 0;
+    const L = near > 0 ? { x: an.look.x + (c.x - an.look.x) * near, y: an.look.y + (c.y - an.look.y) * near, z: an.look.z + (c.z - an.look.z) * near } : an.look;
+    const dx = L.x - a.pos.x, dz = L.z - a.pos.z, h = Math.hypot(dx, dz), ey = 1.5 - (pose.drop || 0);
+    let ty = Math.atan2(dx, dz), tp = Math.atan2(L.y - ey, Math.max(0.45, h)); const S = this.hd || (this.hd = { y: ty, p: tp * 0.7, vy: 0, vp: 0 });
+    if (h < 0.35) ty = S.y; // 球就在頭頂：不要左右亂轉
+    ty = th + wrapA(ty - th) * 0.92; tp = clampN(tp * (tp > 0 ? 0.72 : 0.6), -0.5, 0.75);
+    const w = sp && d > 0.05 ? 13 : 18, n = Math.max(1, Math.ceil(dt * 120)), h1 = dt / n; // 彈簧（不會過頭）
+    for (let i = 0; i < n; i++) { S.vy += (w * w * wrapA(ty - S.y) - 2 * w * S.vy) * h1; S.y += S.vy * h1; S.vp += (w * w * (tp - S.p) - 2 * w * S.vp) * h1; S.p += S.vp * h1; }
+    S.vy = clampN(S.vy, -9, 9); S.vp = clampN(S.vp, -7, 7);
+    const Q = new THREE.Quaternion(); for (const n of [B.hips, B.spine, B.chest, B.upperChest]) if (n) Q.multiply(n.quaternion);
+    const f = new THREE.Vector3(0, 0, 1).applyQuaternion(Q), cy = Math.atan2(f.x, f.z), ry = clampN(wrapA(S.y - th - cy), -1.25, 1.25); // 脖子最多轉 70 度
+    const roll = clampN(-(pose.tilt || 0) * 0.35 - S.vy * 0.02 - ry * 0.1, -0.2, 0.2); // 轉頭時頭微微歪過去
+    const rel = Q.invert().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-S.p, cy + ry, roll, 'YXZ'))), I = new THREE.Quaternion();
+    const nk = I.clone().slerp(rel, 0.42); B.neck.quaternion.copy(nk); B.head.quaternion.copy(nk.invert().multiply(rel));
+  }
   aimChain(upper, lower, end, rest, dirU, dirF, parentQ, flatEnd, twist, footYaw, footPitch) {
     const wU = qA.setFromUnitVectors(rest, dirU);
     upper.quaternion.copy(parentQ).invert().multiply(wU);
