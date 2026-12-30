@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES } from './strokes_data.js?v=1483';
+import { STROKES } from './strokes_data.js?v=1484';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -496,6 +496,10 @@ const FEET = {
 const LUNGE_KINDS = new Set(['under', 'bunder', 'lift', 'blift', 'kill', 'bkill', 'side', 'bside', 'net', 'bnet', 'dive']);
 
 export function disposeVRM(vrm) { VRMUtils.deepDispose(vrm.scene); } // 不用的角色：還給 GPU 記憶體
+// 跨步的腿（2026-12-30）：骨架量自黃嘉欣羽球小教室兩支影片（CC BY，G96Jzvpd0-0、-LhCrnk7VYc；mocap/legs.py）。角度＝相對跨步方向，正＝往左（右腳在前時肚子轉向左邊）
+// 影片中位數：骨盆 50～85°、前膝／前腳尖 10～45°、後膝 85～90°、後腳尖 50～80°、前膝彎 20～60°、後膝彎 13～44°、髖高＝腿長的 0.78～0.88、前腳在髖前 0.3～0.6 腿長、後腳在髖後 0.56～0.8 腿長
+const LEG = { pelvis: 0.95, knee: 0.3, toe: 0.2, backKnee: 1.3, backToe: 1.1, hip: 0.82, hipLow: 0.68, front: 0.56, ext: 0.965 };
+const legOld = () => RO() || !!globalThis.__knOld || !!globalThis.__legOld;
 export class Rig {
   setRacket(r) { // 換球拍顏色：只換拍子，不用重新載入整個角色
     r.rotation.copy(this.racket.rotation); r.scale.copy(this.racket.scale); r.position.copy(this.racket.position);
@@ -723,7 +727,7 @@ export class Rig {
     return x;
   }
   legIK(f, rootPos, th, foot, toe) {
-    const off = this.hipOff[f], ho = rotY(off.x, off.z, th);
+    const off = this.hipOff[f], ho = rotY(off.x, off.z, th + (this.pelv || 0));
     const H = new THREE.Vector3(rootPos.x + ho.x, rootPos.y + off.y, rootPos.z + ho.z);
     const D = new THREE.Vector3(foot.x, foot.y, foot.z).sub(H);
     let d = D.length();
@@ -828,7 +832,7 @@ export class Rig {
         else if (l > HI) S3.addScaledVector(r, (l - HI) / l); else if (l < LO) S3.addScaledVector(r, (l - LO) / Math.max(0.2, l));
         const hz = Math.hypot(S3.x, S3.z), cap = (a.lunge || l < LO ? 0.42 : hk === 'bover' ? 0.5 : 0.3) + (HOP_KINDS.has(hk) ? RKD * 0.7 : 0); if (hz > cap) { S3.x *= cap / hz; S3.z *= cap / hz; }
         S3.y = clampN(S3.y, -0.28, hk === 'bover' ? 0.54 + RKD : HOP_KINDS.has(hk) ? 0.42 + RKD * 0.7 : 0.12);
-        H.P0 = P0; H.y0 = y0; H.at = at; H.e = e; H.s = S3; if (!preOn && dh >= 0) H.done = true;
+        H.sh0 = { x: sh.x, y: F.sh.y, z: sh.z }; H.reach = HI; H.P0 = P0; H.y0 = y0; H.at = at; H.e = e; H.s = S3; if (!preOn && dh >= 0) H.done = true;
       }
     }
     if (!RO()) { // 身體位移：有速度上限（橫 2.2、直 3 公尺/秒），打完慢慢回來
@@ -910,14 +914,33 @@ export class Rig {
       let toeR = this.feet.R.toe ?? th; const toeL = this.feet.L.toe ?? th;
       if (lunging && !RO() && !globalThis.__knOld) { // 跨步（2026-12-30 使用者：蹲下像青蛙）
         const lo = Math.max(fR.y, 0.1) + this.L2 + 0.03 - clampN((0.85 - cy) * 0.45, 0, 0.14) - this.hipOff.R.y; // 屁股最低跟膝蓋差不多高（大腿水平），不要沉到膝蓋下面
-        if (rootPos.y < lo) rootPos.y += (Math.min(lo, yIn) - rootPos.y) * lungeK;
+        if (legOld() && rootPos.y < lo) rootPos.y += (Math.min(lo, yIn) - rootPos.y) * lungeK;
+        if (!legOld()) { const L = this.L1 + this.L2, upK = d > 0.03 && d < 1 ? smooth(clampN((d - 0.03) / 0.25, 0, 1)) : 0, hi = Math.max(fR.y, 0.1) + L * (LEG.hip - (LEG.hip - LEG.hipLow) * clampN((1 - cy) / 0.55, 0, 1) * (1 - upK)) - this.hipOff.R.y, flo = Math.max(fR.y, 0.1) + L * 0.56 - this.hipOff.R.y, rx = H ? Math.hypot(cb.x - rootPos.x - H.sh0.x, cb.z - rootPos.z - H.sh0.z) : 0, hr = H && upK < 0.01 ? Math.max(flo, Math.min(hi, cb.y + Math.sqrt(Math.max(0, (H.reach - 0.03) ** 2 - rx * rx)) - H.sh0.y)) : hi; if (rootPos.y < hr) { const up = (Math.min(hr, yIn) - rootPos.y) * lungeK; rootPos.y += up; this.xDrop = Math.max(0, this.xDrop - up); } } // 真人沒有蹲那麼低：球越低才蹲越低
         const off = this.hipOff.R, ho = rotY(off.x, off.z, th), hx = fR.x - rootPos.x - ho.x, hz = fR.z - rootPos.z - ho.z, h = Math.hypot(hx, hz); // 膝蓋和腳尖對著前腳實際踩出去的方向
         toeR += wrapA(Math.atan2(hx, hz) - toeR) * 0.8 * clampN((h - 0.1) / 0.2, 0, 1) * lungeK;
       }
-      const [rT, rS, rB] = this.legIK('R', rootPos, th, fR, toeR);
-      const [lT, lS, lB] = this.legIK('L', rootPos, th, fL, toeL);
+      let toeLk = toeL, kneeR = toeR, kneeL = toeL, pv = 0;
+      const lm = a.fw && a.fw.moves.find(m => m.lunge), stepped = lunging && ((lm && lm.started && t <= lm.t0 + lm.dur + 0.5) || (this.lungeHold && t < this.lungeHold)); // 右腳真的跨出去了才轉
+      const legK = this.legK = clampN((this.legK || 0) + (stepped ? 1 : -1) * dt / 0.14, 0, 1);
+      if (!legOld() && legK > 0) {
+        const L = this.L1 + this.L2; if (stepped) this.lungeDir = this.feet.R.toe ?? th; // 跨步方向（步法排好的）
+        const D0 = this.lungeDir ?? th, dx = fR.x - rootPos.x, dz = fR.z - rootPos.z, h = Math.hypot(dx, dz), off0 = wrapA(Math.atan2(dx, dz) - D0);
+        const D = Math.abs(off0) < 1 ? D0 + off0 * 0.6 * clampN((h - 0.12) / 0.2, 0, 1) : D0, rel = wrapA(D - th), w = legK;
+        pv = clampN(Math.min(rel + LEG.pelvis, (pose.yaw || 0) + 0.85), -0.4, 1.15) * w;
+        const to = (a0, b, k) => a0 + wrapA(b - a0) * k;
+        toeR = to(this.feet.R.toe ?? th, D + LEG.toe, w); kneeR = to(this.feet.R.toe ?? th, D + LEG.knee, w); toeLk = to(toeL, D + LEG.backToe, w); kneeL = to(toeL, D + LEG.backKnee, w);
+        // 前腳還在空中：落點跟著身體往前補，落地時一定在髖關節前面；不踩過網
+        const F = this.feet.R; if (F.sw && lunging) { const ux = Math.sin(D), uz = Math.cos(D), al = (F.tx - rootPos.x) * ux + (F.tz - rootPos.z) * uz, mr = LEG.front * L - al, sz = Math.sign(a.pos.z) || 1; if (mr > 0 && (F.tz + uz * mr) * sz > 0.12) { F.tx += ux * mr; F.tz += uz * mr; } }
+        // 後腳：太遠就拖著往前滑（腳尖拖地），後膝才會微彎，不是打直
+        const B = this.feet.L, off = this.hipOff.L, ho = rotY(off.x, off.z, th + pv), hx = rootPos.x + ho.x, hz = rootPos.z + ho.z, v = rootPos.y + off.y - this.ankleY, mx = Math.sqrt(Math.max(0.01, (LEG.ext * L) ** 2 - v * v));
+        const pull = (o, x, z) => { const bx = o[x] - hx, bz = o[z] - hz, bh = Math.hypot(bx, bz); if (bh > mx) { const k = 1 - (1 - mx / bh) * w; o[x] = hx + bx * k; o[z] = hz + bz * k; } };
+        if (B.sw) pull(B, 'tx', 'tz'); else { pull(B, 'x', 'z'); fL.x = B.x; fL.z = B.z; }
+      }
+      this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -7 * dt, 7 * dt); // 骨盆轉向側面：最快 7 弧度/秒
+      const [rT, rS, rB] = this.legIK('R', rootPos, th, fR, kneeR);
+      const [lT, lS, lB] = this.legIK('L', rootPos, th, fL, kneeL);
       legs = { rT, rS, lT, lS, rB, lB };
-      this.footYaw = { R: clampN(wrapA(toeR - th), -1.2, 1.2), L: clampN(wrapA(toeL - th), -1.2, 1.2) };
+      this.footYaw = { R: clampN(wrapA(toeR - th), -1.2, 1.2), L: clampN(wrapA(toeLk - th), -1.2, legOld() ? 1.2 : 2.2) };
       const vl = Math.hypot(a.vel?.x || 0, a.vel?.z || 0);
       const behind = f => { const F = this.feet[f]; if (F.sw || vl < 0.8) return 0; return -((F.x - a.pos.x) * a.vel.x + (F.z - a.pos.z) * a.vel.z) / vl; };
       this.footPitch = { R: clampN((behind('R') - 0.1) * 1.6, 0, 0.7), L: clampN((behind('L') - 0.1) * 1.6, 0, 0.7) };
@@ -927,8 +950,10 @@ export class Rig {
 
     this.lastY = dv ? null : rootPos.y;
     const B = this.b;
-    B.hips.rotation.set(0, 0, 0);
+    if (this.air) this.pelv = (this.pelv || 0) * Math.max(0, 1 - 10 * dt);
+    const pvY = this.pelv || 0; B.hips.rotation.set(0, pvY, 0);
     B.spine.rotation.set(pose.lean * 0.6, pose.yaw * 0.4, pose.tilt * 0.5);
+    if (pvY) B.spine.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(YAXIS, -pvY)); // 骨盆轉、上半身不跟著轉（手臂的計算不變）
     B.chest.rotation.set(pose.lean * 0.4, pose.yaw * 0.6, pose.tilt * 0.5);
     if (B.upperChest) B.upperChest.rotation.set(0, 0, 0);
     if (B.neck) B.neck.rotation.set(-pose.lean * 0.6, -pose.yaw * 0.6, -pose.tilt * 0.5);
@@ -1051,8 +1076,8 @@ export class Rig {
     for (const [n, c] of this.thumbs) n.rotation.set(0, -0.6 * c, 0.25 * c);
     const hipsQ = B.hips.quaternion.clone();
     const fwdM = new THREE.Vector3(0, 0, 1);
-    this.aimLeg(B.rT, B.rS, B.rFt, legs.rT, legs.rS, legs.rB || fwdM, hipsQ, this.footYaw.R, this.footPitch.R);
-    this.aimLeg(B.lT, B.lS, B.lFt, legs.lT, legs.lS, legs.lB || fwdM, hipsQ, this.footYaw.L, this.footPitch.L);
+    this.aimLeg(B.rT, B.rS, B.rFt, legs.rT, legs.rS, legs.rB || fwdM, hipsQ, this.footYaw.R - pvY, this.footPitch.R);
+    this.aimLeg(B.lT, B.lS, B.lFt, legs.lT, legs.lS, legs.lB || fwdM, hipsQ, this.footYaw.L - pvY, this.footPitch.L);
 
     // 頭和眼睛一直看著球
     if (an.look && B.head) {

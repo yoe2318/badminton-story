@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.3
+- 版本：1.48.4
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -15,3 +15,4 @@
 
 ## 動作資料
 - 正手挑球（`src/strokes_data.js`）：從「羽球小教室-挑球（Net Lift）」抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），原片 https://www.youtube.com/watch?v=G96Jzvpd0-0
+- 跨步的腿（`src/character.js` 的 LEG）：從「羽球小教室-挑球（Net Lift）」和「羽球小教室-網前挑球」量骨架再修改，作者、授權同上（CC BY 3.0），第二支原片 https://www.youtube.com/watch?v=-LhCrnk7VYc
