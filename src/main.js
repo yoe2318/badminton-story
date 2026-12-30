@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1485';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1485';
-import { attachGesture, chargeOf } from './gesture.js?v=1485';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1485';
-import * as DYE from './dye.js?v=1485';
-import * as ACCS from './acc.js?v=1485';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1485';
-import { buildArena } from './arena.js?v=1485';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1485';
-import * as TN from './tourney.js?v=1485';
-import { drawBracket, matchAt } from './bracket.js?v=1485';
-import * as GR from './growth.js?v=1485';
-import * as CR from './career.js?v=1485';
-import * as AC from './achieve.js?v=1485';
-import * as SH from './shop.js?v=1485';
-import * as SK from './skill.js?v=1485';
-import * as DY from './daily.js?v=1485';
-import * as N from './net.js?v=1485';
-import * as NL from './netload.js?v=1485';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1485';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1486';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1486';
+import { attachGesture, chargeOf } from './gesture.js?v=1486';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1486';
+import * as DYE from './dye.js?v=1486';
+import * as ACCS from './acc.js?v=1486';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1486';
+import { buildArena } from './arena.js?v=1486';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1486';
+import * as TN from './tourney.js?v=1486';
+import { drawBracket, matchAt } from './bracket.js?v=1486';
+import * as GR from './growth.js?v=1486';
+import * as CR from './career.js?v=1486';
+import * as AC from './achieve.js?v=1486';
+import * as SH from './shop.js?v=1486';
+import * as SK from './skill.js?v=1486';
+import * as DY from './daily.js?v=1486';
+import * as N from './net.js?v=1486';
+import * as NL from './netload.js?v=1486';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1486';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -904,6 +904,8 @@ function hit(a, key, o) {
     a.fw = planJumpFollow(a, a.base, simT, Math.max(0.05, 0.32 - Math.max(0, simT - (a.jumpT ?? simT)))); a.recoverUntil = 0;
   }
   else if (!(lesson && a === cpu)) a.fw = planRecover(a, a.base, simT + (o.fancy ? 0.5 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, (globalThis.__rhythmOld ? RECOVER_PACE[key] || 1 : 1 + ((RECOVER_PACE[key] || 1) - 1) * 0.4)); // 回位快慢看剛打的球（李宗偉：高球走回去、網前快回）
+  if (ATTACK_KEYS.has(key) && a.jumpH < 0.05 && shuttle.p.y >= 2.2 && a.fw && a.fw.moves[0] && a.fw.moves[0].foot === 'R' && !hiOld()) a.fw.moves[0].lift = 0.24; // 殺球：右腳先往後勾起來再跨上去
+  opp.swKey = null;
   if (o.net && o.net.sk) comboDelay = netSkApply(o.net.sk);
   if (dbl()) opp = pickReceiver(a, res.sim.pts, spec.serve);
   { const m = mateOf(a); if (m) { m.plan = null; } } // 自己隊友不用再打
@@ -911,6 +913,7 @@ function hit(a, key, o) {
   opp.letGo = false;
   opp.stand = standFor(opp, opp.plan); if (simT - (opp.splitT ?? -9) > 0.4) opp.splitT = simT; // 已經提早墊步就不再跳一次
   staminaHit(a, key, o);
+  if (!auto(opp)) lowerPlan(opp);
   if (!auto(opp)) opp.reactAt = simT + reactOf(opp) + (o.hold && eyeBy !== opp ? 0.15 : 0) + (st(opp).calm ? 0 : 0.1) * tiredOf(opp) + (NETM ? comboDelay : 0); // 對手停頓假動作：慢一拍；累了也慢
   if (lesson && opp === cpu) { opp.plan = null; opp.letGo = true; }
   else if (auto(opp)) {
@@ -1083,6 +1086,8 @@ function attackBias(a, t, atk) {
 // 電腦要接這一球：先決定揮拍的種類、時間、要不要跨步
 function aiTakeBall(b) {
   b.swingT = b.plan.t; b.low = b.plan.kind !== 'high'; b.jumpT = b.plan.t; b.jumpRise = 0.275; b.swingKind = strokeOf({ pos: b.stand, side: b.side }, b.plan); aiPreChoose(b);
+  b.swKey = b.preKey;
+  if (b.preKey !== 'jumpsmash' && !hiOld()) { const t0 = b.plan.t; lowerPlan(b); if (b.plan.t !== t0) { b.swingT = b.jumpT = b.plan.t; if (b.preKey !== 'kill') { b.swingKind = strokeOf({ pos: b.stand, side: b.side }, b.plan); b.jumpH = 0; } } } // 先照高點想好打什麼，再等球掉到打得到的高度
   b.contactP = { x: b.plan.x, y: b.plan.y, z: b.plan.z }; b.lungeAt = relOf({ pos: b.stand, side: b.side }, b.plan); b.lunge = b.plan.y < 2.2 && Math.hypot(b.plan.x - b.stand.x, b.plan.z - b.stand.z) > 0.8;
 }
 function aiTryHit(a) {
@@ -1153,7 +1158,7 @@ function humanSwing(g) {
   let k0 = classify(g, zone0, Math.abs(shuttle.p.z) < 2.6, y0);
   me.jumpH = Math.max(ATTACK_KEYS.has(k0) ? clamp((y0 - 2.6) * 0.8, 0, 0.4) : 0, y0 >= 2.3 && g.dir === 'up' ? rearScissor(shuttle.p) : 0);
   if (k0 === 'jumpsmash') me.jumpH = 0.75; // 跳殺
-  const r0 = reachInfo();
+  me.swKey = k0; const r0 = reachInfo();
   if (k0 === 'lift' && !globalThis.__rhythmOld && ['net', 'bnet', 'under', 'bunder', 'side', 'bside'].includes(me.swingKind)) { me.swingKind = me.swingKind[0] === 'b' ? 'blift' : 'lift'; if (slow && me.swingKind === 'lift' && !globalThis.__noMocap) lead = 0.12; } // 挑球：真人從後引到擊球要 0.1 秒，慢球多留一點；一滑就用挑球的動作（以前先做放網的動作，擊球後才換）
   if (k0 === 'kill') me.swingKind = me.lungeAt.lat >= -0.15 ? 'kill' : 'bkill'; // 撲球動作
   const kp = me.plan && me.plan.kind === 'mid' && me.plan.y > 1.55 && Math.abs(me.plan.z) < 2.3 && shuttle.lastHitter !== me;
@@ -1176,6 +1181,11 @@ function humanSwing(g) {
   const rise = killJump ? Math.max(0.15, waitKill) : me.jumpH > 0 ? (k0 === 'jumpsmash' ? 0.18 : 0.1) : lead;
   me.jumpRise = Math.max(0.05, rise); me.jumpT = simT + rise; me.swingT = simT + Math.max(rise, waitKill);
   pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0 };
+  if (!hiOld() && !waitKill && k0 !== 'jumpsmash' && k0 !== 'kill' && ['over', 'rth', 'bover'].includes(me.swingKind)) {
+    const pts = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.6).pts, q0 = pts.find(q => simT + q.t >= pending.t), q1 = q0 && q0.y > HIT_Y && q0.y <= TOP + me.jumpH + (st(me).hang ? 0.1 : 0) && pts.find(q => q.t >= q0.t && q.y <= HIT_Y);
+    if (q1 && q1.t <= 0.32 && reachOf(me, q1).ok) { pending.y0 = q0.y; pending.t = simT + q1.t; me.swingT = pending.t; }
+    if (!q0 || q0.y <= TOP) me.jumpH = 0; // 沒有先下拉再上滑（跳殺），腳就不離地
+  }
   if (!waitKill && !globalThis.__rhythmOld) { // 球還會再飛 0.05～0.18 秒才打到：手臂要對準「那時候」的球，不是現在的球（以前擊球那一刻會跳一下）
     const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.5).pts.find(q => simT + q.t >= pending.t);
     if (q) { me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = q.y < 2.2 && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) > 0.8; }
@@ -1222,7 +1232,8 @@ function humanTryHit(sw) {
   const stroke = strokeOf(me, shuttle.p);
   if (shuttle.tumble && quality === 'perfect') quality = 'good';
   if (shuttle.stun) quality = quality === 'perfect' ? 'good' : 'poor'; // 對手的雷霆
-  let key = classify(sw.g, r.zone, Math.abs(shuttle.p.z) < 2.6, r.y); // 網前與否看球的位置（人可能還在跑）
+  const yK = sw.y0 ?? r.y, zoneK = yK >= TOP_Y ? 'top' : yK >= 2.2 ? 'high' : yK >= 1.0 ? 'mid' : 'low'; // 等球掉下來才打的：照滑的那一刻的高度決定球路（手感跟以前一樣）
+  let key = classify(sw.g, zoneK, Math.abs(shuttle.p.z) < 2.6, yK); // 網前與否看球的位置（人可能還在跑）
   if (!fancy && ATTACK_KEYS.has(sw.k0) && me.jumpH > 0.05 && r.y >= 1.8) key = sw.k0; // 人在空中：照起跳時的殺球打
   if (jumped) key = r.y >= 1.5 ? 'jumpsmash' : 'drive'; // 起跳＝殺：球夠高就跳殺，太低就平快抽過去（絕不變挑球）
   if (!fancy && sw.k0 === 'kill' && r.y >= 1.3 && sw.g.dir === 'up') key = 'kill'; // 滑的那一刻球比網高＝撲球（不因為晚 0.05 秒變挑球）
@@ -1608,6 +1619,14 @@ function rush() {
 // （搶網按鈕已移除：使用者覺得沒什麼用，改成自動撲球更積極）
 
 // 球飛過來的途中重新判斷：本來打算等球掉下來，但現在衝上去撲得到 → 改成撲（不在網前遲疑）
+// 角色站著（墊腳尖）只搆得到約 2.4 公尺。以前每顆高球都訂在 2.8 公尺擊球，程式只好把人抬高半公尺——沒跳也像自己跳起來（2026-12-30 使用者）
+const HIT_Y = 2.33, hiOld = () => globalThis.__rhythmOld || globalThis.__hiOld;
+function lowerPlan(a) {
+  const pl = a.plan; if (hiOld() || !pl || pl.kind !== 'high' || pl.y <= HIT_Y + 0.02 || Math.abs(pl.z) < 2.6) return;
+  const q = simulate({ ...shuttle.p }, { ...shuttle.v }, pl.t - simT + 0.6).pts.find(q => simT + q.t >= pl.t && q.y <= HIT_Y);
+  if (!q || q.z * a.side < 0.4) return;
+  a.plan = { ...pl, t: simT + q.t, x: q.x, y: q.y, z: q.z }; a.stand = standFor(a, a.plan);
+}
 let replanAt = 0;
 function replanKill(a) {
   if (lesson && a === cpu) return;
@@ -1665,7 +1684,7 @@ function chaseMissed(a) {
   if (!pl || pl.t - simT < 0.2 || pl.z * b.side < 0.4) return;
   if (b !== a) { a.plan = null; a.letGo = true; }
   b.plan = pl; b.letGo = false; b.reactAt = simT + (b === a ? 0 : reactOf(b) * 0.5); b.stand = standFor(b, pl); b.chase = true;
-  if (auto(b)) aiTakeBall(b);
+  if (auto(b)) aiTakeBall(b); else lowerPlan(b);
   planFootwork(b);
   if (window.__chaseLog) window.__chaseLog.push({ t: simT, who: b === me ? 'me' : 'mate', z: pl.z, y: pl.y, kind: pl.kind, run: b.fw ? +(b.fw.end - simT).toFixed(2) : null, mv: b.fw ? b.fw.moves.map(m => (m.t0 - simT).toFixed(2) + "/" + m.dur.toFixed(2) + (m.run ? "r" : "")).join(" ") : "", dist: +Math.hypot(b.stand.x - b.pos.x, b.stand.z - b.pos.z).toFixed(2) });
 }
