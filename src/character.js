@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES } from './strokes_data.js?v=1480';
+import { STROKES } from './strokes_data.js?v=1481';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -399,7 +399,7 @@ const RACKET_AXIS = new THREE.Vector3(-Math.cos(GRIP_ANGLE), 0, Math.sin(GRIP_AN
 const AIM_KINDS = new Set(['lift', 'blift', 'net', 'bnet', 'under', 'bunder', 'side', 'bside', 'over', 'rth', 'bover', 'serveF']);
 // 拍面中心找球（2026-12-30 使用者：球沒打在拍子上）：以前手腕只「朝向」球、沒算距離，實測差 15～70 公分。
 // 現在：用擊球那一刻的姿勢反推整條手臂要改多少，拍面中心才剛好在球上；改的量在擊球前後慢慢加上去、退掉，揮拍本來的速度不變。
-const FACE_Y = 0.61 * 0.9; // 握把尾端到拍面中心（公尺）
+const RK = globalThis.__rk ?? 0.9, FACE_Y = 0.61 * RK, GUP = globalThis.__gup ?? 0.05, RKD = 0.61 * (0.9 - RK) + GUP; // RK＝球拍大小（0.9＝真實的 67 公分）；FACE_Y＝握把尾端到拍面中心（公尺）；GUP＝手往前握幾公尺（握把尾端露在手外面，2026-12-30 使用者：不會握在最後面）；RKD＝手到拍面比原本短多少，手和腳步要補回來
 // 握拍（2026-12-30 使用者：手腕亂擺）：原本球拍裝轉了 90 度，拍面和手掌垂直（像拿平底鍋），手腕怎麼算都會擰。
 // 真人握手式握拍：拍面和手掌平行，正手用手心那面打、反手用手背那面打。FACE_N＝手心那面朝的方向（手的座標）
 const FACE_N = RO() ? new THREE.Vector3(Math.sin(GRIP_ANGLE), 0, Math.cos(GRIP_ANGLE)) : new THREE.Vector3(0, -1, 0);
@@ -531,10 +531,10 @@ export class Rig {
     this.L1 = pRT.distanceTo(pRS); this.L2 = pRS.distanceTo(pRF); this.ankleY = pRF.y;
     this.armU = wp(this.b.rU).distanceTo(wp(this.b.rF)); this.armF = wp(this.b.rF).distanceTo(wp(this.b.rH)); // 上臂、前臂長（拍頭找球要用）
     racket.rotation.set(RO() ? 0 : Math.PI / 2, 0, Math.PI / 2); // 拍面和手掌平行（握手式握拍）
-    racket.scale.setScalar(0.9 / this.scale); // 拍子全長約 67 公分（真實尺寸）
+    racket.scale.setScalar(RK / this.scale);
     // 握手式握拍：握把斜斜穿過手掌（從小指下的掌根到食指根部），握把尾端在小指下面一點點、手握住握把下段
     // （原本握把從指關節直直伸出去，像捏著棍子的尾端，看起來握把很長）
-    const GA = GRIP_ANGLE, GS = 0.05; // 拍子和前臂的夾角（往拇指那側）、握把尾端往掌根移多少
+    const GA = GRIP_ANGLE, GS = 0.05 + GUP / this.scale; // 拍子和前臂的夾角（往拇指那側）、握把尾端往掌根移多少
     const holder = new THREE.Group(); holder.position.set(-0.06 + GS * Math.cos(GA), -0.015, -GS * Math.sin(GA)); holder.rotation.y = GA;
     holder.add(racket); this.holder = holder; this.racket = racket;
     if (this.v0) { const fix = new THREE.Group(); fix.rotation.y = Math.PI; fix.add(holder); this.b.rH.add(fix); } // 舊版手的座標轉 180°
@@ -615,7 +615,7 @@ export class Rig {
     if (sp && (a.lunge || netK) && a.contactP && LUNGE_KINDS.has(a.swingKind) && this.lungeFor !== a.swingT && d > -0.32 && d < 0.05) {
       this.lungeFor = a.swingT;
       const cx = a.contactP.x - p.x, cz = a.contactP.z - p.z, dist = Math.hypot(cx, cz) || 1;
-      const reach = clampN(dist - (a.swingKind === 'kill' || a.swingKind === 'bkill' ? 0.3 : 0.55), 0.4, a.swingKind === 'kill' || a.swingKind === 'bkill' ? 0.85 : 1.15); // 撲球最後一步大步跨、身體保持高
+      const reach = clampN(dist - (a.swingKind === 'kill' || a.swingKind === 'bkill' ? 0.3 : 0.55) + RKD, 0.4, a.swingKind === 'kill' || a.swingKind === 'bkill' ? 0.85 : 1.15); // 撲球最後一步大步跨、身體保持高
       this.step('R', p.x + (cx / dist) * reach, p.z + (cz / dist) * reach, t, Math.max(0.08, -0.03 - d), 0.1, Math.atan2(cx, cz));
       if (reach > 0.6 && !(a.swingKind === 'kill' || a.swingKind === 'bkill')) this.dragBack({ x: p.x + (cx / dist) * reach, z: p.z + (cz / dist) * reach }, p, t, Math.max(0.08, -0.03 - d), a.side);
       this.lungeHold = a.swingT + 0.42; // 打完才蹬回來
@@ -818,7 +818,7 @@ export class Rig {
         const ln = P0.lean, k = Math.min(1, jh / 0.25); if (jh > 0.05) P0.lean = ln * (1 - k) - 0.05 * k; /* 跳起來時上身比較直 */
         const at = dh < -0.004 && an.hitAt ? an.hitAt : a.pos, F = this.faceFK(P0), y0 = jh - P0.drop * this.scale - (this.xDrop || 0);
         const c = rotY(F.c.x, F.c.z, th), sh = rotY(F.sh.x, F.sh.z, th), B3 = new THREE.Vector3(cb.x - at.x, cb.y - y0, cb.z - at.z), e = B3.clone().sub(new THREE.Vector3(c.x, F.c.y, c.z)); // 球離「照原本動作」的拍面多遠
-        const S3 = new THREE.Vector3(e.x * 0.3, e.y < 0 ? e.y * 0.3 : 0, e.z * 0.3), r = B3.clone().sub(new THREE.Vector3(sh.x, F.sh.y, sh.z)).sub(S3), l = r.length(), LO = BENT_KINDS.has(hk) ? 0.72 : 0.93, HI = this.armU + this.armF + (HOP_KINDS.has(hk) ? 0.53 : 0.42); // 肩膀到球：太近就讓開、太遠就靠過去，其他交給手臂
+        const S3 = new THREE.Vector3(e.x * 0.3, e.y < 0 ? e.y * 0.3 : 0, e.z * 0.3), r = B3.clone().sub(new THREE.Vector3(sh.x, F.sh.y, sh.z)).sub(S3), l = r.length(), LO = (BENT_KINDS.has(hk) ? 0.72 : 0.93) - RKD, HI = this.armU + this.armF + (HOP_KINDS.has(hk) ? 0.53 : 0.42) - RKD; // 肩膀到球：太近就讓開、太遠就靠過去，其他交給手臂
         if (HOP_KINDS.has(hk)) { const hz = Math.hypot(r.x, r.z), m = hz > 0.45 ? 0.45 / hz : 1; S3.x += r.x * (1 - m); S3.z += r.z * (1 - m); const h2 = Math.min(hz, 0.45), need = r.y - Math.sqrt(HI * HI - h2 * h2); if (need > 0) S3.y += need; }
         else if (l > HI) S3.addScaledVector(r, (l - HI) / l); else if (l < LO) S3.addScaledVector(r, (l - LO) / Math.max(0.2, l));
         const hz = Math.hypot(S3.x, S3.z), cap = a.lunge || l < LO ? 0.42 : hk === 'bover' ? 0.4 : 0.3; if (hz > cap) { S3.x *= cap / hz; S3.z *= cap / hz; }
@@ -952,7 +952,7 @@ export class Rig {
       const el = Math.asin(clampN((F.sh.y - tgt.y) / Math.max(0.3, tgt.distanceTo(F.sh)), -1, 1)), room = Math.asin(clampN((at.y + F.sh.y - 0.1) / 1.0, 0, 1)); phi = clampN(phi, NETK.has(hk) ? -0.3 : 0, Math.max(0, Math.min(1.25, room) - el)); this.phi = phi; // 不要戳到地上
       const ax = YAXIS.clone().cross(f), T = { rU: C.rU.clone().applyAxisAngle(ax, phi), rF: C.rF.clone().applyAxisAngle(ax, phi), tw: C.tw || 0, wY: C.wY || 0, wZ: C.wZ || 0 };
       { // 手腕先扣住，最後一瞬間才放開；拍頭不要戳到地上
-        const ck = COCK[hk], wt = preOn ? 1 : clampN(-dh / Math.max(0.05, Math.min(0.1, H.d0)), 0, 1), low = c => at.y + F.sh.y + T.rU.y * this.armU + T.rF.y * this.armF + 0.62 * RACKET_AXIS.clone().applyQuaternion(handQ(T.rF, T.tw + ck[2] * c, T.wY + ck[0] * c, T.wZ + ck[1] * c)).y;
+        const ck = COCK[hk], wt = preOn ? 1 : clampN(-dh / Math.max(0.05, Math.min(0.1, H.d0)), 0, 1), low = c => at.y + F.sh.y + T.rU.y * this.armU + T.rF.y * this.armF + (0.62 - RKD) * RACKET_AXIS.clone().applyQuaternion(handQ(T.rF, T.tw + ck[2] * c, T.wY + ck[0] * c, T.wZ + ck[1] * c)).y;
         let c = wt * (2 - wt); if (low(c) < 0.1) { let a0 = 0, b0 = c; for (let i = 0; i < 5; i++) { const m = (a0 + b0) / 2; if (low(m) < 0.1) b0 = m; else a0 = m; } c = a0; }
         T.tw += ck[2] * c; T.wY += ck[0] * c; T.wZ += ck[1] * c;
       }
@@ -964,7 +964,7 @@ export class Rig {
         const at = { x: rootPos.x + (px - rootPos.x) * near, y: rootPos.y + (py - rootPos.y) * near, z: rootPos.z + (pz - rootPos.z) * near }; if (d >= 0) { H.xDone = true; P0.lean = pose.lean; P0.yaw = pose.yaw; P0.tilt = pose.tilt; }
         const g = rotY(cb.x - at.x, cb.z - at.z, -th), F1 = d >= 0 ? this.faceFK(P0) : F, tgt = new THREE.Vector3(g.x, cb.y - at.y, g.z);
         const R = this.armU + this.armF + 0.52, dl = tgt.distanceTo(F1.sh); if (dl > R) tgt.sub(F1.sh).multiplyScalar(R / dl).add(F1.sh);
-        const bent = BENT_KINDS.has(kind) || (!PHI[kind] && dl < 0.88); // 球離身體很近（撲球、發球）：手肘自然彎著打，不要硬伸直把手腕折掉
+        const bent = BENT_KINDS.has(kind) || (!PHI[kind] && dl < 0.88 - RKD); // 球離身體很近（撲球、發球）：手肘自然彎著打，不要硬伸直把手腕折掉
         const up = OUT_UP[kind], o = a.outV && d >= 0 && !NETK.has(kind) ? a.outV : { x: 0, y: Math.sin(up), z: -Math.cos(up) * a.side }, q = rotY(o.x, o.z, -th);
         H.x = this.solveArm(P0, F1.sh, tgt, new THREE.Vector3(q.x, o.y, q.z).normalize(), H.x, bent, false, BACK.has(kind) ? -1 : 1); if (d >= 0 && !BENT_KINDS.has(kind)) { /* 擊球那一格：拍面還偏很多就從頭重算一次，挑比較正的 */ const N = new THREE.Vector3(q.x, o.y, q.z).normalize(), sc = x => { const r = this.armFK(armDelta(P0, x, 1), F1.sh); return r.c.distanceTo(tgt) * 10 + 1 - r.n.dot(N) * (BACK.has(kind) ? -1 : 1); }; for (const x0 of [null, [0, 0, 0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 0, 0, -1, 0, 0]]) { if (sc(H.x) < 0.1) break; const y = this.solveArm(P0, F1.sh, tgt, N, x0, bent, false, BACK.has(kind) ? -1 : 1); if (sc(y) < sc(H.x) - 0.05) H.x = y; } } { const Q = armDelta(P0, H.x, 1); H.flex = Q.rU.angleTo(Q.rF); } H.res = this.armFK(armDelta(P0, H.x, 1), F1.sh).c.distanceTo(tgt); H.far = dl - R; // 測試用：反推剩多少、球比手臂長多少
       }
