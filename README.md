@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.16
+- 版本：1.48.17
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -33,6 +33,7 @@
 - 吊球、切球（`src/strokes_data.js` 的 DROP、`src/character.js`）：量骨架的角度再修改。「Vorhand Überkopf Drop (5)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=GXjWemDLJO0
 - 反手勾對角收拍（`src/character.js`）：量骨架的角度再修改。「羽球小教室-反手拍勾對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=dmSvLV8I8FA
 - 左後場反手的轉身和跨步（`src/footwork.js`）：量骨架的步序、時間、轉身角度再修改。「羽球小教室-後場反拍對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=pKJs97N0XPE
+- 左後場反手的步序、轉身快慢、跑動時的拿拍（`src/footwork.js`、`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Badminton Insight https://www.youtube.com/watch?v=8QMCAK3O7FU 、小圆子羽毛球 https://www.youtube.com/watch?v=kafyROtdvTc ，經作者同意使用（不是創用 CC，要用請自己問作者）
 - 反手撲球（`src/character.js`）：量骨架的角度再修改。作者 Shuttle Life，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=HzvG0Pdzwmg
 - 背後擊球（`src/character.js`）：量骨架的角度再修改。作者 shuttler studio，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=-VwTahEl8Jo
 - 胯下擊球（`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Sweet Spot Badminton，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=YJ8BNsu1xRQ

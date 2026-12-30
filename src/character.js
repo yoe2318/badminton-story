@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14816';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14817';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -221,6 +221,7 @@ if (V14811()) {
 //   反手高遠：黃嘉欣羽球小教室「反手後場長球」UW0ed-ymbKo（CC BY）；撲球：黃嘉欣「正手撲球及發力」PxzCYLpvhg8（經作者同意）；反手發球：黃嘉欣「反手發球」TZMJ6YBIri8（CC BY）；正手發高遠：KNSU「Hoher Aufschlag (1)」q8kLjvW1Nb4（CC BY）
 // 重點：反手高遠準備時背對網、擊球時轉成右肩對網，打完手臂很快停住往前收；撲球手肘先在胸前、拍子倒到頭後面，最後一瞬間前臂甩出去，左手往後張開
 const V14813 = () => !(RO() || globalThis.__v14812);
+const V17 = () => !(RO() || globalThis.__v14816);
 const V14815 = () => !(RO() || globalThis.__v14814);
 const DROPS = new Set(['fastdrop', 'slowdrop', 'slicedrop']);
 const V14814 = () => !(RO() || globalThis.__v14813);
@@ -593,6 +594,7 @@ const twPron = (rU, rF, psi) => { const g = rU.clone().negate().addScaledVector(
 const PRON = { OVER: [-0.25, -1.2], RTH: [-0.25, -1.2], KILL: [0.8, 0], BKILL: [-1.0, 0] }; // 撲球：手心（反手＝手背）先朝網
 // 收拍：從擊球那一刻的姿勢 → 經過 M → 收到 E，停到 hold，end 之前放下來。rd＝拍頭朝哪（身體座標：x 正＝左手邊、y 上、z 往網）
 const fk = (rU, rF, rd, wY, wZ) => { const o = { rU: V(...rU), rF: V(...rF), wY, wZ }; o.tw = twTo(o.rF, wY, wZ, V(...rd)); return o; };
+const BCARRY = { ...KINDS.bover.prep, lU: V(0.39, -0.9, -0.18), lF: V(-0.2, -0.75, 0.62), lean: 0.12, yaw: 0, drop: 0.1, ...fk([-0.12, -0.92, 0.36], [0.05, 0.12, 0.99], [0.12, 0.9, 0.42], 0.1, 0.1) }; // 影片骨架（kafyROtdvTc、8QMCAK3O7FU，經作者同意）：手肘彎約 75 度
 const FIN = RO() ? {} : {
   // 挑球：手肘彎起來、手收到臉前，球拍越過頭收到左肩後上方，停一下（教練影片 53.7～54.1 秒）
   lift: { M: fk([-0.2, 0.05, 0.97], [-0.15, 0.7, 0.7], [-0.1, 0.95, 0.3], -0.1, 0.25), E: fk([-0.05, 0.3, 0.95], [0.22, 0.92, -0.32], [0.5, 0.6, -0.62], 0, 0.1), tE: 0.26, hold: 0.5, end: 0.85 },
@@ -943,7 +945,8 @@ export class Rig {
     else if (an.alert > 0) base = mixPose(base, an.mode === 'def' ? DEFENSE : an.mode === 'net' ? NETUP : ALERT, an.alert);
     if (!RO() && !an.stance) base = { ...base, drop: base.drop + (0.08 + (an.mode === 'def' ? 0.11 : 0.05) * (an.alert || 0)) * (1 - 0.8 * Math.min(1, speed / 1.8)) }; /* 跑起來就抬回來，不要蹲著跑 */ /* 腳張越開蹲越低：膝蓋才會彎（不是劈腿） */ // 重心再低一點；預期殺球蹲更低
     const antic = an.antic || 0, aKind = an.planKind;
-    let from = antic > 0 && KINDS[aKind] ? mixPose(base, KINDS[aKind].prep, antic) : base;
+    let kp = KINDS[aKind] && KINDS[aKind].prep; if (V17() && aKind === 'bover' && an.tPlan != null) kp = mixPose(BCARRY, kp, smooth(clampN((0.42 - an.tPlan) / 0.2, 0, 1))); // 反手後場：跑的時候手肘彎著、拍頭朝上，快打到才抬肘沉拍
+    let from = antic > 0 && kp ? mixPose(base, kp, antic) : base;
     if (!RO() && !globalThis.__noFlow && antic > 0 && LUNGE_KINDS.has(aKind) && a.fw) { // 身體前傾、蹲低跟著跨出去的那隻腳一起做，不要腳還在後面重心就先往前
       const lm = a.fw.moves.find(m => m.lunge), g = lm ? smooth(clampN((t - lm.t0 + 0.06) / (lm.dur * 0.8), 0, 1)) : 1;
       if (g < 1) from = { ...from, lean: base.lean + (from.lean - base.lean) * g, drop: base.drop + (from.drop - base.drop) * g };
