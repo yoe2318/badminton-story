@@ -56,7 +56,7 @@ export function planMove(a, S, o) {
       else add('L', { lat: -0.28 + rel.lat * 0.2, fwd: 0.08 + rel.fwd * 0.2 }, 0.25, 0.16, 0.05, 0.6);
       add('R', lungeFoot(), 1, 0.29, 0.13, 0.85, !o.kill);
     }
-  } else if (rear && dist > 1.6 && o.chase) {
+  } else if (rear && dist > 1.6 && (o.chase || (V16() && o.stroke === 'bover' && o.tHit != null && dist > (o.tHit - 0.03 - o.tStart) * 3.3))) { // 趕不上（例如從網前衝回左後角）：轉身交叉大步跑，不是小碎步
     // 轉身跑：前面沒打到、球從頭上過去 —— 先蹬地轉身，左右腳交叉大步跑向後場，最後一步踩定再揮
     const bk = o.stroke === 'bover', Y = bk ? 2.3 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
     const px = -uf, pz = ul; // 跟跑步方向垂直（交叉步左右偏移用）
@@ -76,7 +76,11 @@ export function planMove(a, S, o) {
     }
     moves.forEach(m => { m.run = true; }); // 衝刺：步子比平常快（2026-12-24 使用者：跑快一點）
   } else if (rear) {
-    if (o.stroke === 'bover') { // 反手後場：左腳轉身、背對網 → 右腳大步跨到角落
+    if (o.stroke === 'bover' && V16()) { // 影片骨架（黃嘉欣「後場反拍對角」pKJs97N0XPE，CC BY，104～121 秒）：左腳原地當軸轉身（約 0.17 秒就轉到側面）→ 右腳從身體前面跨一大步到角落，踩下去的同時擊球。路遠：中間多跑右、左兩步
+      add('L', { lat: -0.2 + rel.lat * 0.1, fwd: rel.fwd * 0.1 - 0.04 }, 0.12, 0.17, 0.05, 1.35);
+      if (dist > 1.75) { add('R', at2(0.42, 0.3, 'R'), 0.4, 0.2, 0.1, 1.7); add('L', at2(0.62, 0.25, 'L'), 0.62, 0.18, 0.08, 1.8); }
+      add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.3, 0.12, 1.9, true);
+    } else if (o.stroke === 'bover') { // 反手後場：左腳轉身、背對網 → 右腳大步跨到角落
       add('L', { lat: -0.25 + rel.lat * 0.25, fwd: rel.fwd * 0.25 }, 0.25, 0.18, 0.06, 1.4);
       if (dist > 1.8) add('R', stance('R', 0.62), 0.62, 0.22, 0.1, 2.3);
       add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.26, 0.1, 2.3, true);
@@ -101,6 +105,9 @@ export function planMove(a, S, o) {
         }
         }
       }
+    } else if (V16() && dist > 1.3) { // 影片骨架（黃嘉欣「3 號點與 4 號點腳步跑法」GjTi9-1PIIQ，CC BY，46 秒、86 秒）：右腳先蹬過來靠到左腳旁邊、身體同時轉側 → 左腳往左後 → 右腳踩定、側身約 85°。路遠就多一組
+      const n = Math.max(1, Math.round((dist - 0.6) / 1.5)), N = 2 * n + 1, w = i => (i === 1 ? 0.75 : i === N ? 1.15 : 1); let T = 0, c = 0; for (let i = 1; i <= N; i++) T += w(i);
+      for (let i = 1; i <= N; i++) { c += w(i); const f = c / T, ft = i % 2 ? 'R' : 'L', k = i === N; add(ft, k ? { lat: rel.lat - 0.08, fwd: rel.fwd - 0.36 } : at2(f, i === 1 ? 0.2 : 0.3, ft), Math.min(1, f), k ? 0.24 : i === 1 ? 0.21 : 0.19, i === 1 ? 0.1 : 0.09, i === 1 ? -0.75 : k ? -1.48 : -1.35, false, k ? 0.2 : 0); }
     } else if (!PO()) { // 影片（左後場頭頂）：左腳小步 → 右腳往左後大步踩定、側身約 75°；路遠就先多一組
       const n = Math.max(1, Math.round(dist / 1.25)), N = 2 * n; let c = 0; const T = n * 2;
       for (let i = 1; i <= N; i++) { c += i % 2 ? 0.8 : 1.2; const f = c / T, ft = i % 2 ? 'L' : 'R', k = i === N; add(ft, k ? { lat: rel.lat - 0.12, fwd: rel.fwd - 0.36 } : at2(f, 0.3, ft), Math.min(1, f), k ? 0.24 : 0.19, 0.09, i === 1 ? -0.7 : -1.2, false, k ? 0.2 : 0); }
@@ -143,12 +150,13 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
   if (dist < 0.35) return null;
   const moves = [];
   let frac = 0;
+  const bv = V16() && a.swingKind === 'bover' && afterLunge && Math.abs(tStart - (a.swingT ?? -9)) < 0.6; // 反手打完
   const ov = ['over', 'rth', 'bover'].includes(a.swingKind) && Math.abs(tStart - (a.swingT ?? -9)) < 0.5;
-  if (!PO() && Math.abs(rel.fwd) > Math.abs(rel.lat) * 0.8 && dist > 0.6) { // 影片：前後回位是兩腳輪流跑（不是並步）。打完網前：右腳先往後大步蹬回；打完後場：兩腳剛交換、右腳在前，左腳先往前
-    const n = Math.max(2, Math.round((dist + (afterLunge ? 0.2 : 0)) / 0.55)), ul = rel.lat / dist, uf = rel.fwd / dist; let ft = afterLunge ? 'R' : ov ? 'L' : rel.fwd > 0 ? 'R' : 'L';
+  if (!PO() && (bv || Math.abs(rel.fwd) > Math.abs(rel.lat) * 0.8) && dist > 0.6) { // 影片：前後回位是兩腳輪流跑（不是並步）。打完網前：右腳先往後大步蹬回；打完後場：兩腳剛交換、右腳在前，左腳先往前
+    const n = Math.max(2, Math.round((dist + (afterLunge ? 0.2 : 0)) / 0.55)), ul = rel.lat / dist, uf = rel.fwd / dist; let ft = bv ? 'L' : afterLunge ? 'R' : ov ? 'L' : rel.fwd > 0 ? 'R' : 'L';
     for (let i = 1; i <= n; i++) {
       const f0 = afterLunge ? Math.min(0.35 / dist, 1 / n) : 1 / n, f = f0 + (1 - f0) * (i - 1) / (n - 1), k = i >= n - 1, sd = ft === 'R' ? 0.2 : -0.2, ld = k ? 0 : 0.28, g = k ? 1 : f; // 最後兩步：兩腳在位置上張開站好
-      moves.push({ foot: ft, to: W(rel.lat * g + ul * ld + sd * (k ? 1 : 0.6), rel.fwd * g + uf * ld + (ft === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: (i === 1 && afterLunge ? 0.24 : 0.165) * pace, lift: 0.08, yaw: 0 });
+      moves.push({ foot: ft, to: W(rel.lat * g + ul * ld + sd * (k ? 1 : 0.6), rel.fwd * g + uf * ld + (ft === 'R' ? 0.04 : -0.04)), body: W(rel.lat * f, rel.fwd * f), dur: (i === 1 && afterLunge ? 0.24 : 0.165) * pace, lift: 0.08, yaw: bv && i === 1 ? 0.75 : 0 }); // 反手（影片）：左腳先收到右腳旁邊、身體轉回來，再往中間跑
       ft = ft === 'R' ? 'L' : 'R';
     }
     const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1); if (fw) fw.recover = true; return fw;
@@ -206,6 +214,7 @@ export function planJumpFollow(a, target, tStart, fall) {
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
 const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const V16 = () => !(RO() || globalThis.__v14815); // 測試用：1.48.16 照影片骨架改左後場之前
 const PO = () => FO() || !!globalThis.__paoOld; // 測試用：2026-12-30 照包建邦影片（作者同意）改兩點步伐之前
 const FO = () => !!globalThis.__fwOld || RO(); // 測試用：2026-12-30 照影片骨架改步伐之前
 const LUNGE_LEG = 0.57; // 跨步落地時，前腳至少在身體前面多遠（公尺）

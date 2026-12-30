@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14815';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14815';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14815';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14815';
-import * as DYE from './dye.js?v=14815';
-import * as ACCS from './acc.js?v=14815';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14815';
-import { buildArena } from './arena.js?v=14815';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14815';
-import * as TN from './tourney.js?v=14815';
-import { drawBracket, matchAt } from './bracket.js?v=14815';
-import * as GR from './growth.js?v=14815';
-import * as CR from './career.js?v=14815';
-import * as AC from './achieve.js?v=14815';
-import * as SH from './shop.js?v=14815';
-import * as SK from './skill.js?v=14815';
-import * as DY from './daily.js?v=14815';
-import * as N from './net.js?v=14815';
-import * as NL from './netload.js?v=14815';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14815';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14816';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14816';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14816';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=14816';
+import * as DYE from './dye.js?v=14816';
+import * as ACCS from './acc.js?v=14816';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14816';
+import { buildArena } from './arena.js?v=14816';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14816';
+import * as TN from './tourney.js?v=14816';
+import { drawBracket, matchAt } from './bracket.js?v=14816';
+import * as GR from './growth.js?v=14816';
+import * as CR from './career.js?v=14816';
+import * as AC from './achieve.js?v=14816';
+import * as SH from './shop.js?v=14816';
+import * as SK from './skill.js?v=14816';
+import * as DY from './daily.js?v=14816';
+import * as N from './net.js?v=14816';
+import * as NL from './netload.js?v=14816';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14816';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -575,6 +575,7 @@ function strokeOf(a, p) {
   return lat >= 0 ? 'under' : 'bunder';
 }
 // 要站哪裡：球在右邊用正手、在左邊用反手（選比較近的）；頭上的球盡量用正手或頭頂
+const NEEDT = globalThis.__nt || 0.4; // 繞頭：起步加舉拍要的時間
 function standFor(a, c) {
   if (c.y > 1.55 && c.y < 2.95 && Math.abs(c.z) < 2.3 && c.kind === 'mid') { // 撲球：往球的方向衝一步、拍子伸出去搆得到就好（不用跑到球下面）
     const dx = a.pos.x - c.x, dz = a.pos.z - c.z, d = Math.hypot(dx, dz) || 1, keep = Math.min(d, 0.95);
@@ -591,6 +592,10 @@ function standFor(a, c) {
   // 來得及嗎：起動 0.2 秒＋平均約 3 m/s
   const tAvail = c.t !== undefined ? c.t - simT : 9, can = d => 0.2 + d / 3.0 <= tAvail;
   if (over) {
+    if (!globalThis.__rhythmOld && !globalThis.__v14815 && !dbl() && c.x * s < -0.9 && Math.abs(c.z) > 3.4) { // 左後角（2026-12-31 使用者：都沒看到他轉身用反手打）：影片裡繞過去用正手，從起步到打到約 1.3 秒。來得及才繞，來不及就轉身反手
+      const D = p => Math.hypot(p.x - a.pos.x, p.z - a.pos.z), R1 = mk(-0.35), Bk = mk(-0.72), ok = p => NEEDT + D(p) / (globalThis.__nv || 3.0) <= tAvail;
+      if (ok(F)) return F; if (ok(R1)) return R1; return Bk;
+    }
     if (!globalThis.__rhythmOld && !globalThis.__noFlow) { // 有時間就一定用正手：先看跑不跑得到，不比哪邊近（2026-12-30 使用者：時間很多還在原地等、用反手）
       const ok = p => 0.2 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) / 3.6 <= tAvail, R1 = mk(-0.35);
       if (ok(F)) return F; if (ok(R1)) return R1;
@@ -1861,7 +1866,7 @@ function updateAnim(a) {
   const killPl = a.plan && a.plan.kind === 'mid' && a.plan.y > 1.55 && Math.abs(a.plan.z) < 2.3;
   an.planKind = an.tPlan !== null && a.stand ? (killPl ? (relOf({ pos: a.stand, side: a.side }, a.plan).lat >= -0.15 ? 'kill' : 'bkill') : strokeOf({ pos: a.stand, side: a.side }, a.plan)) : null;
   const overK = an.planKind === 'over' || an.planKind === 'rth' || an.planKind === 'bover';
-  an.antic = an.tPlan !== null && an.tPlan > -0.35 ? clamp(((killPl ? 1.0 : a.chase ? 0.45 : overK ? 0.8 : 0.48) - an.tPlan) / (overK && !a.chase ? 0.45 : 0.3), 0, 1) : 0; // 撲球早一點舉拍；頭頂球邊退邊側身引拍（影片比對：真人一退就側身舉拍）
+  an.antic = an.tPlan !== null && an.tPlan > -0.35 ? clamp(((killPl ? 1.0 : a.chase ? 0.45 : overK ? (globalThis.__v14815 || globalThis.__rhythmOld || an.planKind === 'bover' ? 0.8 : 1.2) : 0.48) - an.tPlan) / (overK && !a.chase ? 0.45 : 0.3), 0, 1) : 0; // 撲球早一點舉拍；頭頂球邊退邊側身引拍（影片比對：真人一退就側身舉拍）
   an.relax = (an.relax || 0) + ((a.fw && a.fw.recover && !a.plan ? (globalThis.__rhythmOld ? 1 : 0.35) : 0) - (an.relax || 0)) * 0.08; // 回位：新版拍子還是舉著（只放鬆一點） // 回位時放鬆（慢慢變）
   an.jumpProg = jumpOf(a).prog;
   an.stance = phase === 'serve' ? (a === serverActor ? (a.serveType === 'lserve' ? 'F' : 'B') : 'R') : null;
