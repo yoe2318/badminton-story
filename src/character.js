@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1487';
+import { STROKES, JUMP, CLEAR, SMASH } from './strokes_data.js?v=1488';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -370,6 +370,11 @@ function swingPose(kind, d, from, lunge, start) {
     const m = 0.55 + h; // 跨步打完：先蹬回來再回準備
     if (back) return d < m ? mixPose(K.follow, back, smooth((d - 0.32 - h) / (m - 0.32 - h))) : mixPose(back, READY, smooth((d - m) / (end - m)));
     return mixPose(K.follow, READY, smooth((d - 0.32 - h) / (end - 0.32 - h)));
+  }
+  if (start && K.drop && !globalThis.__v1487) { // 頭頂球：等球的時間拿來轉身、沉拍，最後固定 0.13 秒往前揮（高遠、殺球、跳殺一樣快）
+    const T = Math.min(0.13, -start.d); if (d < start.d) return start.pose;
+    if (start.d < -0.17) return d < -T ? mixPose(start.pose, K.drop, smooth((d - start.d) / (-T - start.d))) : mixPose(K.drop, K.hit, ((d + T) / T) ** 1.7);
+    return mixPose(start.pose, K.hit, ((d - start.d) / -start.d) ** 1.7);
   }
   if (start) return d < start.d ? start.pose : mixPose(start.pose, K.hit, ((d - start.d) / -start.d) ** 1.4);
   const load = K.drop || K.prep, t2 = K.drop ? -0.15 : -0.22, t1 = K.drop ? -0.32 : t2, t0 = K.drop ? -0.62 : -0.52;
@@ -795,8 +800,8 @@ export class Rig {
     const d = t - a.swingT, kind = a.swingKind || 'over';
     const lg = (!!a.lunge || kind === 'net' || kind === 'bnet') && LUNGE_KINDS.has(kind);
     // 發力順序：腿和身體先轉（早 0.06 秒），手臂跟著，手腕最後（晚 0.03 秒）
-    if (this.swT === undefined || Math.abs(a.swingT - this.swT) > 0.12) this.sw0 = d > -0.3 && d < 0 && this.lastPose ? { d, pose: this.lastPose } : null; // 新的一拍、剩不到 0.3 秒就擊球（玩家滑的那一刻）：從當下的姿勢接
-    this.swT = a.swingT;
+    if (this.swT === undefined || Math.abs(a.swingT - this.swT) > 0.12 || (a.swRe !== this.swRe && d < 0)) this.sw0 = d > -0.3 && d < 0 && this.lastPose ? { d, pose: this.lastPose } : null; // 新的一拍、剩不到 0.3 秒就擊球（玩家滑的那一刻）：從當下的姿勢接
+    this.swT = a.swingT; this.swRe = a.swRe;
     const s0 = this.sw0, real = s0 || trackOf(kind), body = real ? d : d + 0.06; // 真人動作本來就有「腿、身體、手」的先後，不用再錯開
     const spArm = swingPose(kind, d, from, lg, s0), spBody = swingPose(kind, body, from, lg, s0), spWrist = swingPose(kind, real || !RO() ? d : d - 0.03, from, lg, s0);
     const sp = spArm || spBody;

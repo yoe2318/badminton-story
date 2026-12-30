@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1487';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1487';
-import { attachGesture, chargeOf } from './gesture.js?v=1487';
-import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1487';
-import * as DYE from './dye.js?v=1487';
-import * as ACCS from './acc.js?v=1487';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1487';
-import { buildArena } from './arena.js?v=1487';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1487';
-import * as TN from './tourney.js?v=1487';
-import { drawBracket, matchAt } from './bracket.js?v=1487';
-import * as GR from './growth.js?v=1487';
-import * as CR from './career.js?v=1487';
-import * as AC from './achieve.js?v=1487';
-import * as SH from './shop.js?v=1487';
-import * as SK from './skill.js?v=1487';
-import * as DY from './daily.js?v=1487';
-import * as N from './net.js?v=1487';
-import * as NL from './netload.js?v=1487';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1487';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1488';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1488';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=1488';
+import { loadVRM, Rig, DIVE_LEN, disposeVRM, hopH } from './character.js?v=1488';
+import * as DYE from './dye.js?v=1488';
+import * as ACCS from './acc.js?v=1488';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=1488';
+import { buildArena } from './arena.js?v=1488';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1488';
+import * as TN from './tourney.js?v=1488';
+import { drawBracket, matchAt } from './bracket.js?v=1488';
+import * as GR from './growth.js?v=1488';
+import * as CR from './career.js?v=1488';
+import * as AC from './achieve.js?v=1488';
+import * as SH from './shop.js?v=1488';
+import * as SK from './skill.js?v=1488';
+import * as DY from './daily.js?v=1488';
+import * as N from './net.js?v=1488';
+import * as NL from './netload.js?v=1488';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1488';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -566,7 +566,8 @@ function singlesBase(a, key, land) {
   return { x: clamp(land.x * k, -0.6, 0.6), z: a.side * (BASE_DEPTH[key] ?? 3.3) };
 }
 function strokeOf(a, p) {
-  const { lat } = relOf(a, p);
+  let { lat } = relOf(a, p);
+  if (!v87() && p.y < 1.7 && Math.abs(p.z) < 2.8 && a.plan && a.stand && Math.abs(a.stand.lat || 0) < 0.8 && Math.abs(lat) < 0.45 && Math.abs(a.plan.z) < 2.8 && lat * a.stand.lat < 0) lat = a.stand.lat; // 網前：人還沒跑到位就滑，也照原本打算的正手／反手打，不臨時換手
   // 雙打後場：左後場也盡量繞頭頂用正手殺（力量大、看得清楚、殺完馬上往前），真的太偏才用反手
   if (p.y >= 2.2) return lat >= -0.15 ? 'over' : lat >= (dbl() ? -0.95 : -0.6) ? 'rth' : 'bover';
   if (p.y < 1.7 && Math.abs(p.z) < 2.8) return lat >= 0 ? 'net' : 'bnet'; // 網前
@@ -600,6 +601,9 @@ function standFor(a, c) {
     return Bo;                                    // 來不及繞過去：反手頭頂（背對網）
   }
   if (!globalThis.__rhythmOld && !globalThis.__noFlow && low && Math.abs(c.z) > 3.4 && tAvail > 0.75 && 0.2 + dF / 3.6 <= tAvail) return F; // 後場低球、時間夠：繞過去用正手
+  if (!v87() && low && Math.abs(c.z) < 2.8) { // 網前：看球在場地哪一邊。左半邊用反手、右半邊用正手（2026-12-30 使用者：左後場打完往前接左前場，應該是反手）
+    const cx = c.x * s; if (cx < -0.3 && (can(dB) || dB <= dF + 0.7)) return B; if (cx > 0.3 && (can(dF) || dF <= dB + 0.7)) return F;
+  }
   if (can(dF) && dF <= dB + 0.4) return F;
   return can(dB) || dB < dF ? B : F;
 }
@@ -1134,7 +1138,7 @@ function aiTryHit(a) {
   hit(a, t.key, { toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
 
-function humanSwing(g) {
+function humanSwing(g, early) {
   if (phase === 'break' || simT < me.coolUntil) return;
   me.coolUntil = simT + 0.3;
   if (phase === 'serve' && serverActor === me && !settings.demo) {
@@ -1186,12 +1190,60 @@ function humanSwing(g) {
     if (q1 && q1.t <= 0.32 && reachOf(me, q1).ok) { pending.y0 = q0.y; pending.t = simT + q1.t; me.swingT = pending.t; }
     if (!q0 || q0.y <= TOP) me.jumpH = 0; // 沒有先下拉再上滑（跳殺），腳就不離地
   }
+  if (!v87() && !waitKill && k0 !== 'kill' && ['over', 'rth', 'bover'].includes(me.swingKind)) planOver(k0, early);
   if (!waitKill && !globalThis.__rhythmOld) { // 球還會再飛 0.05～0.18 秒才打到：手臂要對準「那時候」的球，不是現在的球（以前擊球那一刻會跳一下）
     const q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.5).pts.find(q => simT + q.t >= pending.t);
     if (q) { me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = q.y < 2.2 && Math.hypot(q.x - me.pos.x, q.z - me.pos.z) > 0.8; }
   }
   if (online() && me.jumpH > 0) N.send('pre', { slot: me.slot, pn: NETM.pn, t: N.hostNow(), rise: me.jumpRise, jumpH: me.jumpH });
   netSendSk();
+}
+
+// 頭上的球（2026-12-30 使用者：為甚麼不是我手指滑的時候就打）：手指一往上滑就開始揮、放開後最多約 0.12 秒擊球。
+// 球要掉到拍子搆得到的高度才打（HIT_Y），差的那一點時間讓球稍微掉快一些（pending.warp），不讓人空等
+const v87 = () => globalThis.__rhythmOld || globalThis.__v1487;
+let earlyUsed = false;
+const HIT_J = 2.7; // 跳殺：跳起來打得到的高度
+const zoneOf = y => (y >= TOP_Y ? 'top' : y >= 2.2 ? 'high' : y >= 1.0 ? 'mid' : 'low');
+const ptAt = (pts, t) => pts.find(q => q.t >= t) || pts[pts.length - 1];
+function setContact(w, R, q) { // w＝照原本的速度還要多久、R＝實際幾秒後打
+  pending.t = simT + R; pending.warp = w / R; me.swingT = me.jumpT = pending.t; me.swRe = (me.swRe || 0) + 1;
+  me.contactP = { x: q.x, y: q.y, z: q.z }; me.lungeAt = relOf(me, q); me.lunge = false;
+}
+function planOver(k0, early) {
+  const j = k0 === 'jumpsmash', pts = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.7).pts, top = TOP + me.jumpH + (st(me).hang ? 0.1 : 0);
+  const min = j ? 0.18 : early ? 0.1 : Math.min(0.1, pending.t - simT), y0 = ptAt(pts, 0.08).y;
+  pending.over = shuttle.p.y >= 2.2; pending.y0 = Math.max(y0, 2.2);
+  if (!early && y0 > top) { pending.y0 = undefined; return; } // 球還太高就滑：照舊揮空
+  const q = pts.find(q => q.t >= min && (q.vy >= 0 ? false : q.y <= (j ? HIT_J : HIT_Y))) || ptAt(pts, min), w = q.t;
+  if (!reachOf(me, q).ok) { if (!pending.over || !reachOf(me, ptAt(pts, min)).ok) return; }
+  const cap = early ? 0.2 : 0.1, R = Math.max(min, w <= cap ? w : cap + (w - cap) * (early ? 0.5 : 0.25));
+  if (early) { pending.early = 1; pending.pts = pts; pending.t0 = simT; }
+  if (!j) me.jumpH = 0;
+  setContact(w, R, q); pending.wT = w; me.jumpRise = Math.max(0.05, j ? 0.18 : R);
+}
+// 手指還在滑：已經看得出是往上、球也快到了，就先開始揮
+function tryEarly(pts) {
+  if (v87() || hiOld() || settings.demo || drill || phase !== 'rally' || pending || simT < me.coolUntil || pts.length < 3) return;
+  const H = swipeCv.clientHeight, g = analyze(pts, swipeCv.getBoundingClientRect()), last = pts[pts.length - 1], p2 = pts[pts.length - 3];
+  if (g.type !== 'swipe' || g.dir !== 'up' || g.lenN < 0.07 || last.y > p2.y || !H) return;
+  if (shuttle.held || shuttle.lastHitter === me || !shuttle.lastHitter || shuttle.lastHitter.side === me.side || shuttle.p.z <= 0.02 || shuttle.netFault || shuttle.p.y < 2.2) return;
+  const f = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.7).pts, a = ptAt(f, 0.1), b = ptAt(f, 0.2), c = ptAt(f, g.crouch ? 0.18 : 0.1);
+  if (a.y < 2.2 || a.vy >= 0 || b.y > TOP + (g.crouch ? 0.4 : 0) || !['over', 'rth', 'bover'].includes(strokeOf(me, a))) return; // 太低的、還太高的：等手指放開照原本的方式判斷
+  if (Math.abs(a.z) < 2.6 && !g.crouch) return; // 網前撲球照原本的
+  if (!reachOf(me, { ...c, y: Math.min(c.y, TOP) }).ok) return;
+  humanSwing(g, 1); if (pending && pending.early) earlyUsed = true;
+}
+// 手指放開（g）或球已經到了（g＝null，用滑到現在的軌跡）：定下方向、力道、球種
+function endEarly(g) {
+  const P = pending, at = simT - P.t0, R0 = P.t - simT;
+  if (!g && swipePts && swipePts.length > 1) { g = analyze(swipePts, swipeCv.getBoundingClientRect()); if (g.type !== 'swipe') g = P.g; else if (g.dir === 'up') g = { ...g, depthFrac: clamp(g.depthFrac + Math.min(0.15, g.speedN * 0.05), 0.35, 1) }; } // 還在滑：把還沒滑完的那一點補上
+  if (g) P.g = P.k0 === 'jumpsmash' ? { ...g, crouch: true } : { ...g, crouch: false };
+  P.early = 0;
+  if (P.k0 === 'jumpsmash') return;
+  P.y0 = Math.max(2.2, Math.min(3.39, ptAt(P.pts, at + 0.08).y)); P.k0 = me.swKey = classify(P.g, zoneOf(P.y0), Math.abs(shuttle.p.z) < 2.6, P.y0);
+  const w = R0 * P.warp, R = Math.min(R0, w <= 0.1 ? w : 0.1 + (w - 0.1) * 0.25);
+  if (R0 - R > 0.008) setContact(w, Math.max(0.02, R), me.contactP);
 }
 
 // 球在打得到的範圍內就能打；擊球那一刻球的高度決定是哪一類球
@@ -1235,6 +1287,7 @@ function humanTryHit(sw) {
   const yK = sw.y0 ?? r.y, zoneK = yK >= TOP_Y ? 'top' : yK >= 2.2 ? 'high' : yK >= 1.0 ? 'mid' : 'low'; // 等球掉下來才打的：照滑的那一刻的高度決定球路（手感跟以前一樣）
   let key = classify(sw.g, zoneK, Math.abs(shuttle.p.z) < 2.6, yK); // 網前與否看球的位置（人可能還在跑）
   if (!fancy && ATTACK_KEYS.has(sw.k0) && me.jumpH > 0.05 && r.y >= 1.8) key = sw.k0; // 人在空中：照起跳時的殺球打
+  if (sw.over && !fancy && key === 'lift' && r.y >= 1.5) key = 'smash'; // 滑的時候球還在頭上：打出去就是殺球，不會因為晚了一點變成挑球
   if (jumped) key = r.y >= 1.5 ? 'jumpsmash' : 'drive'; // 起跳＝殺：球夠高就跳殺，太低就平快抽過去（絕不變挑球）
   if (!fancy && sw.k0 === 'kill' && r.y >= 1.3 && sw.g.dir === 'up') key = 'kill'; // 滑的那一刻球比網高＝撲球（不因為晚 0.05 秒變挑球）
   if (fancy) key = sw.g.dir === 'down' || sw.g.type === 'tap' ? (r.y < 1.0 ? 'net' : 'block') : 'lift'; // 花式只能救回去：放小球或挑高
@@ -1835,11 +1888,11 @@ function fixed() {
   }
   if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.fallbacks = (NETM.fallbacks || 0) + 1; NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
   const pPrev = { ...shuttle.p };
-  if (!netHold()) ballStep();
+  if (!netHold()) { ballStep(); if (pending && pending.warp > 1) for (pending.acc = (pending.acc || 0) + pending.warp - 1; pending.acc >= 1; pending.acc--) ballStep(); }
   moveActors();
   if (simT >= (replanAt || 0)) { replanAt = simT + 0.08; for (const a of actors) replanKill(a); chaseMissed(me); }
   for (const a of actors) if (auto(a) && a.plan && simT >= a.plan.t) aiTryHit(a);
-  if (pending && simT >= pending.t) { const p = pending; pending = null; humanTryHit(p); }
+  if (pending && simT >= pending.t) { if (pending.early) endEarly(null); const p = pending; pending = null; humanTryHit(p); }
   if (shuttle.p.y <= 0) {
     // 落點用內插算到碰地的那一瞬間（一格之內球還會水平移幾公分，鷹眼要準到毫米）
     const f = pPrev.y > 0 ? pPrev.y / (pPrev.y - shuttle.p.y) : 1;
@@ -2205,15 +2258,15 @@ let swipePts = null, swipeFade = 0;
 attachGesture(swipeCv, {
   onStart: () => {
     ensureAudio();
-    me.touching = true;
+    me.touching = true; earlyUsed = false;
     const r = reachInfo();
     me.prepKind = strokeOf(me, r ? shuttle.p : me.plan ? me.plan : { x: me.pos.x, y: 2.5, z: me.pos.z });
   },
   onMove: pts => {
-    if (!pts) { me.charge = 0; me.touching = false; return; } // 手勢被取消
-    swipePts = pts.slice(); swipeFade = 1; me.charge = chargeOf(pts, swipeCv.clientHeight);
+    if (!pts) { me.charge = 0; me.touching = false; if (pending && pending.early) endEarly(null); earlyUsed = false; return; } // 手勢被取消
+    swipePts = pts.slice(); swipeFade = 1; me.charge = chargeOf(pts, swipeCv.clientHeight); if (!earlyUsed) tryEarly(pts);
   },
-  onEnd: g => { me.charge = 0; me.touching = false; if (drill) { openHome('practice'); return; } if (!settings.demo && phase !== 'over') humanSwing(g); swipeFade = 1; },
+  onEnd: g => { me.charge = 0; me.touching = false; if (drill) { openHome('practice'); return; } if (earlyUsed) { earlyUsed = false; if (pending && pending.early) endEarly(g); swipeFade = 1; return; } if (!settings.demo && phase !== 'over') humanSwing(g); swipeFade = 1; },
 });
 function drawSwipe(rdt) {
   const w = swipeCv.clientWidth, h = swipeCv.clientHeight;
