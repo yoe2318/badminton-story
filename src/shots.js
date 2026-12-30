@@ -1,4 +1,4 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14818';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14819';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
@@ -53,6 +53,7 @@ export function predictContact(pts, side, t0, pos, react = 0.18, opt = {}) { // 
     for (const q of pts) {
       if (q.z * side <= 0.06 || q.z * side > 2.2 || q.y < 1.58 || q.y > 2.9) continue; // 撲球：拍子伸到網邊、比網高就能撲
       if (Math.hypot(q.vx, q.vz) > 12) break; // 殺球、平抽這種快球不算
+      if (opt.killFrom && t0 + q.t < opt.killFrom) continue; // 剛撲過：拍子還沒重新拉好，這時候撲不了
       const need = react + 0.12 + Math.max(0, Math.hypot(q.x - pos.x, q.z - pos.z) - 0.8) / 3.8; // 跟實際腳步的速度一致，不會算成來得及卻停在半路
       if (q.t < need) continue;
       if (q.y <= 2.1) return mk(q, 'mid'); // 撲球點：比網高一點最好打（教學：網上方約 30 cm、越早越好）

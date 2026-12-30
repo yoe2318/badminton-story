@@ -1,7 +1,7 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14818';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH } from './strokes_data.js?v=14819';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -308,6 +308,7 @@ if (!O15) { // 影片骨架（Fat guy is not fat anymore o-3CgkktuO4，經作者
   Object.assign(DV.SUPER, { rU: V(-0.2, 0.63, 0.75), rF: V(-0.1, 0.77, 0.63), lU: V(0.3, 0.5, 0.81), lF: V(0.2, 0.72, 0.66) });
   DV.KICK = { rT: V(-0.12, -0.45, 0.88), rS: V(-0.1, -0.98, 0.15), lT: V(0.12, -0.97, 0.2), lS: V(0.1, -0.99, -0.05) };
 }
+const O19 = typeof window !== 'undefined' && !!(window.__rhythmOld || window.__v14817 || window.__v14818); // 測試用：1.48.19 之前
 const O18 = typeof window !== 'undefined' && !!(window.__rhythmOld || window.__v14817); // 測試用：1.48.18 之前
 // 往前撲的起身（影片骨架，同一支 o-3CgkktuO4）：手撐直、胸口先抬起來 → 平板 → 屁股抬高、腳往前收 → 手還在地上、腳踩到身體下面 → 寬寬地蹲著 → 站起來（影片約 1.5 秒，遊戲快一倍）
 Object.assign(DV, {
@@ -318,6 +319,7 @@ Object.assign(DV, {
   SQUAT: { rU: V(-0.3, -0.75, 0.58), rF: V(-0.1, -0.2, 0.97), lU: V(0.45, -0.75, 0.48), lF: V(0.1, -0.3, 0.95), rT: V(-0.45, 0.4, 0.8), rS: V(-0.15, -0.75, 0.64), lT: V(0.45, 0.4, 0.8), lS: V(0.15, -0.75, 0.64) },
 });
 for (const k of ['COBRA', 'PLANK', 'PIKE', 'GATHER', 'SQUAT']) for (const n in DV[k]) DV[k][n].normalize();
+DV.STAND = { rT: V(-0.24, -0.82, 0.5).normalize(), rS: V(-0.12, -0.9, -0.38).normalize(), lT: V(0.24, -0.82, 0.5).normalize(), lS: V(0.12, -0.9, -0.38).normalize() }; // 起身最後：直接接到膝蓋微彎的準備姿勢（以前先站直又蹲下去）
 const DIVE_KEYS = !O18 ? [
   { t: 0, p: 0.35, l: -0.12, f: 0.08, A: 'REACH', L: 'LAUNCH' },
   { t: 0.1, p: 1.0, l: 0.22, f: 0.4, A: 'SUPER', L: 'KICK' },
@@ -330,7 +332,7 @@ const DIVE_KEYS = !O18 ? [
   { t: 0.95, p: 1.92, l: 0.82, f: 1, A: 'PIKE', L: 'PIKE' },
   { t: 1.06, p: 1.55, l: 0.56, f: 1, A: 'GATHER', L: 'GATHER' },
   { t: 1.17, p: 0.96, l: 0.04, f: 1, A: 'SQUAT', L: 'SQUAT' },
-  { t: 1.3, p: 0, l: 0, f: 1, A: 'READY', L: 'READY' },
+  O19 ? { t: 1.3, p: 0, l: 0, f: 1, A: 'READY', L: 'READY' } : { t: 1.3, p: 0.15, l: -0.1, f: 1, A: 'READY', L: 'STAND' },
 ] : [
   { t: 0, p: 0.35, l: -0.12, f: 0.08, A: 'REACH', L: 'LAUNCH' },
   { t: 0.1, p: 1.0, l: 0.22, f: 0.4, A: 'SUPER', L: O15 ? 'FLY' : 'KICK' },
@@ -1002,7 +1004,7 @@ export class Rig {
     this.jw = clampN((this.jw || 0) + (J0 && tj < 0.45 + hang ? dt / (tj < 0 ? Math.min(0.14, Math.max(dt, -tj * 0.7)) : 0.05) : -dt / 0.25), 0, 1); // 接進去、接出來
     const J = J0 || (this.jw > 0 && this.jLast) ? jumpPose(jTime(tj, rise, hang)) : null, jw = J ? this.jw : 0; this.jLast = !!J;
     const jBody = (P, j, w) => ({ ...P, lean: P.lean + (j.lean - P.lean) * w, tilt: P.tilt + (Math.min(j.tilt, kind === 'rth' && tj < 0.2 ? P.tilt : 9) - P.tilt) * w, yaw: P.yaw + (clampN(j.ys - this.yaw, -1.2, 1.2) - P.yaw) * w, drop: (P.drop + j.crouch * w) * (1 - j.fly * w) + 0.02 * j.fly * w });
-    if (!WOLD()) this.yaw += ((an.bodyYaw || 0) - this.yaw) * Math.min(1, dt * 9); // 先更新身體朝向，再算肩膀和手（以前晚一格，擊球那刻會跳 5 度）
+    if (!WOLD()) this.yaw += ((an.bodyYaw || 0) - this.yaw) * Math.min(1, dt * (!O19 && a.swingKind === 'dive' && a.dive && t - a.dive.t0 < 0.3 ? 26 : 9)); // 先更新身體朝向，再算肩膀和手（以前晚一格，擊球那刻會跳 5 度）
     const nyaw = P => { if (P.ny > 0) P.yaw = P.yaw + (clampN(P.yaw - this.yaw, -1, 1) - P.yaw) * Math.min(1, P.ny); return P; };
     const nK = sp && s0 && !WOLD() && d < OTURN && KINDS[kind] && (KINDS[kind].hit.ny || TURNK.has(kind)) ? KINDS[kind] : null; if (nK && (!this.nT || this.nT.t !== a.swingT)) this.nT = { t: a.swingT, d0: Math.min(d, -0.02), ys: this.chY ?? 0 }; // 肩膀從滑的那一刻一路轉過擊球點（不要最後一格才轉）
     const nTurn = (P, x) => { const T = this.nT, e = nK.hit.yaw + (nK.follow.yaw - nK.hit.yaw) * (1 - (1 - OTURN / 0.28) ** 2) + (nK.hit.ny ? 0 : this.yaw); P.yaw = clampN(T.ys + (e - T.ys) * smooth(clampN((x - T.d0) / (OTURN - T.d0), 0, 1)) - this.yaw, -1.15, 1.15); return P; };
@@ -1098,7 +1100,7 @@ export class Rig {
       rootPos.y = dv.l;
       // 身體是繞腳底倒下去的：倒下時髖部離腳底約一個腿長。把整個人往回挪這段距離，髖部才會停在飛出去的那一點（起身時不會整個人往腳那邊滑回去）
       const tilt = Math.sin(Math.max(dv.r || 0, dv.p || 0)) * this.hipOff.R.y * (dv.r ? 0.9 : 0.75);
-      rootPos.x -= a.dive.dir.x * tilt; rootPos.z -= a.dive.dir.z * tilt;
+      if (O19) { rootPos.x -= a.dive.dir.x * tilt; rootPos.z -= a.dive.dir.z * tilt; } else { const h = this.yaw + this.faceRot; rootPos.x -= Math.sin(h) * tilt; rootPos.z -= Math.cos(h) * tilt; } // 起身轉回來時，以髖部為中心轉
       pose = { ...pose, lean: 0, tilt: 0, yaw: 0 };
     }
     if (jumpY > 0.05 && !J) { // 空中：上升時微微展腹蓄力，擊球那一下往前收
