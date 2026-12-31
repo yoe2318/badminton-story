@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.26
+- 版本：1.48.27
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -21,17 +21,17 @@
 - 正手、反手放網（`src/strokes_data.js` 的 TRK 逐格上半身、`src/character.js`）：從影片抓出骨架再修改。「正反手網前放小球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=so0MT8fTkMY
 - 反手平抽（`src/strokes_data.js` 的 TRK 逐格上半身、`src/character.js`）：從影片抓出骨架再修改。「羽球小教室–反手拍抽球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=aHba-3B-c20
 - 正手平抽（`src/strokes_data.js` 的 TRK 逐格上半身、`src/character.js`）：從影片抓出骨架再修改。「羽球小教室-正手拍平球（Drive）」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=e0c794hPlWg
-- 擋網、接殺和防守站姿（`src/character.js`）：量骨架的角度再修改。「羽球小教室–防守」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=gjHBuG6P2Pc
-- 反手高遠（`src/character.js`）：量骨架的角度再修改。「羽球小教室–反手後場長球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=UW0ed-ymbKo
-- 正手推球（`src/character.js`）：量骨架的角度再修改。「羽球小教室-正手拍網前推球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=knqW1yr557c
+- 擋網、接殺和防守站姿（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽球小教室–防守」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=gjHBuG6P2Pc
+- 反手高遠（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽球小教室–反手後場長球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=UW0ed-ymbKo
+- 正手推球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽球小教室-正手拍網前推球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=knqW1yr557c
 - 反手發球（`src/character.js`）：量骨架的角度再修改。「羽球小教室–反手發球」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=TZMJ6YBIri8
-- 正手發高遠球（`src/character.js`）：量骨架的角度再修改。「Hoher Aufschlag (1)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=q8kLjvW1Nb4
-- 正手撲球、繞頭頂（`src/character.js`）：量骨架的角度再修改。「正手撲球及發力」https://www.youtube.com/watch?v=PxzCYLpvhg8 、「繞頭拍」https://www.youtube.com/watch?v=yCI84yaKA5M ，作者 黃嘉欣羽球小教室，經作者同意使用（不是創用 CC，要用請自己問作者）
-- 反手推球收拍（`src/character.js`）：量骨架的角度再修改。「羽毛球基本技术之反手推球」，作者 Yi Tai，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=_HghCku-PjM
-- 搓球（`src/character.js`）：量骨架的角度再修改。「正手搓球｜如何又貼又旋」，作者 葉師傅教羽球，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=P47m0wuRDRQ
+- 正手發高遠球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「Hoher Aufschlag (1)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=q8kLjvW1Nb4
+- 正手撲球、繞頭頂（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「正手撲球及發力」https://www.youtube.com/watch?v=PxzCYLpvhg8 、「繞頭拍」https://www.youtube.com/watch?v=yCI84yaKA5M ，作者 黃嘉欣羽球小教室，經作者同意使用（不是創用 CC，要用請自己問作者）
+- 反手推球收拍（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽毛球基本技术之反手推球」，作者 Yi Tai，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=_HghCku-PjM
+- 搓球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「正手搓球｜如何又貼又旋」，作者 葉師傅教羽球，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=P47m0wuRDRQ
 - 接發球站姿（`src/character.js`）：量骨架的角度再修改。「奇數位接發球」，作者 黃嘉欣羽球小教室，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=hcPacGMwBIo
-- 吊球、切球（`src/strokes_data.js` 的 DROP、`src/character.js`）：量骨架的角度再修改。「Vorhand Überkopf Drop (5)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=GXjWemDLJO0
-- 反手勾對角收拍（`src/character.js`）：量骨架的角度再修改。「羽球小教室-反手拍勾對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=dmSvLV8I8FA
+- 吊球、切球（`src/strokes_data.js` 的 DROP、`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「Vorhand Überkopf Drop (5)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=GXjWemDLJO0
+- 反手勾對角收拍（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽球小教室-反手拍勾對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=dmSvLV8I8FA
 - 左後場反手的轉身和跨步（`src/footwork.js`）：量骨架的步序、時間、轉身角度再修改。「羽球小教室-後場反拍對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=pKJs97N0XPE
 - 走回發球位置的走路（`src/strokes_data.js` 的 WALK）：動作捕捉資料，一個完整走路週期。資料來源 CMU Graphics Lab Motion Capture Database（07_01），可自由用於研究和商業用途。The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH 轉檔：Bruce Hahne
 - 接發球前舉拍（`src/strokes_data.js` 的 READYUP）：逐格骨架，拍子那隻手影片裡有一部分被擋住，用推估的。「奇數位接發球」，作者 黃嘉欣羽球小教室，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=hcPacGMwBIo
@@ -39,11 +39,16 @@
 - 正手發球準備（`src/strokes_data.js` 的 SERVEUP_F）：逐格骨架再修改，拍子那隻手有一部分被擋住，用推估的。「Hoher Aufschlag (1)」，作者 KNSU，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=q8kLjvW1Nb4
 - 左後場反手的步序、轉身快慢、跑動時的拿拍（`src/footwork.js`、`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Badminton Insight https://www.youtube.com/watch?v=8QMCAK3O7FU 、小圆子羽毛球 https://www.youtube.com/watch?v=kafyROtdvTc ，經作者同意使用（不是創用 CC，要用請自己問作者）
 - 單打的站位、步數、分腿墊步的時間、接發球和發球站姿、跑動速度上限（`src/main.js`、`src/character.js`）：從一整局比賽量出位置和時間再修改；只用了數字，沒有放影片畫面，也沒有做球員的樣子。來源「Men's singles badminton, game 1 | Every rally with AI shot tracking」，作者 shuttlesense https://www.youtube.com/watch?v=3E12cYJXZpo ，改作自「Future BAdminton | Larosh Khan vs Murad Ali | National badminton championship 2026」，作者 Muteeb S. Dar https://www.youtube.com/watch?v=dXys-OqXjg0 ，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）
-- 反手撲球（`src/character.js`）：量骨架的角度再修改。作者 Shuttle Life，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=HzvG0Pdzwmg
-- 背後擊球（`src/character.js`）：量骨架的角度再修改。作者 shuttler studio，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=-VwTahEl8Jo
-- 胯下擊球（`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Sweet Spot Badminton，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=YJ8BNsu1xRQ
+- 反手撲球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。作者 Shuttle Life，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=HzvG0Pdzwmg
+- 背後擊球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。作者 shuttler studio，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=-VwTahEl8Jo
+- 胯下擊球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改（沒有用影片裡的比賽轉播片段）。作者 Sweet Spot Badminton，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=YJ8BNsu1xRQ
 - 魚躍救球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 DIVE_TRACK、DIVE_L、DIVE_R），手腳落點再修改；起身時的兩隻腳骨架被身體擋住抓不準，改照畫面上看得到的落腳點做。作者 Fat guy is not fat anymore，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=o-3CgkktuO4
-- 高遠球的身體（`src/strokes_data.js` 的 CLEAR）：從「Vorhand Überkopf Clear (3)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=MB9R-6KX6o4
-- 殺球的身體（`src/strokes_data.js` 的 SMASH）：從「Smash Grundschlagübung (1)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=YBb04uyZU8c
+- 高遠球的身體和手臂（`src/strokes_data.js` 的 CLEAR、TRK2）：從「Vorhand Überkopf Clear (3)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=MB9R-6KX6o4
+- 殺球的身體和手臂（`src/strokes_data.js` 的 SMASH、TRK2；擊球那 0.1 秒的手臂用上面高遠球的，收拍用跳殺那支影片的）：從「Smash Grundschlagübung (1)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=YBb04uyZU8c
+- 反手發短球：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「Kurzer Rückhandaufschlag (1)」，作者 KNSU，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=iyC2XOw9O5E
+- 反手發高球、平球：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改。「羽球小教室–雙打發球」，作者 黃嘉欣羽球小教室，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=v3L6k_xmpqQ
+- 繞頭頂的手臂：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改（示範者沒有真的打球，是空揮）。作者 黃嘉欣羽球小教室，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=GjTi9-1PIIQ
+- 後場小跳的兩腳交換（`src/strokes_data.js` 的 SCIS）：逐格骨架再修改。作者 Badminton Insight，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=8QMCAK3O7FU
+- 雙打等球的站姿（`src/character.js` 的 DBL）：量骨架的角度再修改，兩手的前後是估的。作者 ShuttleRocks，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=6TcqBzS4LLk
 - 步伐（`src/footwork.js`、`src/character.js` 的步序、時間、髖部高度）：從 4 支步法教學影片抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=AalX1ASyKsI 、 https://www.youtube.com/watch?v=GjTi9-1PIIQ 、 https://www.youtube.com/watch?v=GKM3D4Goxzc 、 https://www.youtube.com/watch?v=-S_tH2Mrk3E
 - 兩點連貫步伐（`src/footwork.js`、`src/character.js`：後場、側邊、回位的步序和落腳點）：從「14種必學羽球兩點連貫步伐」抓出骨架再修改，作者 包建邦羽毛球，經作者本人同意使用（不是創用 CC，請勿從這裡再轉用），原片 https://www.youtube.com/watch?v=o4leIIsgEmY

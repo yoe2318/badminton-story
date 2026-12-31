@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14826';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14826';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14826';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14826';
-import * as DYE from './dye.js?v=14826';
-import * as ACCS from './acc.js?v=14826';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14826';
-import { buildArena } from './arena.js?v=14826';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14826';
-import * as TN from './tourney.js?v=14826';
-import { drawBracket, matchAt } from './bracket.js?v=14826';
-import * as GR from './growth.js?v=14826';
-import * as CR from './career.js?v=14826';
-import * as AC from './achieve.js?v=14826';
-import * as SH from './shop.js?v=14826';
-import * as SK from './skill.js?v=14826';
-import * as DY from './daily.js?v=14826';
-import * as N from './net.js?v=14826';
-import * as NL from './netload.js?v=14826';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14826';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14827';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14827';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14827';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14827';
+import * as DYE from './dye.js?v=14827';
+import * as ACCS from './acc.js?v=14827';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14827';
+import { buildArena } from './arena.js?v=14827';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14827';
+import * as TN from './tourney.js?v=14827';
+import { drawBracket, matchAt } from './bracket.js?v=14827';
+import * as GR from './growth.js?v=14827';
+import * as CR from './career.js?v=14827';
+import * as AC from './achieve.js?v=14827';
+import * as SH from './shop.js?v=14827';
+import * as SK from './skill.js?v=14827';
+import * as DY from './daily.js?v=14827';
+import * as N from './net.js?v=14827';
+import * as NL from './netload.js?v=14827';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14827';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1042,7 +1042,7 @@ const svAng = g => ((g.speedN || 0) > 3.2 ? 20 : 20 + 30 * clamp(((g.lenN || 0) 
 const svName = a => (a < 27 ? '平快球' : a < 41 ? '平高球' : '高遠球');
 const svOld = () => globalThis.__rhythmOld || globalThis.__v14812;
 const svKind = a => (a.serveType === 'lserve' ? 'serveF' : 'serveB'), SV_F = 0.3, SV_B = 0.12;
-const svAt = k => (k === 'serveF' ? { x: 0.14, y: 0.95, z: 0.62 } : { x: 0.01, y: 0.87, z: 0.68 }); // 球在身體的哪裡被打到：反手發＝拍子前面、手臂幾乎不用動；正手發＝右前方
+const svAt = k => (k === 'serveF' ? { x: 0.14, y: 0.95, z: 0.62 } : O27() ? { x: 0.01, y: 0.87, z: 0.68 } : { x: -0.19, y: 0.79, z: 0.64 }); /* 反手發：照骨架，拍面在身體前面偏左、比較低 */ // 球在身體的哪裡被打到：反手發＝拍子前面、手臂幾乎不用動；正手發＝右前方
 function doServe(a, key, o) {
   if (svOld()) return hit(a, key, o);
   if (a.sv) return;
@@ -1228,6 +1228,7 @@ function aiTryHit(a) {
   hit(a, t.key, { toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
 
+const O27 = () => O26() || !!globalThis.__v14826; // 測試用：1.48.27 之前
 const O26 = () => O25() || !!globalThis.__v14825; // 測試用：1.48.26 之前
 // 反手頭頂往上滑＝反手高遠（2026-12-31 使用者：打不出反手高遠，都變成殺球）。以前只看高度，低於 2.8 公尺一律當殺球；反手頭頂都是來不及才打的，球幾乎都比那個低
 const bhUp = (k, bh) => !O26() && !lesson && bh && (k === 'smash' || k === 'slicesmash') ? 'clear' : k;
@@ -2029,6 +2030,7 @@ function updateAnim(a) {
   const oT = o.plan && !o.letGo && shuttle.lastHitter && shuttle.lastHitter.side === a.side ? o.plan.t - simT : 9;
   an.alert = phase === 'rally' && oT < 0.45 && oT > -0.15 ? clamp(1 - (oT - 0.1) / 0.35, 0, 1) : 0;
   an.mode = o.plan && o.plan.y >= 2.2 && Math.abs(o.plan.z) < 5.4 ? 'def' : Math.abs(a.pos.z) < 2.6 ? 'net' : 'base';
+  an.dbl = !O27() && dbl(); if (an.dbl && phase === 'rally' && !a.plan && !an.footSet) an.footSet = { def: 'dD', net: 'dN', base: 'dB' }[an.mode]; // 雙打等球的站姿（照比賽骨架）
   // 移動時提早準備：要退後場打頭頂就先引拍；要上網打低球就先把拍子伸出去
   a.dead = phase === 'point' || phase === 'over'; an.look = shuttle.p;
   if (a.walk && simT < a.walk.t1 - 0.3) { const o = other(a); an.look = simT < a.walk.t1 - a.walk.dout || a.walk.D < 0.8 ? { x: a.walk.to.x + a.walk.ux * 2, y: 1.2, z: a.walk.to.z + a.walk.uz * 2 } : { x: o.pos.x, y: 1.4, z: o.pos.z }; } // 走路：看前面；快到了抬頭看對手
