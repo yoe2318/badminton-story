@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14822';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14822';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14822';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14822';
-import * as DYE from './dye.js?v=14822';
-import * as ACCS from './acc.js?v=14822';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14822';
-import { buildArena } from './arena.js?v=14822';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14822';
-import * as TN from './tourney.js?v=14822';
-import { drawBracket, matchAt } from './bracket.js?v=14822';
-import * as GR from './growth.js?v=14822';
-import * as CR from './career.js?v=14822';
-import * as AC from './achieve.js?v=14822';
-import * as SH from './shop.js?v=14822';
-import * as SK from './skill.js?v=14822';
-import * as DY from './daily.js?v=14822';
-import * as N from './net.js?v=14822';
-import * as NL from './netload.js?v=14822';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14822';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14823';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14823';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14823';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14823';
+import * as DYE from './dye.js?v=14823';
+import * as ACCS from './acc.js?v=14823';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14823';
+import { buildArena } from './arena.js?v=14823';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14823';
+import * as TN from './tourney.js?v=14823';
+import { drawBracket, matchAt } from './bracket.js?v=14823';
+import * as GR from './growth.js?v=14823';
+import * as CR from './career.js?v=14823';
+import * as AC from './achieve.js?v=14823';
+import * as SH from './shop.js?v=14823';
+import * as SK from './skill.js?v=14823';
+import * as DY from './daily.js?v=14823';
+import * as N from './net.js?v=14823';
+import * as NL from './netload.js?v=14823';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14823';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -580,10 +580,15 @@ function strokeOf(a, p) {
 }
 // 要站哪裡：球在右邊用正手、在左邊用反手（選比較近的）；頭上的球盡量用正手或頭頂
 const NEEDT = globalThis.__nt || 0.4; // 繞頭：起步加舉拍要的時間
+const O23 = () => !!(globalThis.__rhythmOld || globalThis.__v14822); // 測試用：1.48.23 之前
+// 接發球（2026-12-31 使用者：接發小球用正手接很彆扭）：人站在左邊或右邊的發球區，不是站在正中間，所以要看球在「身體」的哪一邊，不是場地的哪一半。右邊發球區接中線的球＝球在身體左邊＝反手；正對身體也用反手
+const recvLat = (a, c) => (!O23() && shuttle.serve && !shuttle.held && a === receiverActor && a.base ? (c.x - a.base.x) * a.side : null);
+window.__standFor = (a, c) => standFor(a, c); window.__setServe = (w, even) => { const m = w === 'me'; scores[0] = scores[1] = even ? 0 : 1; server = m ? 0 : 1; serverActor = m ? me : cpu; setupServe(); }; // 測試用
 function standFor(a, c) {
+  const rl = recvLat(a, c);
   if (c.y > 1.55 && c.y < 2.95 && Math.abs(c.z) < 2.3 && c.kind === 'mid') { // 撲球：往球的方向衝一步、拍子伸出去搆得到就好（不用跑到球下面）
     const dx = a.pos.x - c.x, dz = a.pos.z - c.z, d = Math.hypot(dx, dz) || 1, keep = Math.min(d, 0.95);
-    const latNow = (c.x - a.pos.x) * a.side, lat = latNow < -0.6 ? -0.35 : 0.3; // 球在正前方或右邊：讓球在拿拍手那側（正手撲）；明顯在左邊才反手
+    const latNow = (c.x - a.pos.x) * a.side, lat = rl !== null ? (rl < 0.2 ? -0.35 : 0.3) : latNow < -0.6 ? -0.35 : 0.3; // 球在正前方或右邊：讓球在拿拍手那側（正手撲）；明顯在左邊才反手
     if (!O18()) { // 從側面衝過去時，以前會停在離球 1 公尺的旁邊（手伸到底也差 40 公分）：左右、前後都要停在手伸得到的範圍；球越高要站越近
       const hi = clamp((c.y - 2.0) / 0.5, 0, 1), L = clamp(-dx / d * keep * 0.85 * a.side + lat * 0.9, -(0.7 - 0.3 * hi), 0.7 - 0.25 * hi), Fz = clamp(dz / d * keep * a.side, 0.1, 0.95 - 0.5 * hi);
       return { x: c.x - L * a.side, z: c.z + Fz * a.side, lat: Math.abs(L) > 0.15 && L * lat < 0 ? L : lat };
@@ -615,6 +620,7 @@ function standFor(a, c) {
   }
   if (!globalThis.__rhythmOld && !globalThis.__noFlow && low && Math.abs(c.z) > 3.4 && tAvail > 0.75 && 0.2 + dF / 3.6 <= tAvail) return F; // 後場低球、時間夠：繞過去用正手
   if (!v87() && low && Math.abs(c.z) < 2.8) { // 網前：看球在場地哪一邊。左半邊用反手、右半邊用正手（2026-12-30 使用者：左後場打完往前接左前場，應該是反手）
+    if (rl !== null) return rl < 0.2 ? B : F;
     const cx = c.x * s; if (cx < -0.3 && (can(dB) || dB <= dF + 0.7)) return B; if (cx > 0.3 && (can(dF) || dF <= dB + 0.7)) return F;
   }
   if (can(dF) && dF <= dB + 0.4) return F;
