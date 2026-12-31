@@ -584,6 +584,7 @@ const O23 = () => !!(globalThis.__rhythmOld || globalThis.__v14822); // 測試�
 // 接發球（2026-12-31 使用者：接發小球用正手接很彆扭）：人站在左邊或右邊的發球區，不是站在正中間，所以要看球在「身體」的哪一邊，不是場地的哪一半。右邊發球區接中線的球＝球在身體左邊＝反手；正對身體也用反手
 const recvLat = (a, c) => (!O23() && shuttle.serve && !shuttle.held && a === receiverActor && a.base ? (c.x - a.base.x) * a.side : null);
 window.__diveNow = a => { a.lungeAt = a.lungeAt || { lat: 1, fwd: 0.6 }; a.swingKind = 'dive'; a.swingT = simT; startDive(a); const D = a.dive; a.pos = { x: clamp(D.from.x + D.dir.x * D.len, -3.4, 3.4), z: D.from.z + D.dir.z * D.len }; a.vel = { x: 0, z: 0 }; a.lunge = true; a.fw = null; a.recoverUntil = a.pendingRecover = simT + DIVE_LEN; }; // 測試用：馬上魚躍
+window.__brkTest = () => { pendingBreak = { title: '', sub: '', sec: 6, rec: 0 }; phase = 'point'; phaseT = simT + 0.3; walkAt = 0; }; // 測試用：馬上休息
 window.__walkTest = (x, z, w, even, cut) => { window.__setServe(w, even); phase = 'point'; me.pos = { x, z }; me.base = { x, z }; me.vel = { x: 0, z: 0 }; me.walk = null; walkAt = simT + 0.7; phaseT = simT + 3.2; if (cut) __cutT = simT + cut; };
 let __cutT = 0; // 測試用：站在 (x,z)，0.7 秒後走去發球／接發位置
 window.__standFor = (a, c) => standFor(a, c); window.__setServe = (w, even) => { const m = w === 'me'; scores[0] = scores[1] = even ? 0 : 1; server = m ? 0 : 1; serverActor = m ? me : cpu; setupServe(); }; // 測試用
@@ -1737,7 +1738,7 @@ function startBreak() {
   $('#brktitle').textContent = B.title; $('#brksub').textContent = B.sub;
   $('#brkn0').textContent = dbl() ? '你們' : '你'; $('#brkn1').textContent = dbl() && !online() ? '電腦隊' : foeName();
   brkEl.classList.remove('hidden');
-  for (const a of actors) { a.plan = null; a.base = { x: -2.2 * a.side + (a === mate || a === cpu2 ? 0.8 * a.side : 0), z: a.side * 2.6 }; a.fw = planRecover(a, a.base, simT + 0.2, false, undefined, 1.7); } // 慢慢走到場邊
+  for (const a of actors) { a.plan = null; a.base = { x: -2.2 * a.side + (a === mate || a === cpu2 ? 0.8 * a.side : 0), z: a.side * 2.6 }; if (O24()) a.fw = planRecover(a, a.base, simT + 0.2, false, undefined, 1.7); else { a.walkSt = null; startWalk(a, a.base); } } // 慢慢走到場邊
 }
 function breakTick() {
   const u = clamp((simT - brk.t0) / (brk.sec * 0.85), 0, 1);
@@ -1920,7 +1921,6 @@ function moveActors() {
     }
     if (a.walkW && phase !== 'point') a.walkW = null;
     if (a.walkW && simT >= a.walkW.t) startWalk(a, a.walkW.p);
-    a.dead = phase === 'point';
     if (a.walk && phase === 'rally') a.walk = null;
     if (a.walk) { // 走回發球位置
       const p = walkPos(a.walk, simT); a.vel = { x: (p.x - a.pos.x) / DT, z: (p.z - a.pos.z) / DT }; a.pos.x = p.x; a.pos.z = p.z; a.anim.bob = 0; if (phase === 'point') a.walk.end = Math.max(a.walk.end, simT + 0.1); else if (simT > a.walk.end) a.walk = null; continue;
@@ -2010,7 +2010,7 @@ function updateAnim(a) {
   an.alert = phase === 'rally' && oT < 0.45 && oT > -0.15 ? clamp(1 - (oT - 0.1) / 0.35, 0, 1) : 0;
   an.mode = o.plan && o.plan.y >= 2.2 && Math.abs(o.plan.z) < 5.4 ? 'def' : Math.abs(a.pos.z) < 2.6 ? 'net' : 'base';
   // 移動時提早準備：要退後場打頭頂就先引拍；要上網打低球就先把拍子伸出去
-  an.look = shuttle.p;
+  a.dead = phase === 'point' || phase === 'over'; an.look = shuttle.p;
   if (a.walk && simT < a.walk.t1 - 0.3) { const o = other(a); an.look = simT < a.walk.t1 - a.walk.dout || a.walk.D < 0.8 ? { x: a.walk.to.x + a.walk.ux * 2, y: 1.2, z: a.walk.to.z + a.walk.uz * 2 } : { x: o.pos.x, y: 1.4, z: o.pos.z }; } // 走路：看前面；快到了抬頭看對手
   if (window.__poseTest && a === me) Object.assign(an, window.__poseTest); // 測試用：固定姿勢（檢查站姿、穿模）
 }

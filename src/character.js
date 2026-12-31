@@ -1400,7 +1400,7 @@ export class Rig {
         const rel = a.dead && this.reachL && !preOn && !hitOn; this.reachL = preOn || hitOn; // 球落地了：身體從擊球點慢慢收回來
         if (rel || (a.walkCut !== undefined && this.wCut !== a.walkCut)) { this.wCut = a.walkCut; const R = this.rootL; this.wOff = R && t - R.t < 0.1 && Math.hypot(R.x - rootPos.x, R.z - rootPos.z) < 0.9 ? { t, x: R.x - rootPos.x, z: R.z - rootPos.z } : null; }
         if (this.wOff) { const k = 1 - smooth(clampN((t - this.wOff.t) / 0.4, 0, 1)); rootPos.x += this.wOff.x * k; rootPos.z += this.wOff.z * k; if (k <= 0) this.wOff = null; }
-        this.rootL = { x: rootPos.x, z: rootPos.z, t };
+        this.rootL = a.swingKind === 'dive' && a.dive && t - a.dive.t0 < DIVE_LEN + 0.05 ? null : { x: rootPos.x, z: rootPos.z, t }; // 魚躍的位置另外算，不能拿來接
       }
       if (!RO() && this.lastY != null && dt < 0.1) rootPos.y = this.lastY + clampN(rootPos.y - this.lastY, -(J ? 3.5 : 3) * dt, (J ? 6 : 3) * dt); // 身體高低不要一格就跳（最快 3 公尺/秒）
       let toeR = this.feet.R.toe ?? th; const toeL = this.feet.L.toe ?? th;
