@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14828';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14828';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14828';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14828';
-import * as DYE from './dye.js?v=14828';
-import * as ACCS from './acc.js?v=14828';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14828';
-import { buildArena } from './arena.js?v=14828';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14828';
-import * as TN from './tourney.js?v=14828';
-import { drawBracket, matchAt } from './bracket.js?v=14828';
-import * as GR from './growth.js?v=14828';
-import * as CR from './career.js?v=14828';
-import * as AC from './achieve.js?v=14828';
-import * as SH from './shop.js?v=14828';
-import * as SK from './skill.js?v=14828';
-import * as DY from './daily.js?v=14828';
-import * as N from './net.js?v=14828';
-import * as NL from './netload.js?v=14828';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14828';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14829';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14829';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14829';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14829';
+import * as DYE from './dye.js?v=14829';
+import * as ACCS from './acc.js?v=14829';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14829';
+import { buildArena } from './arena.js?v=14829';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14829';
+import * as TN from './tourney.js?v=14829';
+import { drawBracket, matchAt } from './bracket.js?v=14829';
+import * as GR from './growth.js?v=14829';
+import * as CR from './career.js?v=14829';
+import * as AC from './achieve.js?v=14829';
+import * as SH from './shop.js?v=14829';
+import * as SK from './skill.js?v=14829';
+import * as DY from './daily.js?v=14829';
+import * as N from './net.js?v=14829';
+import * as NL from './netload.js?v=14829';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14829';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -660,14 +660,14 @@ function walkToServe() {
   for (const [a, p] of S.spots) {
     a.base = { ...p }; a.walking = true; a.walkSt = a === serverActor ? (nextServe && nextServe.k === 'lserve' ? 'F' : 'B') : a === S.r ? recvSt(a, p) : null;
     if (a.pendingRecover) { need = Math.max(need, a.pendingRecover - simT + 0.3 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) * 0.3); continue; } // 魚躍還趴著：起來後會自己走去 base
-    if (!O24()) { let w0 = simT; if (a.swingT > simT + 0.6) a.swingT = simT - 9; else if (a.swingT > simT - 0.35) w0 = a.swingT + 0.35; /* 球已經死了：還沒拉拍的不要揮；拍子已經拉起來的，揮完再走 */ const W = planWalk(a, p, w0, a.walkSt, online() ? Math.max(0.8, phaseT - w0 - 0.05) : 3.2); if (W) need = Math.max(need, w0 - simT + W.T + 0.1); if (w0 > simT) { a.base = { ...a.pos }; a.walkW = { p, t: w0 }; } else startWalk(a, p); continue; }
+    if (!O24()) { let w0 = simT; if (a.swingT > simT + 0.6) a.swingT = simT - 9; else if (a.swingT > simT - 0.35) w0 = a.swingT + 0.35; /* 球已經死了：還沒拉拍的不要揮；拍子已經拉起來的，揮完再走 */ if (!O29() && !online() && a.react) w0 = Math.max(w0, a.react.t0 + (REACT_T[a.react.k] || 0)); /* 有反應：做完再走 */ const W = planWalk(a, p, w0, a.walkSt, online() ? Math.max(0.8, phaseT - w0 - 0.05) : 3.2); if (W) need = Math.max(need, w0 - simT + W.T + 0.1); if (w0 > simT) { a.base = { ...a.pos }; a.walkW = { p, t: w0 }; } else startWalk(a, p); continue; }
     const room = Math.max(0.6, phaseT - simT - 0.1), t1 = planRecover(a, p, 0, false); if (!t1) { a.fw = null; continue; }
     a.fw = planRecover(a, p, simT, false, undefined, clamp(room / t1.end, 0.85, 1.5)); need = Math.max(need, a.fw.end - simT);
   }
   if (!online()) phaseT = Math.max(phaseT, simT + Math.min(need, O24() ? 2.2 : 4.2) + 0.1); // 走得比較遠：多等一下（連線不等，兩邊時間要一樣）
 }
 function setupServe() {
-  phase = 'serve'; rallyHits = 0; walkAt = 0;
+  phase = 'serve'; rallyHits = 0; walkAt = 0; for (const a of actors) a.react = null;
   const S0 = serveSpots(); receiverActor = S0.r; if (S0.rc) Object.assign(rightCourt, S0.rc);
   for (const [a, p] of S0.spots) {
     a.walkW = null; if (a.walk && simT < a.walk.t1 && Math.hypot(a.walk.to.x - p.x, a.walk.to.z - p.z) < 0.05) { a.walking = false; a.pendingRecover = 0; continue; } // 連線不能多等：還沒走到就繼續走完，不要拉過去
@@ -1229,6 +1229,7 @@ function aiTryHit(a) {
   hit(a, t.key, { toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
 
+const O29 = () => O28() || !!globalThis.__v14828; // 測試用：1.48.29 之前
 const O28 = () => O27() || !!globalThis.__v14827; // 測試用：1.48.28 之前
 const O27 = () => O26() || !!globalThis.__v14826; // 測試用：1.48.27 之前
 const O26 = () => O25() || !!globalThis.__v14825; // 測試用：1.48.26 之前
@@ -1654,6 +1655,7 @@ function point(w, reason) {
     if (w !== me) { style.combo = 0; updateStyle(); }
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
+  reactPt(w, reason);
   scores[i]++;
   if (NETM && NETM.landAt) { (NETM.ptDelay ||= []).push(Math.round(performance.now() - NETM.landAt)); NETM.landAt = 0; } // 測試用
   if (NETM) { NETM.pn++; NETM.lastHit = null; (window.__netLog ||= []).push([i, reason, scores[0], scores[1], games[0], games[1], +shuttle.p.x.toFixed(2), +shuttle.p.z.toFixed(2), !!shuttle.serve, +(shuttle.serveX || 0).toFixed(2), shuttle.lastHitter === me ? 'me' : 'foe', shuttle.lastHitter && shuttle.lastHitter.lastKey]); }
@@ -1701,7 +1703,7 @@ function point(w, reason) {
   crowdReact(w, reason, gameWon, won);
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
-    phase = 'over';
+    phase = 'over'; reactEnd(i);
     if (i === 0 && !achOff()) dailyAdd('win');
     achMatch(i === 0);
     const gain = NETM ? '<p class="dim">連線對打：不算經驗和遊戲幣</p>' : xpFinish(i === 0, carNow ? carFinish(i === 0) : tourKeep ? tourFinish(i === 0) : 0);
@@ -1759,7 +1761,7 @@ function startBreak() {
   $('#brktitle').textContent = B.title; $('#brksub').textContent = B.sub;
   $('#brkn0').textContent = dbl() ? '你們' : '你'; $('#brkn1').textContent = dbl() && !online() ? '電腦隊' : foeName();
   brkEl.classList.remove('hidden');
-  for (const a of actors) { a.plan = null; a.base = { x: -2.2 * a.side + (a === mate || a === cpu2 ? 0.8 * a.side : 0), z: a.side * 2.6 }; if (O24()) a.fw = planRecover(a, a.base, simT + 0.2, false, undefined, 1.7); else { a.walkSt = null; startWalk(a, a.base); } } // 慢慢走到場邊
+  for (const a of actors) { a.plan = null; a.base = { x: -2.2 * a.side + (a === mate || a === cpu2 ? 0.8 * a.side : 0), z: a.side * 2.6 }; if (O24()) a.fw = planRecover(a, a.base, simT + 0.2, false, undefined, 1.7); else { a.walkSt = O29() ? null : 'rest'; startWalk(a, a.base); if (!O29()) a.react = { k: 'hips', t0: Math.max(simT + 0.8, a.walk ? a.walk.t1 : 0), hold: 1, next: { k: 'sway', loop: 1 } }; } } // 慢慢走到場邊，手插腰喘口氣
 }
 function breakTick() {
   const u = clamp((simT - brk.t0) / (brk.sec * 0.85), 0, 1);
@@ -1769,7 +1771,7 @@ function breakTick() {
 function endBreak() {
   if (!brk) return;
   actors.forEach((a, i) => { if (brk.to[i] !== undefined) a.stam = brk.to[i]; });
-  brk = null; hideBreak();
+  brk = null; hideBreak(); for (const a of actors) a.react = null;
   if (online() || globalThis.__rhythmOld) setupServe(); else { phase = 'point'; phaseT = simT + 0.8; walkAt = simT; } // 休息完從場邊走回來
   setHint();
 }
@@ -2035,6 +2037,7 @@ function updateAnim(a) {
   const oT = o.plan && !o.letGo && shuttle.lastHitter && shuttle.lastHitter.side === a.side ? o.plan.t - simT : 9;
   an.alert = phase === 'rally' && oT < 0.45 && oT > -0.15 ? clamp(1 - (oT - 0.1) / 0.35, 0, 1) : 0;
   an.mode = o.plan && o.plan.y >= 2.2 && Math.abs(o.plan.z) < 5.4 ? 'def' : Math.abs(a.pos.z) < 2.6 ? 'net' : 'base';
+  if (!O29() && phase === 'break') an.footSet = 'rest'; // 休息：腳自然站（照 CMU）
   an.dbl = !O27() && dbl(); if (an.dbl && phase === 'rally' && !a.plan && !an.footSet) an.footSet = { def: 'dD', net: 'dN', base: 'dB' }[an.mode]; // 雙打等球的站姿（照比賽骨架）
   // 移動時提早準備：要退後場打頭頂就先引拍；要上網打低球就先把拍子伸出去
   a.dead = phase === 'point' || phase === 'over'; an.look = shuttle.p;
@@ -2343,6 +2346,19 @@ function netSound() { if (EXTRA_SFX && actx) { noiseHit(0.16, 260, 0.7, 0.55, 'l
 // 球落地：軟木頭敲到地板的「叩」
 function floorSound(k) { if (EXTRA_SFX && actx && k > 0.05) { noiseHit(0.025, 1700, 2.2, 0.45 * k, 'bandpass', 4); thump(420, 0.04, 0.12 * k); } }
 // 得分時觀眾的反應：來回越多拍、殺球、壓線越熱烈；你（你們）得分比電腦得分熱烈
+// 得分、失分的反應（2027-01-01，CMU 動作捕捉）：不是每一分都有，漂亮的得分和長回合比較大
+const REACT_T = { cheer: 0.95, argh: 1.15, fist: 0.95, shrug: 0.8 }; // 反應做到幾秒才開始走
+function reactPt(w, reason) {
+  if (O29() || lesson || drill) return;
+  const k = shuttle.lastHitter?.lastKey, nice = reason === '落地得分' && ['smash', 'stick', 'slicesmash', 'jumpsmash', 'kill'].includes(k), big = (nice ? 0.45 : 0.1) + Math.min(0.4, Math.max(0, rallyHits - 5) * 0.05);
+  for (const a of actors) {
+    const won = a.side === w.side, r = Math.random(), mine = a === shuttle.lastHitter || !dbl(), K = r < big * (mine ? 1 : 0.6) ? (won ? 'cheer' : 'argh') : r < big + 0.35 ? (won ? 'fist' : 'shrug') : null;
+    const free = Math.max(simT + (won ? 0.15 : 0.3) + Math.random() * 0.15, (a.swingT ?? -9) + 0.6, a.dive && simT - a.dive.t0 < DIVE_LEN ? a.dive.t0 + DIVE_LEN : 0); a.react = K && free < simT + 1 ? { k: K, t0: free } : null;
+  }
+}
+function reactEnd(i) { // 比賽結束：贏的舉手再握拳，輸的懊惱，最後手插腰
+  if (O29()) return; for (const a of actors) { const won = (a.side === me.side) === (i === 0), t0 = Math.max(simT + 0.25, (a.swingT ?? -9) + 0.6, a.dive && simT - a.dive.t0 < DIVE_LEN ? a.dive.t0 + DIVE_LEN : 0), rest = { k: 'hips', hold: 1, next: { k: 'sway', loop: 1 } }; a.react = won ? { k: 'cheer', t0, hold: 1, next: { k: 'fist', hold: 1, next: rest } } : { k: 'argh', t0, hold: 1, next: rest }; }
+}
 function crowdReact(w, reason, gameWon, won) {
   if (lesson || !actx) return;
   const mine = w.side === me.side;

@@ -339,16 +339,22 @@ export function planWalk(a, to, t0, st, tmax = 9) {
   const dx = to.x - a.pos.x, dz = to.z - a.pos.z, D = Math.hypot(dx, dz); if (D < 0.3) return null;
   const phi = WR(Math.atan2(dx, dz) - (a.side > 0 ? Math.PI : 0)), back = Math.abs(phi) > 2 && D < 1.3; // 往後退一兩步：不轉身，倒著走
   const O25 = !!globalThis.__v14824, n = Math.max(2, Math.ceil(D / (O25 ? 0.74 : 0.82) + (O25 ? 0.45 : 0.3))), Ts = Math.min(O25 ? 0.46 : 0.36, Math.max(0.29, (tmax - 0.25) / n)), T = n * Ts + 0.1, ta = Ts * 0.9, td = Ts * 1.3, v = D / (T - ta / 2 - td / 2); // 一步約 0.5 秒（影片 0.53）
+  if (!globalThis.__v14828) { // 2027-01-01 使用者：走路腳開岔、打結。轉得多就多踩一步原地轉身，轉回來不要擠在最後兩步
+    const bk = Math.abs(phi) > 2 && D < 1.9, amp = bk ? 0 : phi * (D < 0.8 ? 0.45 : 1), A = Math.abs(amp), di = Math.max(0.35, A / 3.3), dq = A < 0.05 ? 0 : Math.max(0.4, A / 3.1);
+    let m = 0; while (m < 2 && (n + m + 1) * Ts + 0.1 <= tmax && (n + m) * Ts - 0.2 < di + dq) m++; // 轉回來要在踩最後兩步之前轉完大半，不然兩腳會在身體前面交叉
+    const N = n + m, T1 = N * Ts + 0.1, q = Math.min(1, Math.max(0.5, (T1 - 0.3) / (di + dq)));
+    return { t0, T: T1, Tm: T, t1: t0 + T1, ye: t0 + T1 - 0.2, end: t0 + T1 + 1.05, from: { ...a.pos }, to: { x: to.x, z: to.z }, ux: dx / D, uz: dz / D, D, n: N, Ts, ta, td, v, amp: amp * (q < 1 ? 0.4 + 0.6 * q : 1), din: di * q, dout: Math.max(0.4, dq) * q, back: bk, st, first: phi < 0 ? 'R' : 'L' };
+  }
   let amp = back ? 0 : phi * (D < 0.8 ? 0.45 : 1), din = Math.min(0.95, Math.max(0.35, Math.abs(amp) / 2.7)), dout = Math.min(1, Math.max(0.4, Math.abs(amp) / 2.5)); // 影片：邊走邊轉 90 度約 0.75 秒
   const k = T * 0.95 / (din + dout); if (k < 1) { const q = Math.max(0.5, k); amp *= q + (1 - q) * 0.5; din *= k; dout *= k; }
   return { t0, T, t1: t0 + T, end: t0 + T + 1.05, from: { ...a.pos }, to: { x: to.x, z: to.z }, ux: dx / D, uz: dz / D, D, n, Ts, ta, td, v, amp, din, dout, back, st, first: phi < 0 ? 'R' : 'L' };
 }
 export function walkDist(w, t) { // 走了幾公尺：起步加速、最後減速
-  const x = Math.min(w.T, Math.max(0, t - w.t0)); if (x < w.ta) return w.v * x * x / (2 * w.ta);
-  const e = w.T - x; return e < w.td ? w.D - w.v * e * e / (2 * w.td) : w.v * (x - w.ta / 2);
+  const T = w.Tm || w.T, x = Math.min(T, Math.max(0, t - w.t0)); if (x < w.ta) return w.v * x * x / (2 * w.ta);
+  const e = T - x; return e < w.td ? w.D - w.v * e * e / (2 * w.td) : w.v * (x - w.ta / 2);
 }
 export function walkPos(w, t) { const s = walkDist(w, t); return { x: w.from.x + w.ux * s, z: w.from.z + w.uz * s }; }
-export function walkYaw(w, t) { return w.amp * SM((t - w.t0) / w.din) * (1 - SM((t - (w.t1 + 0.12 - w.dout)) / w.dout)); }
+export function walkYaw(w, t) { return w.amp * SM((t - w.t0) / w.din) * (1 - SM((t - ((w.ye ?? w.t1 + 0.12) - w.dout)) / w.dout)); }
 
 // 配速（2026-12-31 使用者：電腦突然走得很快）：整場比賽量到真人跑 2～5 公尺最高約每秒 4～5 公尺。太快的步子跟慢的步子借時間；借不夠就晚到（趕不到就是接不到），不要衝到每秒 7 公尺
 export function paceFw(fw, now, cap) {
