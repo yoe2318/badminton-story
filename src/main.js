@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14827';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14827';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14827';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14827';
-import * as DYE from './dye.js?v=14827';
-import * as ACCS from './acc.js?v=14827';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14827';
-import { buildArena } from './arena.js?v=14827';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14827';
-import * as TN from './tourney.js?v=14827';
-import { drawBracket, matchAt } from './bracket.js?v=14827';
-import * as GR from './growth.js?v=14827';
-import * as CR from './career.js?v=14827';
-import * as AC from './achieve.js?v=14827';
-import * as SH from './shop.js?v=14827';
-import * as SK from './skill.js?v=14827';
-import * as DY from './daily.js?v=14827';
-import * as N from './net.js?v=14827';
-import * as NL from './netload.js?v=14827';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14827';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14828';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14828';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14828';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14828';
+import * as DYE from './dye.js?v=14828';
+import * as ACCS from './acc.js?v=14828';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14828';
+import { buildArena } from './arena.js?v=14828';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14828';
+import * as TN from './tourney.js?v=14828';
+import { drawBracket, matchAt } from './bracket.js?v=14828';
+import * as GR from './growth.js?v=14828';
+import * as CR from './career.js?v=14828';
+import * as AC from './achieve.js?v=14828';
+import * as SH from './shop.js?v=14828';
+import * as SK from './skill.js?v=14828';
+import * as DY from './daily.js?v=14828';
+import * as N from './net.js?v=14828';
+import * as NL from './netload.js?v=14828';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14828';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -714,24 +714,25 @@ function pickReceiver(hitter, pts, serve) {
 // 站位：自己隊打進攻球（殺、吊、放網、平抽、推）→ 前後站；打高球（高遠、挑）→ 左右站。接球的人去接，另一個補位
 const ATTACK_SHOTS = new Set(['smash', 'jumpsmash', 'slicesmash', 'stick', 'kill', 'fastdrop', 'slowdrop', 'slicedrop', 'drive', 'push', 'net', 'spin', 'cross', 'block', 'sserve', 'fserve']);
 function doublesPositions(hitter, key, receiver) {
+  const FZ = O28() ? 1.9 : 2.4, slow = m => (!O28() && Math.abs(m.base.z) - Math.abs(m.pos.z) > 0.8 ? 1.35 : 1); // 前面的人站離網約 2.4 m（影片 2.8～3.4，留一點給撲球）；前面的人往後退慢一點（影片每秒 1.2～2 m）
   const s = hitter.side, m = mateOf(hitter);
   if (m) {
     if (ATTACK_SHOTS.has(key)) { // 前後站：打的人在後場就留後面，隊友上網；打的人在前面就封網，隊友補後場
       const back = mixedNow() && gOf(hitter) !== gOf(m) ? gOf(hitter) === 'm' : Math.abs(hitter.pos.z) >= 2.8; // 混雙：女前男後，誰打的都一樣
-      hitter.base = { x: clamp(hitter.pos.x * 0.4, -1.2, 1.2), z: s * (back ? 4.2 : 1.9) };
-      m.base = { x: clamp(-hitter.pos.x * 0.3, -1, 1), z: s * (back ? 1.9 : 4.2) };
+      hitter.base = { x: clamp(hitter.pos.x * 0.4, -1.2, 1.2), z: s * (back ? 4.2 : FZ) };
+      m.base = { x: clamp(-hitter.pos.x * 0.3, -1, 1), z: s * (back ? FZ : 4.2) };
     } else { // 左右站：各守一半
       const hs = Math.sign(hitter.pos.x || 1);
       hitter.base = { x: hs * 1.3, z: s * 3.4 }; m.base = { x: -hs * 1.3, z: s * 3.4 };
     }
-    if (!m.plan) { m.letGo = false; m.fw = planRecover(m, m.base, simT + 0.1, false); if (m.fw) m.fw.recover = false; }
+    if (!m.plan) { m.letGo = false; m.fw = planRecover(m, m.base, simT + 0.1, false, undefined, slow(m)); if (m.fw) m.fw.recover = false; }
     if (!(lesson && hitter === cpu)) hitter.fw = planRecover(hitter, hitter.base, simT + (key === 'jumpsmash' ? 0.4 : 0.1), hitter.lunge);
   }
   // 接球方：沒接的那個人補位（接的人在後場 → 補前面；在前面 → 補後場；中場 → 補另一邊）
   const rm = mateOf(receiver);
   if (rm && receiver.plan) {
     const pz = Math.abs(receiver.plan.z), rs = receiver.side;
-    rm.base = pz > 3.6 ? { x: clamp(-receiver.plan.x * 0.3, -1, 1), z: rs * 2.0 }
+    rm.base = pz > 3.6 ? { x: clamp(-receiver.plan.x * 0.3, -1, 1), z: rs * (O28() ? 2.0 : FZ) }
       : pz < 2.2 ? { x: 0, z: rs * 4.2 } : { x: -Math.sign(receiver.plan.x || 1) * 1.3, z: rs * 3.3 };
     rm.plan = null; rm.letGo = true;
     rm.fw = planRecover(rm, rm.base, simT + reactOf(rm), false); if (rm.fw) rm.fw.recover = false;
@@ -1228,6 +1229,7 @@ function aiTryHit(a) {
   hit(a, t.key, { toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
 
+const O28 = () => O27() || !!globalThis.__v14827; // 測試用：1.48.28 之前
 const O27 = () => O26() || !!globalThis.__v14826; // 測試用：1.48.27 之前
 const O26 = () => O25() || !!globalThis.__v14825; // 測試用：1.48.26 之前
 // 反手頭頂往上滑＝反手高遠（2026-12-31 使用者：打不出反手高遠，都變成殺球）。以前只看高度，低於 2.8 公尺一律當殺球；反手頭頂都是來不及才打的，球幾乎都比那個低
@@ -2023,6 +2025,9 @@ function updateAnim(a) {
   else if (!globalThis.__v14810 && !globalThis.__rhythmOld && !swinging && an.planKind === 'bside' && an.antic > 0) { const f = a.fw && simT < a.fw.end + 0.3 ? yawAt(a.fw, simT) || 0 : 0; yaw = f + (0.8 - f) * an.antic; } // 反手：等球時右肩就先朝網，不要揮了才轉
   else if (a.fw && yawAt(a.fw, simT) !== null && simT < a.fw.end + 0.3) yaw = yawAt(a.fw, simT); // 照步法轉身
   else if (an.gait === 'back') yaw = -0.6; // 退後場：側身
+  if (!O28() && dbl() && phase === 'rally' && a.fw && !a.plan && !swinging && kind !== 'dive' && simT < a.fw.end - 0.12) { // 雙打補位往前跑：身體轉向跑的方向（A-fGBSWH4tY：後排打完從邊線往前繞，最多轉約 70 度）；往後退一直面對網
+    const f = -a.vel.z * a.side, l = a.vel.x * a.side, v = Math.hypot(f, l); if (f > 0.5 && v > 1.2) yaw = clamp(Math.atan2(-l, f) * 1.5, -1.2, 1.2) * smooth01((v - 1.2) / 1.2);
+  }
   an.bodyYaw = yaw;
   { const tc = simT < a.swingT ? a.swingT : a.plan ? a.plan.t : 0; an.hitAt = a.fw && tc > simT ? bodyAt(a.fw, Math.min(tc, a.fw.end)) || a.pos : a.pos; } // 擊球那一刻人會在哪
   // 對手要擊球了嗎？（快打的瞬間才把拍子抬起來）

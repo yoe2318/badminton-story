@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14827';
-import { walkPos, walkYaw } from './footwork.js?v=14827';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14828';
+import { walkPos, walkYaw } from './footwork.js?v=14828';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -302,17 +302,20 @@ const TEND = { net: 0.5, bnet: 0.5, lift: 0.6, blift: 0.5, side: 0.34, bside: 0.
 const lowLean = y => (y == null ? 0 : 0.52 * smooth(clampN((0.75 - y) / 0.6, 0, 1))); // 球快落地才接到：上身多彎一點去撈（影片都是在胸口的高度打）
 const O27 = O23 || (typeof window !== 'undefined' && ['23', '24', '25', '26'].some(k => window['__v148' + k])); // 測試用：1.48.27 之前
 // 2027-01-01 使用者：全部都照骨架。其餘擊球也逐格播（TRK2）：名字是「球種」或「打出去的球路」，trkName 決定這一拍播哪一條
-const TK = O27 ? TRK : { ...TRK, ...TRK2 }, HIK = new Set(['over', 'rth']);
+const O28 = O27 || (typeof window !== 'undefined' && !!window.__v14827); // 測試用：1.48.28 之前
+const TK = O27 ? TRK : O28 ? { ...TRK, ...TRK2 } : { ...TRK, ...TRK2, ...TRK3 }, // TRK3：2027-01-01 新得到同意的影片（真的擊球、左手看得到）
+   HIK = new Set(['over', 'rth']);
 if (!O27) { Object.assign(TEND, { push: 0.4, bpush: 0.34, spin: 0.4, cross: 0.45, under: 0.34, bunder: 0.34, kill: 0.4, bkill: 0.4, bover: 0.28, behind: 0.2, tweener: 0.4, serveB: 0.45, serveH: 0.4, serveF: 0.18, drop: 0.45, clear: 0.45, smash: 0.35, rth: 0.34 }); Object.assign(THOLD, { under: 0.1, bunder: 0.1, kill: 0.12, bkill: 0.1, bover: 0.12, behind: 0.12, tweener: 0.12, serveB: 0, serveH: 0, serveF: 0 }); }
+if (!O28) { Object.assign(TEND, { serveD: 0.26, push: 0.25, bspin: 0.5, fcross: 0.07, kill: 0.32, bkill: 0.4, bover: 0.4, rth: 0.4, tweener: 0.5, behind: 0.4, bunder: 0.22 }); Object.assign(THOLD, { serveD: 0, bspin: 0.1, fcross: 0.1 }); }
 const LOCAL = new Set(['behind', 'tweener']); // 這兩招的方向是相對胸口（影片裡的人背對或側對網，遊戲裡轉多少自己決定）
-const NOLEFT = new Set(O27 ? [] : ['bunder', 'push', 'bpush', 'spin', 'kill', 'bkill', 'bover', 'tweener']); // 影片裡左手被身體擋住：左手照原本的姿勢，不用骨架猜的
+const NOLEFT = new Set(O27 ? [] : !O28 ? ['spin'] : ['bunder', 'push', 'bpush', 'spin', 'kill', 'bkill', 'bover', 'tweener']); // 影片裡左手被身體擋住：左手照原本的姿勢，不用骨架猜的
 const SIX = new Set(Object.keys(TRK));
 function trkName(kind, key, post) { // post＝已經打到球（知道打出去的是什麼球）
   if (O23 || !kind) return null; if (O27) return TRK[kind] && (!post || key === TKEY[kind]) ? kind : null;
   if (HIK.has(kind)) return !post ? null : kind === 'rth' ? 'rth' : DROPS.has(key) ? 'drop' : SMASH_KEYS.has(key) ? 'smash' : 'clear'; // 還沒打到：手臂在 hiArm，身體在 overBody
-  if (kind === 'serveB') return !key || key === 'sserve' ? 'serveB' : 'serveH';
+  if (kind === 'serveB') return !key || key === 'sserve' ? 'serveB' : key === 'fserve' && !O28 ? 'serveD' : 'serveH';
   const net = kind === 'net' || kind === 'bnet', bk = kind === 'bnet' || kind === 'bunder';
-  if (post && (net || kind === 'under' || bk)) { if (key === 'push') return bk ? 'bpush' : 'push'; if (key === 'spin' && !bk) return 'spin'; if (key === 'cross' && bk) return 'cross'; if (net && !['net', 'spin', 'cross'].includes(key)) return null; }
+  if (post && (net || kind === 'under' || bk)) { if (key === 'push') return bk ? 'bpush' : 'push'; if (key === 'spin' && (!bk || !O28)) return bk ? 'bspin' : 'spin'; if (key === 'cross' && (bk || !O28)) return bk ? 'cross' : 'fcross'; if (net && !['net', 'spin', 'cross'].includes(key)) return null; }
   if (post && (kind === 'lift' || kind === 'blift') && key !== 'lift') return null;
   return TK[kind] ? kind : null;
 }
@@ -322,7 +325,10 @@ function trkAt(k, d, yaw) { // d＝離擊球幾秒；方向換成身體座標（
   if (loc) o.ys += y0; // 呼叫的地方會扣掉身體轉的
   ['rU', 'rF', 'lU', 'lF'].forEach((n, j) => { o[n] = nf([m(4 + j * 3), m(5 + j * 3), m(6 + j * 3)], -yaw).normalize(); }); return o;
 }
-const NY = { kill: 0, bkill: 0.8, bover: 2.0, serveB: 0, serveF: 0 }; // 那時候身體大概轉多少
+if (!O28) { // 雙打防守站姿（2027-01-01，Jacobs Badminton QfBFWBwX4p4，經作者同意）：正面拍、比較低的那個人 38 格的中位數。以前是從背後拍的比賽，手往前伸多少只能取大概
+  Object.assign(DBL.def, { rU: V(-0.5, -0.85, 0.1), rF: V(-0.06, -0.78, 0.58), lU: V(0.75, -0.51, 0.35), lF: V(0.51, -0.33, 0.77), lean: 0.24, tilt: 0 });
+}
+const NY = { kill: 0, bkill: O28 ? 0.8 : 0.4, bover: O28 ? 2.0 : 2.6, serveB: 0, serveF: 0 }; // 那時候身體大概轉多少
 if (!O27) for (const k in TRK2) if (KINDS[k] && !HIK.has(k)) { const y = LOCAL.has(k) ? 0 : NY[k] ?? DBY[k] ?? 0.4, K = KINDS[k], arm = q => ({ ny: LOCAL.has(k) ? 0 : 1, yaw: q.ys, lean: q.lean, tilt: q.tilt, rU: q.rU, rF: q.rF, ...(NOLEFT.has(k) ? {} : { lU: q.lU, lF: q.lF }) });
   [['prep', -0.3], ['hit', 0], ['follow', Math.min(0.25, TEND[k])]].forEach(([ph, d]) => { K[ph] = { ...K[ph], ...arm(trkAt(k, d, y)) }; }); if (K.drop) K.drop = { ...K.drop, ...arm(trkAt(k, -0.12, y)) }; }
 if (!O23) for (const k in TRK) { const y = DBY[k] ?? 0.4; [['prep', -0.3], ['hit', 0], ['follow', 0.25]].forEach(([ph, d]) => { const q = trkAt(k, d, y); KINDS[k][ph] = { ...KINDS[k][ph], ny: 1, yaw: q.ys, lean: q.lean, tilt: q.tilt, lU: q.lU, lF: q.lF, ...(ph === 'prep' && (k === 'side' || k === 'bside') ? (({ rU, rF }) => ({ rU, rF }))(trkAt(k, -0.15, y)) : {}) }; }); }
@@ -473,7 +479,7 @@ const rollTo = (P, rF) => { const q = new THREE.Quaternion().setFromUnitVectors(
 function hiArm(d, sm, dr, rth, yaw) {
   const A = trkAt('clear', d, yaw), o = {}, mix = (B, u, L) => { if (u > 0) for (const n of L) o[n] = dirMix(o[n], B[n], u); }, ALL = ['rU', 'rF', 'lU', 'lF']; for (const n of ALL) o[n] = A[n];
   if (sm > 0) mix(trkAt('smash', d, yaw), sm, ALL); if (dr > 0) mix(trkAt('drop', d, yaw), dr * (1 - sm), ALL);
-  if (rth) mix(trkAt('rth', d, yaw), smooth(clampN((d + 0.26) / 0.08, 0, 1)), ALL); // 繞頭頂：擊球前 0.2 秒以前影片裡手被身體擋住，用高遠的引拍
+  if (rth) mix(trkAt('rth', d, yaw), smooth(clampN((d + (O28 ? 0.26 : 0.44)) / 0.08, 0, 1)), ALL); // 繞頭頂：影片沒有的更早那段用高遠的引拍
   return o;
 }
 const lateW = (d, s0) => smooth(clampN((d - s0.d) / Math.max(0.02, Math.min(0.12, -s0.d * 0.6)), 0, 1)); // 玩家滑的那一刻：從當下的姿勢很快接到軌上
@@ -495,6 +501,11 @@ function ik2(S, T, l1, l2, d1) {
 // 每列：格、離撐地的手多遠（腿長的比例，負＝後面）、往外（公尺）、腳踝離地
 const UP_TRAIL = [[122, -1.32, 0.12, 0.07], [130, -1.3, 0.12, 0.07], [142, -0.92, 0.14, 0.07], [149, -0.92, 0.15, 0.07], [156, -0.88, 0.16, 0], [170, -0.88, 0.16, 0]]; // 後腳：腳尖踩地，往前收一點就不動
 const UP_LEAD = [[122, -1.32, 0.13, 0.07], [130, -1.25, 0.14, 0.08], [134, -1.02, 0.18, 0.13], [138, -0.5, 0.25, 0.16], [142, 0, 0.27, 0], [151, 0, 0.27, 0], [154.5, -0.12, 0.25, 0.07], [158, -0.3, 0.2, 0], [170, -0.3, 0.2, 0]]; // 前腳：膝蓋收到胸口下面，踩到手旁邊，站起來時收回來
+// 1.48.28：新影片（Basicfeather Q5I01VCSQRE，經作者同意）整段起身腳都看得到，落腳點改用量的：前腳從胸口下面穿過去，踩到「手的前面」約 0.6 個腿長；髖部跟著移到手的上方，手離地之後才往後退、站起來
+const UP_TRAIL2 = [[122, -1.32, 0.12, 0.07], [130, -1.17, 0.12, 0.1], [138, -1, 0.13, 0.1], [142, -0.76, 0.14, 0.07], [146, -0.66, 0.15, 0.05], [151, -0.66, 0.16, 0.05], [156, -0.74, 0.16, 0], [170, -0.74, 0.16, 0]];
+const UP_LEAD2 = [[122, -1.32, 0.13, 0.07], [130, -1.08, 0.14, 0.26], [134, -0.6, 0.18, 0.28], [138, -0.02, 0.24, 0.08], [141.5, 0.5, 0.26, 0.03], [144, 0.6, 0.27, 0], [151, 0.6, 0.27, 0], [154.5, 0.25, 0.25, 0.07], [158, -0.1, 0.2, 0], [170, -0.1, 0.2, 0]];
+const UP_HIP = [[122, 0], [130, 0], [138, 0.18], [142, 0.36], [146, 0.52], [151, 0.46], [154.5, 0.2], [158, 0], [170, 0]]; // 髖部多往前移多少（腿長的比例）
+const UP_LEAN = [[122, 0], [130, 1.65], [142, 1.65], [146, 1.5], [151, 0.95], [154.5, 0.6], [158, 0.36], [170, 0.3]]; // 前傾（弧度）；影片最多 107 度，裙子的關係停在 95 度
 const keyAt = (K, n) => { let i = 0; while (i < K.length - 2 && n > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], u = clampN((n - a[0]) / h, 0, 1), p = K[i - 1] || a, q = K[i + 2] || b; return a.map((_, j) => { if (!j) return n; const d = (b[j] - a[j]) / h, d0 = p === a ? d : (a[j] - p[j]) / (a[0] - p[0]), d1 = q === b ? d : (q[j] - b[j]) / (q[0] - b[0]), m = (x, y) => (x * y <= 0 ? 0 : 2 * x * y / (x + y)), m0 = m(d0, d) * h, m1 = m(d, d1) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * m1; }); }; // 平滑、不會衝過頭
 const ramp = (n, a, b, c, d) => Math.min(smooth(clampN((n - a) / (b - a), 0, 1)), 1 - smooth(clampN((n - c) / (d - c), 0, 1))); // a～b 進、c～d 出
 function diveFrame(d) {
@@ -840,6 +851,7 @@ const FEET = {
   F: { R: [0.22, -0.25], L: [-0.15, 0.25] },  // 正手發高遠：左腳在前
   R: V14814() ? { R: [0.2, -0.42], L: [-0.14, 0.34] } : { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
 };
+if (!O28) FEET.dD = { R: [0.35, 0.03], L: [-0.37, 0.05] }; // 腳距＝腿長（影片 0.98～1.11 倍）
 const LUNGE_KINDS = new Set(['under', 'bunder', 'lift', 'blift', 'kill', 'bkill', 'side', 'bside', 'net', 'bnet', 'dive']);
 
 // 站姿的腳（2026-12-31 使用者：準備動作的腳怪怪的）：整局比賽（shuttlesense 3E12cYJXZpo，CC BY）接發球 21 次、反手發球 6 次的中位數，左右發球區分開量
@@ -1102,9 +1114,9 @@ export class Rig {
     if (!K.L0) { K.L0 = this.legsG || dv.legs; K.th0 = th; } // 起跳前的腿：前 0.09 秒接過來
     const w0 = smooth(clampN((t - D.t0) / 0.09, 0, 1)), w1 = 1 - smooth(clampN((n - 150) / 8, 0, 1)); // 最後接回站姿
     if (w0 < 1) for (const k in dv.legs) if (K.L0[k]) dv.legs[k] = K.L0[k].clone().lerp(dv.legs[k], w0).normalize();
-    if (!O26) { const u = smooth(clampN((n - 131) / 8, 0, 1)) * (1 - smooth(clampN((n - 150) / 8, 0, 1))); dv.p += (Math.min(dv.p, 1.25) - dv.p) * u; dv.h = Math.max(dv.h + 0.07 * u, 0.62 * u); } // 腳踩到手旁邊時上半身就開始抬起來
+    let upF = 0; if (!O28) { const u = smooth(clampN((n - 128) / 5, 0, 1)); dv.p += (keyAt(UP_LEAN, n)[1] - dv.p) * u; dv.h = Math.max(dv.h, 0.62 * u); upF = keyAt(UP_HIP, n)[1] * L; } else if (!O26) { const u = smooth(clampN((n - 131) / 8, 0, 1)) * (1 - smooth(clampN((n - 150) / 8, 0, 1))); dv.p += (Math.min(dv.p, 1.25) - dv.p) * u; dv.h = Math.max(dv.h + 0.07 * u, 0.62 * u); } // 腳踩到手旁邊時上半身就開始抬起來
     dv.p = dv.p * w0 * (0.35 + 0.65 * w1); const h = (dv.h * sc) * w0 + hy * 0.86 * (1 - w0), hs = h + (hy * 0.86 - h) * (1 - w1);
-    const hx = D.from.x + D.dir.x * D.len * dv.f, hz = D.from.z + D.dir.z * D.len * dv.f, sp = Math.sin(dv.p) * hy;
+    const hx = D.from.x + D.dir.x * (D.len * dv.f + upF), hz = D.from.z + D.dir.z * (D.len * dv.f + upF), sp = Math.sin(dv.p) * hy;
     const R0 = PT(hx - Math.sin(th) * sp, hs - Math.cos(dv.p) * hy, hz - Math.cos(th) * sp); Object.assign(rootPos, { x: R0.x, y: R0.y, z: R0.z });
     const E = new THREE.Quaternion().setFromEuler(new THREE.Euler(face * dv.p, this.yaw, 0, 'YXZ')).multiply(new THREE.Quaternion().setFromAxisAngle(YAXIS, this.faceRot + (dv.tw || 0))), Ei = E.clone().invert();
     const toB = p => p.clone().sub(R0).applyQuaternion(Ei), toW = p => p.clone().applyQuaternion(E).add(R0);
@@ -1127,7 +1139,7 @@ export class Rig {
       let P = end(s), hold = 0;
       const wu = O26 ? 0 : smooth(clampN((n - 121) / 9, 0, 1)); // 開始撐起來：腳改照落腳點
       if (wu > 0) {
-        const lead = s === (dv.lr > 0 ? 'l' : 'r'), q = keyAt(lead ? UP_LEAD : UP_TRAIL, n), sg = s === 'l' ? 1 : -1, hf = 0.18 + RCH * 0.4, T = wx(hf + q[1] * L, sg * q[2], an + q[3]);
+        const lead = s === (dv.lr > 0 ? 'l' : 'r'), q = keyAt(O28 ? (lead ? UP_LEAD : UP_TRAIL) : lead ? UP_LEAD2 : UP_TRAIL2, n), sg = s === 'l' ? 1 : -1, hf = 0.18 + RCH * 0.4, T = wx(hf + q[1] * L, sg * q[2], an + q[3]);
         const hw = toW(hip[s].clone()), dy = hw.y - T.y, R = L * 0.955, mh = Math.sqrt(Math.max(0.0025, R * R - dy * dy)), dx = T.x - hw.x, dz = T.z - hw.z, dh = Math.hypot(dx, dz); if (dh > mh) { T.x = hw.x + dx * mh / dh; T.z = hw.z + dz * mh / dh; } // 腿不要打直
         P.lerp(T, wu); const kd = rotY(sg * (lead ? 0.35 : 0.12), 1, th), kp = PT(kd.x, lead ? 0.25 * (1 - smooth(clampN((n - 142) / 8, 0, 1))) : 0, kd.z).normalize().applyQuaternion(Ei), [u, f] = ik2(hip[s], toB(P), this.L1, this.L2, dv.legs[s + 'T'].clone().lerp(kp, wu)); dv.legs[s + 'T'] = u; dv.legs[s + 'S'] = f; // 膝蓋朝前面彎
         const kn = end(s, 1); if (kn.y < 0.06) { const S = hip[s], kb = toB(PT(kn.x, 0.06, kn.z)); dv.legs[s + 'T'] = kb.sub(S).normalize(); dv.legs[s + 'S'] = toB(P).sub(S.clone().addScaledVector(dv.legs[s + 'T'], this.L1)).normalize(); }
@@ -1256,6 +1268,9 @@ export class Rig {
           pose = { ...pose, ny: 0, tw, yaw: m(y0, clampN(q.ys - this.yaw, -1.3, 1.3), b), lean: m(pose.lean, q.lean + this.tkl, b), tilt: m(pose.tilt, q.tilt, b), rU: dirMix(pose.rU, q.rU, w), rF: dirMix(pose.rF, q.rF, w), ...(NOLEFT.has(this.tk.k) ? {} : { lU: dirMix(pose.lU, q.lU, b), lF: dirMix(pose.lF, q.lF, b) }) };
         }
       }
+    }
+    if (!O28) { // 擊球那一刻才知道是推、勾還是搓，換成另一條骨架：左手從剛剛的方向用 0.14 秒接過去（以前一格跳 20～40 公分）
+      if (sp && d >= 0 && !HIK.has(kind)) { if (this.lhT !== a.swingT) { this.lhT = a.swingT; const Q = d < 0.05 && this.lastPose; this.lh0 = Q && Q.lU ? { U: Q.lU, F: Q.lF } : null; } const u = smooth(clampN(d / 0.14, 0, 1)); if (this.lh0 && u < 1) pose = { ...pose, lU: dirArc(this.lh0.U, pose.lU, u), lF: dirArc(this.lh0.F, pose.lF, u) }; }
     }
     { const w = !O24 && !(sp && d < 0.35) && a.walk && t >= a.walk.t0 && t < a.walk.end && this.feet && !this.stage ? a.walk : null; this.wkS = null; if (w) { this.wkS = this.walkState(w, t); pose = this.walkPose(w, t, this.wkS, pose); }
       if (!w && this.wkOn) { this.wkX = sp || !this.lastPose ? null : { t, p: this.lastPose }; const R = this.rootL; this.wOff = null; if (R) this.wCut = null; } this.wkOn = !!w; // 走到一半球就來了：姿勢用 0.25 秒接過去

@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.27
+- 版本：1.48.28
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -50,5 +50,11 @@
 - 繞頭頂的手臂：逐格骨架（`src/strokes_data.js` 的 TRK2）再修改（示範者沒有真的打球，是空揮）。作者 黃嘉欣羽球小教室，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=GjTi9-1PIIQ
 - 後場小跳的兩腳交換（`src/strokes_data.js` 的 SCIS）：逐格骨架再修改。作者 Badminton Insight，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=8QMCAK3O7FU
 - 雙打等球的站姿（`src/character.js` 的 DBL）：量骨架的角度再修改，兩手的前後是估的。作者 ShuttleRocks，創用 CC 姓名標示（CC BY），原片 https://www.youtube.com/watch?v=6TcqBzS4LLk
+- 1.48.28 起，下面這些動作改用（或加上）新的影片，抓出逐格骨架再修改（`src/strokes_data.js` 的 TRK3；上面同名的舊來源只剩部分角度）。慢動作的倍率是估的，被身體擋住的手用前後補間。全部經作者同意使用（不是創用 CC，要用請自己問作者）：
+  - 發平快球：Badminton Famly https://www.youtube.com/watch?v=cn_QHS-vpUw ；正手撲球：Badminton Famly https://www.youtube.com/watch?v=sJcWuXcH7kQ ；反手高遠：Badminton Famly https://www.youtube.com/watch?v=GqHK8-wKcLo
+  - 反手撲球：Basicfeather https://www.youtube.com/watch?v=OJEhnjyC_zY ；背後擊球（拿拍手的前後是推估的）、胯下擊球、反手接殺：Basicfeather https://www.youtube.com/watch?v=-BlbuEFowVc
+  - 正手推球：Badminton Justin https://www.youtube.com/watch?v=layZB9fB0Ps ；反手推球的左手：Badminton Justin https://www.youtube.com/watch?v=9phTRu_CRZ0
+  - 反手搓球：Jacobs Badminton https://www.youtube.com/watch?v=x9BNKHd_tbE ；正手勾對角：葉師傅教羽球 https://www.youtube.com/watch?v=0AUksu1rViw ；繞頭頂：Prit Pachu https://www.youtube.com/watch?v=BDLzp_pYcDM
+  - 量數值再修改（不是逐格）：魚躍後起身的落腳點和髖部，Basicfeather https://www.youtube.com/watch?v=Q5I01VCSQRE ；雙打防守站姿，Jacobs Badminton https://www.youtube.com/watch?v=QfBFWBwX4p4 ；雙打輪轉的站位、速度、身體朝向，Badminton Famly https://www.youtube.com/watch?v=A-fGBSWH4tY
 - 步伐（`src/footwork.js`、`src/character.js` 的步序、時間、髖部高度）：從 4 支步法教學影片抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=AalX1ASyKsI 、 https://www.youtube.com/watch?v=GjTi9-1PIIQ 、 https://www.youtube.com/watch?v=GKM3D4Goxzc 、 https://www.youtube.com/watch?v=-S_tH2Mrk3E
 - 兩點連貫步伐（`src/footwork.js`、`src/character.js`：後場、側邊、回位的步序和落腳點）：從「14種必學羽球兩點連貫步伐」抓出骨架再修改，作者 包建邦羽毛球，經作者本人同意使用（不是創用 CC，請勿從這裡再轉用），原片 https://www.youtube.com/watch?v=o4leIIsgEmY
