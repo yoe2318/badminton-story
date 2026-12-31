@@ -1410,11 +1410,13 @@ export class Rig {
         if (rootPos.y < fl) rootPos.y += (fl - rootPos.y) * w;
       }
       if (this.wkS) { const S = this.wkS, w = a.walk, k = S.w, y1 = S.hip - this.hipOff.R.y; rootPos.y += (y1 - rootPos.y) * k; rootPos.x += (Math.cos(th) * S.sx + Math.sin(th) * S.sf) * k; rootPos.z += (-Math.sin(th) * S.sx + Math.cos(th) * S.sf) * k; }
-      if (!O25 && (this.wkS || an.stance) && !J && !(jumpY > 0.02)) { // 2026-12-31 使用者：走路的時候腳會拉長。腿快打直就讓身體低一點；還是搆不到的腳跟著身體過來，不要釘在後面把腿拉直
-        const L = this.L1 + this.L2, mx = L * (this.wkS ? 0.975 - 0.02 * (1 - this.wkS.w) : 0.955); let top = 9;
+      const lgS = this.wkS || an.stance, lgA = Math.abs(t - a.swingT) < 0.45 || (a.plan && !a.letGo && a.plan.t - t < 0.3 && a.plan.t - t > -0.3), lgF = !lgS && (lgA || lunging || a.dive && t - a.dive.t0 < DIVE_LEN + 0.05 || (a.fw && a.fw.moves.some(m => m.lunge && t >= m.t0 && t <= m.t0 + m.dur + 0.3))); // 對打時：揮拍、跨步那幾下腿本來就會伸直，不管；跑動、回位、站著才管
+      this.legW = lgS ? 1 : clampN((this.legW || 0) + (lgF ? -1 : 1) * dt / 0.15, 0, 1);
+      if (!O25 && this.legW > 0 && !J && !(jumpY > 0.02)) { // 2026-12-31 使用者：走路的時候腳會拉長。腿快打直就讓身體低一點；還是搆不到的腳跟著身體過來，不要釘在後面把腿拉直
+        const L = this.L1 + this.L2, mx = L * (this.wkS ? 0.975 - 0.02 * (1 - this.wkS.w) : lgS ? 0.955 : 0.97); let top = 9;
         const heel = !this.wkS && FEET[an.stance] && FEET[an.stance].heel ? FEET[an.stance].heel : 0; if (heel) fR.y += 0.13 * Math.sin(heel); // 腳跟離地：腳踝跟著高
-        for (const [f, F] of [['R', fR], ['L', fL]]) { const o = this.hipOff[f], ho = rotY(o.x, o.z, th + (this.pelv || 0)), dx = F.x - rootPos.x - ho.x, dz = F.z - rootPos.z - ho.z, h = Math.hypot(dx, dz), hm = L * 0.56; if (h > hm) { const k = hm / h; F.x = rootPos.x + ho.x + dx * k; F.z = rootPos.z + ho.z + dz * k; if (!this.feet[f].sw) { this.feet[f].x = F.x; this.feet[f].z = F.z; } } top = Math.min(top, F.y + Math.sqrt(mx * mx - Math.min(h, hm) ** 2) - o.y); }
-        this.legTop = this.legTop == null || t - this.legTopT > 0.1 ? Math.max(top, rootPos.y - 0.02) : this.legTop + clampN(top - this.legTop, -2.2 * dt, 2.2 * dt); this.legTopT = t; if (rootPos.y > this.legTop) rootPos.y = this.legTop;
+        for (const [f, F] of [['R', fR], ['L', fL]]) { const o = this.hipOff[f], ho = rotY(o.x, o.z, th + (this.pelv || 0)), dx = F.x - rootPos.x - ho.x, dz = F.z - rootPos.z - ho.z, h = Math.hypot(dx, dz), hm = L * (lgS ? 0.56 : 0.62), lw = this.legW; if (h > hm) { const k = 1 - (1 - hm / h) * lw; F.x = rootPos.x + ho.x + dx * k; F.z = rootPos.z + ho.z + dz * k; if (!this.feet[f].sw) { this.feet[f].x = F.x; this.feet[f].z = F.z; } } top = Math.min(top, F.y + Math.sqrt(mx * mx - Math.min(h, hm) ** 2) - o.y); }
+        this.legTop = this.legTop == null || t - this.legTopT > 0.1 ? Math.max(top, rootPos.y - 0.02) : this.legTop + clampN(top - this.legTop, -2.2 * dt, 2.2 * dt); this.legTopT = t; if (rootPos.y > this.legTop) rootPos.y += (this.legTop - rootPos.y) * this.legW;
       }
       if (!O24) { // 開始走的那一格：身體本來往擊球點靠，從畫面上最後的位置慢慢接過去，不要彈回來
         const rel = a.dead && this.reachL && !preOn && !hitOn; this.reachL = preOn || hitOn; // 球落地了：身體從擊球點慢慢收回來

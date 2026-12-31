@@ -651,7 +651,8 @@ let walkAt = 0, nextServe = null;
 const O24 = () => !!(globalThis.__rhythmOld || globalThis.__v14822 || globalThis.__v14823); // 測試用：1.48.24 之前
 const O25 = () => O24() || !!globalThis.__v14824; // 測試用：1.48.25 之前
 const recvSt = (a, p) => !O25() && p.x * a.side < 0 ? 'Q' : 'R'; // 接發球：站右邊、左邊那區的站法不一樣
-function startWalk(a, p) { a.walkW = null; a.base = { ...p }; a.plan = null; a.stand = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.walkCut = simT; a.walk = planWalk(a, p, simT, a.walkSt, online() ? Math.max(0.8, phaseT - simT - 0.05) : 3.2); if (a.walk && !online()) phaseT = Math.max(phaseT, simT + a.walk.T + 0.1); }
+function startWalk(a, p) {
+  if (!O25() && a.jumpH > 0 && a.jumpT - (a.jumpRise || 0.275) > simT) a.jumpH = 0; /* 球已經死了：排好但還沒起跳的跳躍取消，不要走路走到一半跳起來 */ a.walkW = null; a.base = { ...p }; a.plan = null; a.stand = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.walkCut = simT; a.walk = planWalk(a, p, simT, a.walkSt, online() ? Math.max(0.8, phaseT - simT - 0.05) : 3.2); if (a.walk && !online()) phaseT = Math.max(phaseT, simT + a.walk.T + 0.1); }
 const pickServe = s => (s.human && !settings.demo ? 'sserve' : Math.random() < 0.55 ? 'sserve' : 'lserve');
 function walkToServe() {
   walkAt = 0; if (lesson || pendingBreak || globalThis.__rhythmOld) return;
@@ -1385,6 +1386,7 @@ function fancyAhead(a) {
   if (O18() || auto(a) || lesson || phase !== 'rally' || !a.plan || a.letGo || (a.jumpH || 0) > 0.05 || shuttle.held || !shuttle.lastHitter || shuttle.lastHitter.side === a.side || a.plan.t - simT > 0.5 || a.plan.t - simT < -0.6) return (a.fcy = null);
   const F = a.fcy; if (F && simT - F.at < 0.033) return F.k;
   const t = Math.max(a.plan.t, simT + 0.12), q = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.7).pts.find(p => simT + p.t >= t); let k = null;
+  if (!O25() && a.plan.t - simT < 0.12 && !(F && (F.k || F.want))) return null; // 球都到了（或已經過去）才發現在胯下、背後：來不及轉身了，不要突然轉一圈又轉回來
   if (q && q.y > 0.1) { const b = (a.fw && bodyAt(a.fw, Math.min(t, a.fw.end))) || a.pos, rc = reachOf({ ...a, pos: b }, q); k = fancyOf({ dh: rc.d, R: rc.R, y: q.y, lat: rc.lat, fwd: rc.fwd }); }
   const c = F && F.want === k ? F.c + 1 : 1; a.fcy = { at: simT, want: k, c, k: c >= 2 ? k : F ? F.k : null }; // 連續兩次都一樣才換，不要來回跳
   return a.fcy.k;
