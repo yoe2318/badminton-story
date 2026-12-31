@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, SMASH4, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14830';
-import { walkPos, walkYaw } from './footwork.js?v=14830';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, SMASH4, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14831';
+import { walkPos, walkYaw } from './footwork.js?v=14831';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -1274,7 +1274,7 @@ export class Rig {
     if (a.charge > 0) pose = { ...pose, drop: pose.drop + (JOLD() ? 0.25 : 0.13) * a.charge, lean: pose.lean + 0.15 * a.charge };
     if (!sp && speed > 0.4) { // 移動中：重心壓低、上身往要去的方向傾
       const k = Math.min(1, speed / 3.5);
-      pose = { ...pose, drop: pose.drop + 0.12 * k, lean: pose.lean + 0.34 * clampN((an.fwdV || 0) / 3.5, 0, 1) + 0.06 * k, tilt: pose.tilt - 0.14 * clampN((an.latV || 0) / 3.5, -1, 1) }; // 跑起來：重心壓低、往前衝時上身前傾；往後退上身保持直
+      pose = { ...pose, drop: pose.drop + (O30 ? 0.12 : 0.03) * k, lean: pose.lean + 0.34 * clampN((an.fwdV || 0) / 3.5, 0, 1) + 0.06 * k, tilt: pose.tilt - 0.14 * clampN((an.latV || 0) / 3.5, -1, 1) }; // 跑起來：重心壓低、往前衝時上身前傾；往後退上身保持直
     }
     if (an.footSet === 'rest' && !sp) pose = { ...pose, drop: 0.03, lean: 0.06, tilt: 0 }; // 休息：站直，不是準備接球的低姿勢
     if (!FO() && !sp && !an.stance && an.footSet !== 'rest') pose = { ...pose, lean: pose.lean + 0.24 * (1 - antic) * (1 - 0.8 * (an.relax || 0)) * clampN(1 - speed / 2.2, 0, 1) }; // 影片：準備、蹬出去之前上身前傾約 30°
@@ -1522,7 +1522,7 @@ export class Rig {
       rootPos.y -= this.xDrop;
       if (!FO() && !(jumpY > 0.02) && !a.dive && a.swingKind !== 'behind' && a.swingKind !== 'tweener') { // 影片骨架：跑動時髖部約在腿長 0.9 的高度（膝蓋彎 45～75°），不是蹲著跑；起步前一沉約 0.8
         const L = this.L1 + this.L2, mv = clampN((speed - 0.3) / 1.2, 0, 1), lm = a.fw && a.fw.moves.find(m => m.lunge), u = lm ? (t - lm.t0) / lm.dur : 0, hold = lunging || (lm && u >= 0 && t < lm.t0 + lm.dur + 0.45) || (this.lungeHold && t < this.lungeHold);
-        this.fwUp = clampN((this.fwUp ?? 0.78) + clampN(0.8 + 0.09 * mv * (1 - ow) - (an.mode === 'def' ? 0.04 : 0) - 0.12 * (a.charge || 0) - (this.fwUp ?? 0.78), -1.6 * dt, 1.6 * dt), 0.6, 0.92);
+        this.fwUp = clampN((this.fwUp ?? 0.78) + clampN(0.8 + (O30 ? 0.09 : 0.17) * mv * (1 - (O30 ? ow : ow * smooth(clampN((0.45 - (a.plan && a.swingT < t - 0.6 ? a.plan.t - t : a.swingT > t ? a.swingT - t : 0)) / 0.15, 0, 1)))) - (an.mode === 'def' ? 0.04 : 0) - 0.12 * (a.charge || 0) - (this.fwUp ?? 0.78), -1.6 * dt, 1.6 * dt), 0.6, O30 ? 0.92 : 0.97); // 1.48.30：以前這裡扣掉 0.05 之後只到 0.84，加上別處再壓低，實際量是 0.80；全場跑動的影片（羽球密碼 o81rR6M0jUI）是 0.91
         const w = (hold ? (lm && u < 1 ? 1 - smooth(clampN((u - 0.5) / 0.45, 0, 1)) : 0) : 1) * (1 - jw);
         let fl = this.ankleY + L * (this.fwUp - 0.05) - this.hipOff.R.y + hop + (an.bob || 0);
         for (const [f, fp] of [['R', fR], ['L', fL]]) { const off = this.hipOff[f], ho = rotY(off.x, off.z, th), h2 = (fp.x - rootPos.x - ho.x) ** 2 + (fp.z - rootPos.z - ho.z) ** 2; fl = Math.min(fl, fp.y + 0.15 + Math.sqrt(Math.max(0, (0.94 * L) ** 2 - h2)) - off.y); }
@@ -1578,7 +1578,11 @@ export class Rig {
         const vx = fR.x - fL.x, vz = fR.z - fL.z, l = -vx * Math.cos(th) + vz * Math.sin(th), f = vx * Math.sin(th) + vz * Math.cos(th), g = Math.atan2(Math.abs(f), l), w = (1 - legK) * clampN((Math.hypot(l, f) - 0.12) / 0.15, 0, 1);
         const al = clampN(g - 1.4, 0, 0.9) * w * Math.sign(f); if (al > 0) pv = Math.max(pv, pv * 0.5 + al); else if (al < 0) pv = Math.min(pv, pv * 0.5 + al);
       }
-      this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -7 * dt, 7 * dt); // 骨盆轉向側面：最快 7 弧度/秒
+      if (!O30 && !J && !this.wkS && !an.stance && !a.dive && !(jumpY > 0.02)) { // 真人跑全場（羽球密碼 o81rR6M0jUI）：兩腳相對骨盆幾乎不交叉（超過 10 公分的只有 0.6%），因為骨盆跟著腳轉
+        const y = th + pv, vx = fR.x - fL.x, vz = fR.z - fL.z, lt = vz * Math.sin(y) - vx * Math.cos(y), fd = vx * Math.sin(y) + vz * Math.cos(y), r = Math.hypot(lt, fd);
+        if (lt < -0.04 && r > 0.1) { const e = Math.asin(Math.min(1, 0.04 / r)), al = Math.atan2(lt, fd); pv = clampN(pv + clampN((fd > 0 ? -e : e - Math.PI) - al, -0.95, 0.95) * Math.min(1, Math.abs(fd) / 0.08), -1.15, 1.35); }
+      }
+      this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -(O30 ? 7 : 11) * dt, (O30 ? 7 : 11) * dt); // 骨盆轉向側面：最快 7 弧度/秒
       const tip = { R: 0, L: 0 }; if ((O || (!FO() && speed > 0.3 && !J)) && (!lunging || early || (!FO() && a.fw && a.fw.recover))) for (const [f, F] of [['R', fR], ['L', fL]]) { // 腳跟抬多高
         if (!O && this.feet[f].sw) continue;
         const o = this.hipOff[f], ho = rotY(o.x, o.z, th + (this.pelv || 0)), h = Math.hypot(F.x - rootPos.x - ho.x, F.z - rootPos.z - ho.z), v = Math.sqrt(Math.max(0, ((this.L1 + this.L2) * (O ? 0.985 : 0.94)) ** 2 - h * h)), need = rootPos.y + o.y - v - F.y; if (need > 0) { const u = Math.min(need, O ? 0.12 : 0.17); F.y += u; tip[f] = Math.asin(clampN(u / 0.15, 0, 0.9)); } }
