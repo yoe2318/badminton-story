@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14824';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14824';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14824';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14824';
-import * as DYE from './dye.js?v=14824';
-import * as ACCS from './acc.js?v=14824';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos } from './footwork.js?v=14824';
-import { buildArena } from './arena.js?v=14824';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14824';
-import * as TN from './tourney.js?v=14824';
-import { drawBracket, matchAt } from './bracket.js?v=14824';
-import * as GR from './growth.js?v=14824';
-import * as CR from './career.js?v=14824';
-import * as AC from './achieve.js?v=14824';
-import * as SH from './shop.js?v=14824';
-import * as SK from './skill.js?v=14824';
-import * as DY from './daily.js?v=14824';
-import * as N from './net.js?v=14824';
-import * as NL from './netload.js?v=14824';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14824';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14825';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14825';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14825';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14825';
+import * as DYE from './dye.js?v=14825';
+import * as ACCS from './acc.js?v=14825';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14825';
+import { buildArena } from './arena.js?v=14825';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14825';
+import * as TN from './tourney.js?v=14825';
+import { drawBracket, matchAt } from './bracket.js?v=14825';
+import * as GR from './growth.js?v=14825';
+import * as CR from './career.js?v=14825';
+import * as AC from './achieve.js?v=14825';
+import * as SH from './shop.js?v=14825';
+import * as SK from './skill.js?v=14825';
+import * as DY from './daily.js?v=14825';
+import * as N from './net.js?v=14825';
+import * as NL from './netload.js?v=14825';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14825';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -649,13 +649,15 @@ function serveSpots() {
 // 得分後自己走到下一球的位置（以前是 1.5 秒後直接換位置，看起來像瞬間移動；2026-12-30 使用者回報）
 let walkAt = 0, nextServe = null;
 const O24 = () => !!(globalThis.__rhythmOld || globalThis.__v14822 || globalThis.__v14823); // 測試用：1.48.24 之前
+const O25 = () => O24() || !!globalThis.__v14824; // 測試用：1.48.25 之前
+const recvSt = (a, p) => !O25() && p.x * a.side < 0 ? 'Q' : 'R'; // 接發球：站右邊、左邊那區的站法不一樣
 function startWalk(a, p) { a.walkW = null; a.base = { ...p }; a.plan = null; a.stand = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.walkCut = simT; a.walk = planWalk(a, p, simT, a.walkSt, online() ? Math.max(0.8, phaseT - simT - 0.05) : 3.2); if (a.walk && !online()) phaseT = Math.max(phaseT, simT + a.walk.T + 0.1); }
 const pickServe = s => (s.human && !settings.demo ? 'sserve' : Math.random() < 0.55 ? 'sserve' : 'lserve');
 function walkToServe() {
   walkAt = 0; if (lesson || pendingBreak || globalThis.__rhythmOld) return;
   let need = 0; const S = serveSpots(); if (!O24()) nextServe = { a: serverActor, k: pickServe(serverActor) };
   for (const [a, p] of S.spots) {
-    a.base = { ...p }; a.walking = true; a.walkSt = a === serverActor ? (nextServe && nextServe.k === 'lserve' ? 'F' : 'B') : a === S.r ? 'R' : null;
+    a.base = { ...p }; a.walking = true; a.walkSt = a === serverActor ? (nextServe && nextServe.k === 'lserve' ? 'F' : 'B') : a === S.r ? recvSt(a, p) : null;
     if (a.pendingRecover) { need = Math.max(need, a.pendingRecover - simT + 0.3 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) * 0.3); continue; } // 魚躍還趴著：起來後會自己走去 base
     if (!O24()) { let w0 = simT; if (a.swingT > simT + 0.6) a.swingT = simT - 9; else if (a.swingT > simT - 0.35) w0 = a.swingT + 0.35; /* 球已經死了：還沒拉拍的不要揮；拍子已經拉起來的，揮完再走 */ const W = planWalk(a, p, w0, a.walkSt, online() ? Math.max(0.8, phaseT - w0 - 0.05) : 3.2); if (W) need = Math.max(need, w0 - simT + W.T + 0.1); if (w0 > simT) { a.base = { ...a.pos }; a.walkW = { p, t: w0 }; } else startWalk(a, p); continue; }
     const room = Math.max(0.6, phaseT - simT - 0.1), t1 = planRecover(a, p, 0, false); if (!t1) { a.fw = null; continue; }
@@ -1896,8 +1898,10 @@ function planFootwork(a) {
   }
   const fw = planMove(a, S, { now: keep ? keep.t0 + keep.dur : simT, chase: !!a.chase, contact: pl, tStart, tHit: pl.t, stroke: strokeOf({ pos: S, side: a.side }, pl), low, mid: !low && pl.y < 2.2, kill: pl.kind === 'mid' && pl.y > 2.3 && Math.abs(pl.z) < 2.3, killStep: pl.kind === 'mid' && pl.y > 1.55 && Math.abs(pl.z) < 2.3, start: keep ? keep.body : { ...a.pos } });
   if (fw && keep) fw.moves.unshift(keep);
-  a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null);
+  a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null); pace(a);
 }
+const pace = a => { if (!O25() && a.fw) paceFw(a.fw, simT, vTop(a)); }; // 每一步的平均速度上限
+const vTop = a => cpuLike(a) ? 3.3 + 0.35 * (dOf(a).speed - 3.5) + (st(a).gale ? 0.4 : 0) : 4.2; // 步子中間最快約 1.3 倍：電腦最高約 4.0～4.8 公尺/秒
 
 // 快到擊球了，步法還差一點沒走完（多半是接撲球、殺球）：剩下的步子加快，讓人剛好在擊球那一刻跨到位，手才搆得到球（以前差 0.1～0.9 秒，拍子離球最多 70 公分）
 function hurry(a) {
@@ -1907,7 +1911,7 @@ function hurry(a) {
   const cur = F.moves.find(m => simT >= m.t0 && simT < m.t0 + m.dur), T0 = cur ? cur.t0 + cur.dur : simT; let k = clamp((pl.t + 0.01 - T0) / Math.max(0.01, F.end - T0), 0.6, 1);
   if (!O20()) { let d = 0, q = cur ? cur.body : a.pos, v = 0; for (const m of F.moves) if (m !== cur && m.t0 >= T0 - 1e-6) { const e = Math.hypot(m.body.x - q.x, m.body.z - q.z); d += e; v = Math.max(v, e / Math.max(0.02, m.dur)); q = m.body; } k = Math.min(1, Math.max(k, d / Math.max(0.01, F.end - T0) / 6, v / 7.5)); } // 再趕也不超過真人衝刺的速度（以前偶爾一秒 10 公尺，像瞬移）
   for (const m of F.moves) if (m !== cur && m.t0 >= T0 - 1e-6) { m.t0 = T0 + (m.t0 - T0) * k; m.dur *= k; }
-  F.end = T0 + (F.end - T0) * k;
+  F.end = T0 + (F.end - T0) * k; pace(a);
 }
 const spdK = a => (cpuLike(a) ? dOf(a).speed / HUMAN.speed : 1) * (gOf(a) === 'f' ? 1.03 : 1) * (1 + 0.075 * gv(a, 'spd')) * (st(a).gale ? 1.09 : 1) * (st(a).numb ? (st(a).numbHard ? 0.85 : 0.88) : 1) * (st(a).swallow || st(a).shinko ? 1.15 : 1) * (1 - 0.08 * tiredOf(a)); // 步子快慢的倍數：電腦照強度，玩家＝1（footwork.js 排步時用）
 function moveActors() {
@@ -1977,7 +1981,7 @@ function updateAnim(a) {
   an.antic = an.tPlan !== null && an.tPlan > -0.35 ? clamp(((killPl ? 1.0 : a.chase ? 0.45 : overK ? (globalThis.__v14815 || globalThis.__rhythmOld || an.planKind === 'bover' ? 0.8 : 1.2) : 0.48) - an.tPlan) / (overK && !a.chase ? 0.45 : 0.3), 0, 1) : 0; // 撲球早一點舉拍；頭頂球邊退邊側身引拍（影片比對：真人一退就側身舉拍）
   an.relax = (an.relax || 0) + ((a.fw && a.fw.recover && !a.plan ? (globalThis.__rhythmOld ? 1 : 0.35) : 0) - (an.relax || 0)) * 0.08; // 回位：新版拍子還是舉著（只放鬆一點） // 回位時放鬆（慢慢變）
   an.jumpProg = jumpOf(a).prog;
-  an.stance = phase === 'serve' ? (a === serverActor ? (a.serveType === 'lserve' ? 'F' : 'B') : 'R') : null;
+  an.stance = phase === 'serve' ? (a === serverActor ? (a.serveType === 'lserve' ? 'F' : 'B') : a === receiverActor || O25() ? recvSt(a, a.base || a.pos) : null) : null;
   // 全身轉向
   let yaw = 0;
   const swinging = Math.abs(simT - a.swingT) < 0.6 && !(simT - a.swingT > 0.22 && a.fw && a.fw.recover); // 打完開始回位：身體跟著轉回來（不然回位的腳步對著轉開的身體看起來會交叉）

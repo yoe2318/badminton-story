@@ -338,7 +338,7 @@ const WR = x => Math.atan2(Math.sin(x), Math.cos(x)), SM = x => { x = Math.min(1
 export function planWalk(a, to, t0, st, tmax = 9) {
   const dx = to.x - a.pos.x, dz = to.z - a.pos.z, D = Math.hypot(dx, dz); if (D < 0.3) return null;
   const phi = WR(Math.atan2(dx, dz) - (a.side > 0 ? Math.PI : 0)), back = Math.abs(phi) > 2 && D < 1.3; // 往後退一兩步：不轉身，倒著走
-  const n = Math.max(2, Math.ceil(D / 0.74 + 0.45)), Ts = Math.min(0.46, Math.max(0.29, (tmax - 0.25) / n)), T = n * Ts + 0.1, ta = Ts * 0.9, td = Ts * 1.3, v = D / (T - ta / 2 - td / 2); // 一步約 0.5 秒（影片 0.53）
+  const O25 = !!globalThis.__v14824, n = Math.max(2, Math.ceil(D / (O25 ? 0.74 : 0.82) + (O25 ? 0.45 : 0.3))), Ts = Math.min(O25 ? 0.46 : 0.36, Math.max(0.29, (tmax - 0.25) / n)), T = n * Ts + 0.1, ta = Ts * 0.9, td = Ts * 1.3, v = D / (T - ta / 2 - td / 2); // 一步約 0.5 秒（影片 0.53）
   let amp = back ? 0 : phi * (D < 0.8 ? 0.45 : 1), din = Math.min(0.95, Math.max(0.35, Math.abs(amp) / 2.7)), dout = Math.min(1, Math.max(0.4, Math.abs(amp) / 2.5)); // 影片：邊走邊轉 90 度約 0.75 秒
   const k = T * 0.95 / (din + dout); if (k < 1) { const q = Math.max(0.5, k); amp *= q + (1 - q) * 0.5; din *= k; dout *= k; }
   return { t0, T, t1: t0 + T, end: t0 + T + 1.05, from: { ...a.pos }, to: { x: to.x, z: to.z }, ux: dx / D, uz: dz / D, D, n, Ts, ta, td, v, amp, din, dout, back, st, first: phi < 0 ? 'R' : 'L' };
@@ -349,3 +349,15 @@ export function walkDist(w, t) { // 走了幾公尺：起步加速、最後減�
 }
 export function walkPos(w, t) { const s = walkDist(w, t); return { x: w.from.x + w.ux * s, z: w.from.z + w.uz * s }; }
 export function walkYaw(w, t) { return w.amp * SM((t - w.t0) / w.din) * (1 - SM((t - (w.t1 + 0.12 - w.dout)) / w.dout)); }
+
+// 配速（2026-12-31 使用者：電腦突然走得很快）：整場比賽量到真人跑 2～5 公尺最高約每秒 4～5 公尺。太快的步子跟慢的步子借時間；借不夠就晚到（趕不到就是接不到），不要衝到每秒 7 公尺
+export function paceFw(fw, now, cap) {
+  if (!fw || !fw.moves || !(cap > 0)) return fw;
+  const M = fw.moves.filter(m => m.t0 >= now - 1e-6 && !m.air); if (!M.length) return fw;
+  const need = M.map(m => (m.stepLen || 0) / cap), ex = M.map((m, i) => need[i] - m.dur); let lack = ex.reduce((s, v) => s + Math.max(0, v), 0); if (lack < 0.005) return fw;
+  const gaps = M.map((m, i) => i ? Math.max(0, m.t0 - (M[i - 1].t0 + M[i - 1].dur)) : 0);
+  for (let i = 0; i < gaps.length; i++) { const g = Math.min(gaps[i], lack); gaps[i] -= g; lack -= g; } // 先用掉中間停著等的時間
+  const room = M.map((m, i) => Math.max(0, m.dur - Math.max(need[i], 0.13))), R = room.reduce((s, v) => s + v, 0), q = R > 0 ? Math.min(1, lack / R) : 0;
+  let t = M[0].t0; M.forEach((m, i) => { t += gaps[i]; m.t0 = t; m.dur = ex[i] > 0 ? need[i] : m.dur - room[i] * q; t += m.dur; });
+  fw.end = Math.max(...fw.moves.map(m => m.t0 + m.dur)); return fw;
+}
