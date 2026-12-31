@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14829';
-import { walkPos, walkYaw } from './footwork.js?v=14829';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, SMASH4, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14830';
+import { walkPos, walkYaw } from './footwork.js?v=14830';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -304,12 +304,14 @@ const O27 = O23 || (typeof window !== 'undefined' && ['23', '24', '25', '26'].so
 // 2027-01-01 使用者：全部都照骨架。其餘擊球也逐格播（TRK2）：名字是「球種」或「打出去的球路」，trkName 決定這一拍播哪一條
 const O28 = O27 || (typeof window !== 'undefined' && !!window.__v14827); // 測試用：1.48.28 之前
 const O29 = O28 || (typeof window !== 'undefined' && !!window.__v14828); // 測試用：1.48.29 之前
-const TK = O27 ? TRK : O28 ? { ...TRK, ...TRK2 } : { ...TRK, ...TRK2, ...TRK3 }, // TRK3：2027-01-01 新得到同意的影片（真的擊球、左手看得到）
+const O30 = O29 || (typeof window !== 'undefined' && !!window.__v14829); // 測試用：1.48.30 之前
+const TK = O27 ? TRK : O28 ? { ...TRK, ...TRK2 } : O30 ? { ...TRK, ...TRK2, ...TRK3 } : { ...TRK, ...TRK2, ...TRK3, ...TRK4 }, // TRK4：1.48.30 又同意的 7 支； TRK3：2027-01-01 新得到同意的影片（真的擊球、左手看得到）
    HIK = new Set(['over', 'rth']);
 if (!O27) { Object.assign(TEND, { push: 0.4, bpush: 0.34, spin: 0.4, cross: 0.45, under: 0.34, bunder: 0.34, kill: 0.4, bkill: 0.4, bover: 0.28, behind: 0.2, tweener: 0.4, serveB: 0.45, serveH: 0.4, serveF: 0.18, drop: 0.45, clear: 0.45, smash: 0.35, rth: 0.34 }); Object.assign(THOLD, { under: 0.1, bunder: 0.1, kill: 0.12, bkill: 0.1, bover: 0.12, behind: 0.12, tweener: 0.12, serveB: 0, serveH: 0, serveF: 0 }); }
 if (!O28) { Object.assign(TEND, { serveD: 0.26, push: 0.25, bspin: 0.5, fcross: 0.07, kill: 0.32, bkill: 0.4, bover: 0.4, rth: 0.4, tweener: 0.5, behind: 0.4, bunder: 0.22 }); Object.assign(THOLD, { serveD: 0, bspin: 0.1, fcross: 0.1 }); }
+if (!O30) TEND.fcross = 0.3;
 const LOCAL = new Set(['behind', 'tweener']); // 這兩招的方向是相對胸口（影片裡的人背對或側對網，遊戲裡轉多少自己決定）
-const NOLEFT = new Set(O27 ? [] : !O28 ? ['spin'] : ['bunder', 'push', 'bpush', 'spin', 'kill', 'bkill', 'bover', 'tweener']); // 影片裡左手被身體擋住：左手照原本的姿勢，不用骨架猜的
+const NOLEFT = new Set(O27 ? [] : !O30 ? [] : !O28 ? ['spin'] : ['bunder', 'push', 'bpush', 'spin', 'kill', 'bkill', 'bover', 'tweener']); // 影片裡左手被身體擋住：左手照原本的姿勢，不用骨架猜的
 const SIX = new Set(Object.keys(TRK));
 function trkName(kind, key, post) { // post＝已經打到球（知道打出去的是什麼球）
   if (O23 || !kind) return null; if (O27) return TRK[kind] && (!post || key === TKEY[kind]) ? kind : null;
@@ -560,7 +562,7 @@ const jTime = (tj, rise, hang) => (tj < -rise ? JTAKE + (tj + rise) : tj < 0 ? t
 const OOLD = () => RO() || globalThis.__hiOld, SMASH_KEYS = new Set(['smash', 'stick', 'slicesmash', 'jumpsmash']);
 function overBody(d, sm, dr = 0) {
   const at = T => { let i = 0; while (i < T.length - 2 && d > T[i + 1][0]) i++; const a = T[i], b = T[i + 1], c = T[Math.max(0, i - 1)], e = T[Math.min(T.length - 1, i + 2)], h = b[0] - a[0], u = clampN((d - a[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u; return [1, 2, 3, 4, 5].map(k => (2 * u3 - 3 * u2 + 1) * a[k] + (u3 - 2 * u2 + u) * h * (b[k] - c[k]) / (b[0] - c[0]) + (3 * u2 - 2 * u3) * b[k] + (u3 - u2) * h * (e[k] - a[k]) / (e[0] - a[0])); };
-  const A = at(CLEAR), B = at(SMASH), D = dr > 0 ? at(DROP) : A, m = A.map((v, k) => v + (B[k] - v) * sm + (D[k] - v) * dr * (1 - sm)), r = Math.PI / 180;
+  const A = at(CLEAR), B = at(O30 ? SMASH : SMASH4), D = dr > 0 ? at(DROP) : A, m = A.map((v, k) => v + (B[k] - v) * sm + (D[k] - v) * dr * (1 - sm)), r = Math.PI / 180;
   return { ys: m[0] * r, yh: m[1] * r, lean: m[2] * r, tilt: m[3] * r, crouch: m[4], fly: 0 };
 }
 function jumpPose(d) {
