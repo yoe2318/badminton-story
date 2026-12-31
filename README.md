@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.25
+- 版本：1.48.26
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -42,7 +42,7 @@
 - 反手撲球（`src/character.js`）：量骨架的角度再修改。作者 Shuttle Life，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=HzvG0Pdzwmg
 - 背後擊球（`src/character.js`）：量骨架的角度再修改。作者 shuttler studio，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=-VwTahEl8Jo
 - 胯下擊球（`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Sweet Spot Badminton，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=YJ8BNsu1xRQ
-- 魚躍救球（`src/character.js`）：整段逐格骨架（`src/strokes_data.js` 的 DIVE_TRACK、DIVE_L、DIVE_R），手腳落點再修改。作者 Fat guy is not fat anymore，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=o-3CgkktuO4
+- 魚躍救球（`src/character.js`）：逐格骨架（`src/strokes_data.js` 的 DIVE_TRACK、DIVE_L、DIVE_R），手腳落點再修改；起身時的兩隻腳骨架被身體擋住抓不準，改照畫面上看得到的落腳點做。作者 Fat guy is not fat anymore，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=o-3CgkktuO4
 - 高遠球的身體（`src/strokes_data.js` 的 CLEAR）：從「Vorhand Überkopf Clear (3)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=MB9R-6KX6o4
 - 殺球的身體（`src/strokes_data.js` 的 SMASH）：從「Smash Grundschlagübung (1)」抓出骨架再修改，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=YBb04uyZU8c
 - 步伐（`src/footwork.js`、`src/character.js` 的步序、時間、髖部高度）：從 4 支步法教學影片抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=AalX1ASyKsI 、 https://www.youtube.com/watch?v=GjTi9-1PIIQ 、 https://www.youtube.com/watch?v=GKM3D4Goxzc 、 https://www.youtube.com/watch?v=-S_tH2Mrk3E

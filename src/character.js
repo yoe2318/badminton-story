@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14825';
-import { walkPos, walkYaw } from './footwork.js?v=14825';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14826';
+import { walkPos, walkYaw } from './footwork.js?v=14826';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -302,6 +302,7 @@ function trkAt(k, d, yaw) { // d＝離擊球幾秒；方向換成身體座標（
 }
 if (!O23) for (const k in TRK) { const y = DBY[k] ?? 0.4; [['prep', -0.3], ['hit', 0], ['follow', 0.25]].forEach(([ph, d]) => { const q = trkAt(k, d, y); KINDS[k][ph] = { ...KINDS[k][ph], ny: 1, yaw: q.ys, lean: q.lean, tilt: q.tilt, lU: q.lU, lF: q.lF, ...(ph === 'prep' && (k === 'side' || k === 'bside') ? (({ rU, rF }) => ({ rU, rF }))(trkAt(k, -0.15, y)) : {}) }; }); }
 if (typeof window !== 'undefined') window.__trkAt = trkAt; // 測試用
+const O26 = typeof window !== 'undefined' && !!(window.__v14825 || window.__v14824 || window.__v14823 || window.__v14822); // 測試用：1.48.26 之前
 const O25 = typeof window !== 'undefined' && !!(window.__v14824 || window.__v14823 || window.__v14822); // 測試用：1.48.25 之前
 const O24 = typeof window !== 'undefined' && !!(window.__v14823 || window.__v14822); // 測試用：1.48.24 之前
 const walkRow = (A, x) => { const n = A.length - 1, i = Math.min(n - 1, Math.floor(x)), u = x - i; return A[i].map((v, k) => v + (A[i + 1][k] - v) * u); };
@@ -454,6 +455,11 @@ function ik2(S, T, l1, l2, d1) {
   const c = clampN((l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), -1, 1), pole = d1.clone().addScaledVector(v, -d1.dot(v)); if (pole.lengthSq() < 1e-4) pole.set(0.3, 0.2, 1).addScaledVector(v, -v.dot(V(0.3, 0.2, 1))); pole.normalize();
   const u1 = v.clone().multiplyScalar(c).addScaledVector(pole, Math.sqrt(1 - c * c)), u2 = v.clone().multiplyScalar(L).addScaledVector(u1, -l1).normalize(); return [u1.normalize(), u2];
 }
+// 魚躍起身的兩隻腳（2026-12-31 使用者：起來的時候腳拉長、彎得不自然）。影片 130～162 格：前腳那時被身體擋住，骨架抓錯；改用畫面上看得到的落腳點
+// 每列：格、離撐地的手多遠（腿長的比例，負＝後面）、往外（公尺）、腳踝離地
+const UP_TRAIL = [[122, -1.32, 0.12, 0.07], [130, -1.3, 0.12, 0.07], [142, -0.92, 0.14, 0.07], [149, -0.92, 0.15, 0.07], [156, -0.88, 0.16, 0], [170, -0.88, 0.16, 0]]; // 後腳：腳尖踩地，往前收一點就不動
+const UP_LEAD = [[122, -1.32, 0.13, 0.07], [130, -1.25, 0.14, 0.08], [134, -1.02, 0.18, 0.13], [138, -0.5, 0.25, 0.16], [142, 0, 0.27, 0], [151, 0, 0.27, 0], [154.5, -0.12, 0.25, 0.07], [158, -0.3, 0.2, 0], [170, -0.3, 0.2, 0]]; // 前腳：膝蓋收到胸口下面，踩到手旁邊，站起來時收回來
+const keyAt = (K, n) => { let i = 0; while (i < K.length - 2 && n > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], u = clampN((n - a[0]) / h, 0, 1), p = K[i - 1] || a, q = K[i + 2] || b; return a.map((_, j) => { if (!j) return n; const d = (b[j] - a[j]) / h, d0 = p === a ? d : (a[j] - p[j]) / (a[0] - p[0]), d1 = q === b ? d : (q[j] - b[j]) / (q[0] - b[0]), m = (x, y) => (x * y <= 0 ? 0 : 2 * x * y / (x + y)), m0 = m(d0, d) * h, m1 = m(d, d1) * h, u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * m0 + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * m1; }); }; // 平滑、不會衝過頭
 const ramp = (n, a, b, c, d) => Math.min(smooth(clampN((n - a) / (b - a), 0, 1)), 1 - smooth(clampN((n - c) / (d - c), 0, 1))); // a～b 進、c～d 出
 function diveFrame(d) {
   const tt = Math.max(0, d);
@@ -622,6 +628,10 @@ function addShorts(vrm) {
     const m = new THREE.MeshLambertMaterial({ color: 0x20242e, side: THREE.DoubleSide }); m.name = 'SafetyShorts';
     m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying float vShY;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvShY = position.y; transformed += normalize(normal) * 0.005;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vShY;').replace('void main() {', `void main() {\n if (vShY < ${lo.toFixed(4)} || vShY > ${hi.toFixed(4)}) discard;`); };
     const S = new THREE.SkinnedMesh(G, m); S.name = 'SafetyShorts'; S.frustumCulled = false; S.bindMode = o.bindMode; o.parent.add(S); S.position.copy(o.position); S.quaternion.copy(o.quaternion); S.scale.copy(o.scale); S.bind(o.skeleton, o.bindMatrix);
+    if (!O26 && (g.groups || []).every(q => q.start === 0 && q.count >= I.count)) { // 被褲子蓋住的皮膚不用畫：大腿收得很高時才不會從褲子穿出來
+      const In = i => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return v.y > lo + 0.004 && v.y < hi - 0.004; }, keep = []; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i), b = I.getX(i + 1), c = I.getX(i + 2); if (!(In(a) && In(b) && In(c))) keep.push(a, b, c); }
+      g.setIndex(keep); for (const q of g.groups) q.count = keep.length;
+    }
   }
 }
 export async function loadVRM(url) {
@@ -1037,14 +1047,16 @@ export class Rig {
     const on = dv && !O21; this.skK = clampN((this.skK || 0) + (on ? dt / 0.06 : -dt / 0.3), 0, 1); if (!this.skK && !this.skOn) return;
     const M = this.vrm.springBoneManager; if (!M) return;
     if (!this.skJ) this.skJ = [...M.joints].filter(j => /skirt/i.test(j.bone.name)).map(j => ({ j, s: /_L_/.test(j.bone.name) ? 'l' : 'r', back: /back/i.test(j.bone.name), g: j.settings.gravityDir.clone(), p: j.settings.gravityPower, d: j.settings.dragForce }));
-    this.skOn = this.skK > 0; this.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = new THREE.Vector3();
-    for (const q of this.skJ) { const S = q.j.settings; if (!this.skOn) { S.gravityDir.copy(q.g); S.gravityPower = q.p; S.dragForce = q.d; continue; }
+    this.skOn = this.skK > 0; this.root.updateMatrixWorld(true); const v = new THREE.Vector3(), o = new THREE.Vector3(); this.skT ||= { l: this.vrm.humanoid.getRawBoneNode('leftUpperLeg'), r: this.vrm.humanoid.getRawBoneNode('rightUpperLeg') };
+    for (const q of this.skJ) { const S = q.j.settings; if (!this.skOn) { if (q.p0) q.j.bone.position.copy(q.p0); S.gravityDir.copy(q.g); S.gravityPower = q.p; S.dragForce = q.d; continue; }
       const B = this.b, T = q.s === 'l' ? B.lT : B.rT, C = q.s === 'l' ? B.lS : B.rS; C.getWorldPosition(v); T.getWorldPosition(o); v.sub(o).normalize(); S.gravityDir.copy(v); S.gravityPower = q.p + (3 - q.p) * this.skK; S.dragForce = q.d + (0.5 - q.d) * this.skK; }
   }
   // 短裙：物理算完之後，裙骨直接貼回大腿（光靠重力拉不住）
   skirtHold() {
     if (!this.skOn || !this.skJ) return; const k = smooth(this.skK);
-    for (const q of this.skJ) { if (/coat/i.test(q.j.bone.name) || !q.j._initialLocalRotation) continue; q.j.bone.quaternion.slerp(q.j._initialLocalRotation, k); q.j.bone.updateMatrix(); q.j.bone.updateMatrixWorld(true); }
+    for (const q of this.skJ) { if (/coat/i.test(q.j.bone.name) || !q.j._initialLocalRotation) continue; const G0 = q.j.bone.parent;
+      if (!O26 && !/front/i.test(q.j.bone.name) && G0 && (G0 === this.skT?.l || G0 === this.skT?.r)) { const lq = G0.quaternion, li = lq.clone().invert(), D = li.clone().multiply(new THREE.Quaternion().slerp(lq, 0.45)), Dp = li.multiply(new THREE.Quaternion().slerp(lq, 0.45)); q.j.bone.quaternion.slerp(D.clone().multiply(q.j._initialLocalRotation), k); q.p0 ||= q.j.bone.position.clone(); q.j.bone.position.copy(q.p0).lerp(q.p0.clone().applyQuaternion(Dp), k); } // 大腿收到胸口時，後面的裙子只跟一半，蓋在屁股上，不要被大腿帶進身體裡
+      else q.j.bone.quaternion.slerp(q.j._initialLocalRotation, k); q.j.bone.updateMatrix(); q.j.bone.updateMatrixWorld(true); }
   }
   // 魚躍：髖部照影片走，撐地的手、踩地的腳釘在地上（手腳的角度重新算），其他照影片的角度
   diveBody(dv, a, t, rootPos, th) {
@@ -1053,6 +1065,7 @@ export class Rig {
     if (!K.L0) { K.L0 = this.legsG || dv.legs; K.th0 = th; } // 起跳前的腿：前 0.09 秒接過來
     const w0 = smooth(clampN((t - D.t0) / 0.09, 0, 1)), w1 = 1 - smooth(clampN((n - 150) / 8, 0, 1)); // 最後接回站姿
     if (w0 < 1) for (const k in dv.legs) if (K.L0[k]) dv.legs[k] = K.L0[k].clone().lerp(dv.legs[k], w0).normalize();
+    if (!O26) { const u = smooth(clampN((n - 131) / 8, 0, 1)) * (1 - smooth(clampN((n - 150) / 8, 0, 1))); dv.p += (Math.min(dv.p, 1.25) - dv.p) * u; dv.h = Math.max(dv.h + 0.07 * u, 0.62 * u); } // 腳踩到手旁邊時上半身就開始抬起來
     dv.p = dv.p * w0 * (0.35 + 0.65 * w1); const h = (dv.h * sc) * w0 + hy * 0.86 * (1 - w0), hs = h + (hy * 0.86 - h) * (1 - w1);
     const hx = D.from.x + D.dir.x * D.len * dv.f, hz = D.from.z + D.dir.z * D.len * dv.f, sp = Math.sin(dv.p) * hy;
     const R0 = PT(hx - Math.sin(th) * sp, hs - Math.cos(dv.p) * hy, hz - Math.cos(th) * sp); Object.assign(rootPos, { x: R0.x, y: R0.y, z: R0.z });
@@ -1062,7 +1075,7 @@ export class Rig {
     // 撐地點：髖部最後停的地方往前 0.3 公尺左右（影片：左手 36 公分、右手 41 公分）、左右各約一個肩寬
     const up0 = Math.atan2(D.dir.x, D.dir.z), wx = (f, l, y) => { const q = rotY(l, f, up0); return PT(D.from.x + D.dir.x * D.len * 1.04 + q.x, y, D.from.z + D.dir.z * D.len * 1.04 + q.z); };
     const arm = (s, T, w) => { if (w <= 0) return; const U = s + 'U', G = s + 'F', S = sh[s], [u, f] = ik2(S, toB(T), this.armU, this.armF, dv.arms[U]); dv.arms[U] = dv.arms[U].clone().lerp(u, w).normalize(); dv.arms[G] = dv.arms[G].clone().lerp(f, w).normalize(); };
-    const RCH = this.armU + this.armF; arm('l', wx(0.16 + RCH * 0.4, 0.23, 0.05), ramp(n, 86, 91, 144, 149)); arm('r', wx(0.2 + RCH * 0.4, -0.21, 0.06), ramp(n, 90, 97, 147, 152));
+    const RCH = this.armU + this.armF; arm('l', wx(0.16 + RCH * 0.4, 0.23, 0.05), ramp(n, 86, 91, O26 ? 144 : 139, O26 ? 149 : 146)); arm('r', wx(0.2 + RCH * 0.4, -0.21, 0.06), ramp(n, 90, 97, O26 ? 147 : 140, O26 ? 152 : 147));
     { // 拍子：手撐在地上時，拍子貼著地板往前放（不要插進地板）；手腕轉的角度慢慢逼近
       const w = ramp(n, 87, 92, 147, 153); dv.wrist = null;
       if (w > 0) { const q = rotY(0.25, 1, up0), want = PT(q.x, 0.06, q.z).normalize().applyQuaternion(Ei), g = K.w || (K.w = [0, 0, 0]), er = v => RACKET_AXIS.clone().applyQuaternion(handQ(dv.arms.rF, v[0], v[1], v[2])).dot(want), lim = [2.6, 1.3, 1.5]; let b = er(g);
@@ -1075,12 +1088,21 @@ export class Rig {
     const an = this.ankleY, G = { r: [[70, 73, 83, 86], [143, 146, 170, 171]], l: [[70, 73, 84, 88], [148, 151, 170, 171]] }; if (dv.lr > 0) { G.r[0] = [70, 73, 80, 84]; G.l[0] = [77, 80, 89, 93]; } else if (dv.lr < 0) { G.r[0] = [74, 77, 89, 93]; G.l[0] = [70, 73, 80, 84]; } // 側撲：靠撲的那側的腳跨出去踩住，另一腳拖著
     for (const s of ['r', 'l']) {
       let P = end(s), hold = 0;
+      const wu = O26 ? 0 : smooth(clampN((n - 121) / 9, 0, 1)); // 開始撐起來：腳改照落腳點
+      if (wu > 0) {
+        const lead = s === (dv.lr > 0 ? 'l' : 'r'), q = keyAt(lead ? UP_LEAD : UP_TRAIL, n), sg = s === 'l' ? 1 : -1, hf = 0.18 + RCH * 0.4, T = wx(hf + q[1] * L, sg * q[2], an + q[3]);
+        const hw = toW(hip[s].clone()), dy = hw.y - T.y, R = L * 0.955, mh = Math.sqrt(Math.max(0.0025, R * R - dy * dy)), dx = T.x - hw.x, dz = T.z - hw.z, dh = Math.hypot(dx, dz); if (dh > mh) { T.x = hw.x + dx * mh / dh; T.z = hw.z + dz * mh / dh; } // 腿不要打直
+        P.lerp(T, wu); const kd = rotY(sg * (lead ? 0.35 : 0.12), 1, th), kp = PT(kd.x, lead ? 0.25 * (1 - smooth(clampN((n - 142) / 8, 0, 1))) : 0, kd.z).normalize().applyQuaternion(Ei), [u, f] = ik2(hip[s], toB(P), this.L1, this.L2, dv.legs[s + 'T'].clone().lerp(kp, wu)); dv.legs[s + 'T'] = u; dv.legs[s + 'S'] = f; // 膝蓋朝前面彎
+        const kn = end(s, 1); if (kn.y < 0.06) { const S = hip[s], kb = toB(PT(kn.x, 0.06, kn.z)); dv.legs[s + 'T'] = kb.sub(S).normalize(); dv.legs[s + 'S'] = toB(P).sub(S.clone().addScaledVector(dv.legs[s + 'T'], this.L1)).normalize(); }
+        continue;
+      }
       G[s].forEach((g, i) => { const w = ramp(n, ...g), key = s + i; if (w <= 0) return; if (!K[key] || (w < 0.98 && n < g[1])) K[key] = P.clone(); const T = K[key].clone(); T.y = i === 0 && (dv.lr ? (s === 'l') !== dv.lr > 0 : s === 'l') ? an + 0.06 : an; P = P.clone().lerp(T, w); hold = w; });
       const flo = n > 90 && n < 136 ? 0.07 : an; if (P.y < flo) { P.y = flo; hold = 1; } if (hold > 0) leg(s, P);
       const kn = end(s, 1); if (kn.y < 0.06) { const T = P.clone(), S = hip[s], kb = toB(PT(kn.x, 0.06, kn.z)); dv.legs[s + 'T'] = kb.sub(S).normalize(); dv.legs[s + 'S'] = toB(T).sub(S.clone().addScaledVector(dv.legs[s + 'T'], this.L1)).normalize(); }
     }
     const lie = ramp(n, 90, 97, 120, 128), flat = (a0, a1) => smooth(clampN((n - a0) / (a1 - a0), 0, 1)), st = 1 - smooth(clampN((n - 80) / 6, 0, 1)), pf = s => { const m = 0.5 + 0.8 * lie, u = s === 'r' ? Math.max(st, flat(139, 146)) : flat(146, 152); return m + (-dv.p - m) * u; };
     dv.pitch = { R: pf('r') * w0, L: pf('l') * w0 };
+    if (!O26 && n > 121) { const wu = smooth(clampN((n - 121) / 9, 0, 1)), ln = (a0, a1) => smooth(clampN((n - a0) / (a1 - a0), 0, 1)), tr = 0.95 * (1 - ln(147, 156)), ld = 0.95 * (1 - ln(134, 142)) + 0.35 * ramp(n, 151, 154, 155, 158), Q = dv.lr > 0 ? { L: ld, R: tr } : { R: ld, L: tr }; for (const f of ['R', 'L']) dv.pitch[f] += (Q[f] - dv.p - dv.pitch[f]) * wu; } // 腳尖踩地、腳跟離地 → 踩平
   }
   faceFK(P) {
     const B = this.b, s0 = this.v0 ? -1 : 1, S = this.scale, L = n => new THREE.Vector3(n.position.x * s0, n.position.y, n.position.z * s0);
@@ -1473,7 +1495,7 @@ export class Rig {
 
     if (this.wkS) for (const f of ['R', 'L']) { const k = 1 - smooth(clampN((t - a.walk.t1 - 0.1) / 0.4, 0, 1)); this.footPitch[f] += (this.wkS.pitch[f] - this.footPitch[f]) * k; }
     if (!O22) this.diveJoin(dv, a, t, th, rootPos, legs);
-    this.lastVy = this.lastY != null && dt > 0 ? (rootPos.y - this.lastY) / dt : 0; this.legsL = legs; this.lastY = dv ? null : rootPos.y;
+    this.lastVy = this.lastY != null && dt > 0 ? (rootPos.y - this.lastY) / dt : 0; this.legsL = legs; this.lastY = dv && (O26 || !(dv.n > 156)) ? null : rootPos.y; // 魚躍起身接走路：高度慢慢接，不要一格跳上去
     const B = this.b;
     if (this.air && !jAir) this.pelv = (this.pelv || 0) * Math.max(0, 1 - 10 * dt);
     const pvY = this.pelv || 0; B.hips.rotation.set(0, pvY, 0);
