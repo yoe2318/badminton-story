@@ -1,7 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK } from './strokes_data.js?v=14823';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, WALK, READYUP } from './strokes_data.js?v=14824';
+import { walkPos, walkYaw } from './footwork.js?v=14824';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -301,6 +302,15 @@ function trkAt(k, d, yaw) { // d＝離擊球幾秒；方向換成身體座標（
 }
 if (!O23) for (const k in TRK) { const y = DBY[k] ?? 0.4; [['prep', -0.3], ['hit', 0], ['follow', 0.25]].forEach(([ph, d]) => { const q = trkAt(k, d, y); KINDS[k][ph] = { ...KINDS[k][ph], ny: 1, yaw: q.ys, lean: q.lean, tilt: q.tilt, lU: q.lU, lF: q.lF, ...(ph === 'prep' && (k === 'side' || k === 'bside') ? (({ rU, rF }) => ({ rU, rF }))(trkAt(k, -0.15, y)) : {}) }; }); }
 if (typeof window !== 'undefined') window.__trkAt = trkAt; // 測試用
+const O24 = typeof window !== 'undefined' && !!(window.__v14823 || window.__v14822); // 測試用：1.48.24 之前
+const walkRow = (A, x) => { const n = A.length - 1, i = Math.min(n - 1, Math.floor(x)), u = x - i; return A[i].map((v, k) => v + (A[i + 1][k] - v) * u); };
+const bodyOf = (q, o) => ({ yaw: q[0] * DEG1, lean: q[1] * DEG1, tilt: q[2] * DEG1, rU: V(q[o], q[o + 1], q[o + 2]), rF: V(q[o + 3], q[o + 4], q[o + 5]), lU: V(q[o + 6], q[o + 7], q[o + 8]), lF: V(q[o + 9], q[o + 10], q[o + 11]) });
+const DEG1 = Math.PI / 180, wrapPI = x => Math.atan2(Math.sin(x), Math.cos(x));
+let WTW = null; // 走路時拍子：手放鬆，拍頭朝前下方。每一格前臂要轉多少先算好
+const walkTw = g => { if (!WTW) { const dir = V(0.12, -0.62, 0.78); WTW = WALK.body.map(q => twTo(V(q[10], q[11], q[12]), 0.1, WALKW, dir)); for (let i = 1; i < WTW.length; i++) WTW[i] = WTW[i - 1] + wrapPI(WTW[i] - WTW[i - 1]); } const x = g * 32, i = Math.min(31, Math.floor(x)); return WTW[i] + (WTW[i + 1] - WTW[i]) * (x - i); };
+const WALKW = 0.2;
+// 兩個方向之間沿著圓弧轉（直接平均的話，手從頭上放到身體旁邊會在半路翻一下）；差太多就從身體前面繞
+const dirArc = (a, b, u) => { const g = a.angleTo(b); if (g < 0.02) return b.clone(); let x = new THREE.Vector3().crossVectors(a, b); if (g > 2.6) { const f = V(0, 0.1, 1), y = new THREE.Vector3().crossVectors(a, f); if (y.lengthSq() > 0.02) x.normalize().lerp(y.normalize(), smooth((g - 2.6) / 0.5)); if (u > 0.98) return b.clone(); } return x.lengthSq() < 1e-6 ? b.clone() : dirMix(a.clone().applyAxisAngle(x.normalize(), g * u), b, u * u); };
 const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE };
 if (typeof window !== 'undefined') window.__KINDS = KINDS; // 測試用
 if (typeof window !== 'undefined') window.__POSE = { READY, RELAX, ALERT, DEFENSE, NETUP, MOVE_ARMS, RECEIVE, SERVE_B, SERVE_F, RECOVER }; // 測試用：調姿勢
@@ -845,6 +855,7 @@ export class Rig {
 
   // ---------- 腳步：一步一步踩，踩著的腳不動 ----------
   footPos(f, t) {
+    if (this.wkS && this.wkS.feet[f]) return { ...this.wkS.feet[f] };
     const F = this.feet[f];
     if (!F.sw) return { x: F.x, y: this.ankleY, z: F.z };
     const p = clampN((t - F.t0) / F.dur, 0, 1), s = p * p * (3 - 2 * p);
@@ -854,7 +865,46 @@ export class Rig {
     const c = this.footPos(f, t);
     Object.assign(this.feet[f], { sw: true, fx: c.x, fz: c.z, tx, tz, t0: t, dur, lift, toe });
   }
+  // 走回發球位置：每隻腳照影片的週期（著地 → 踩實 → 腳跟離地 → 擺過去），踩著的時候釘在地上
+  walkState(w, t) {
+    const L = this.L1 + this.L2, h0 = this.faceRot;
+    if (w.rig !== this) { // 第一格：記住現在的腳、姿勢，排好每一步踩哪裡
+      w.rig = this; w.ts = t; w.y0 = this.yaw - walkYaw(w, t); w.p0 = this.lastPose; w.s0 = {}; for (const f of ['R', 'L']) { const p = this.feet ? this.footPos(f, t) : { x: w.from.x, z: w.from.z }; w.s0[f] = { x: p.x, z: p.z, y: p.y ?? this.ankleY, toe: this.feet ? this.feet[f].toe ?? h0 : h0, pitch: (this.footPitch || {})[f] || 0 }; }
+      const set = FEET[w.st] || FEET.base2, rv = { x: -Math.cos(h0), z: Math.sin(h0) }, fv = { x: Math.sin(h0), z: Math.cos(h0) }; w.steps = { R: [], L: [] };
+      for (let k = 1, f = w.first; k <= w.n; k++, f = f === 'R' ? 'L' : 'R') {
+        const tk = w.t0 + 0.08 + k * w.Ts, y = h0 + walkYaw(w, tk + 0.08), sg = f === 'R' ? 1 : -1; let x, z, toe = y - sg * 0.12;
+        if (k > w.n - 2) { const o = set[f]; x = w.to.x + rv.x * o[0] + fv.x * o[1]; z = w.to.z + rv.z * o[0] + fv.z * o[1]; toe = k === w.n ? h0 + toeOut(f) : y + toeOut(f) * 0.6; }
+        else { const p = walkPos(w, tk), ah = (w.back ? 0.3 : 0.47) * w.v * w.Ts, lx = -Math.cos(y), lz = Math.sin(y); x = p.x + w.ux * ah + lx * 0.09 * sg; z = p.z + w.uz * ah + lz * 0.09 * sg; }
+        w.steps[f].push({ t: tk, x, z, toe });
+      }
+      w.gt = w.first === 'R' ? 0 : 0.5; // 第一步著地時，整個人在週期的哪裡
+    }
+    const Tc = 2 * w.Ts, win = smooth(clampN((t - w.ts) / 0.3, 0, 1)), wout = smooth(clampN((t - (w.t1 - 0.1)) / 0.45, 0, 1)), S = { w: Math.min(1, win) * (1 - wout), feet: {}, pitch: {} };
+    for (const f of ['R', 'L']) {
+      const q = w.steps[f], i = q.findIndex(s => s.t > t), nx = i < 0 ? null : q[i], pv = i < 0 ? q[q.length - 1] : i > 0 ? q[i - 1] : null, A = pv || w.s0[f], C = v => walkRow(WALK.foot, clampN(v, 0, 1) * 32);
+      if (!nx) { const u = clampN((t - pv.t) / Tc, 0, 0.2), c = C(u); S.feet[f] = { x: pv.x, z: pv.z, y: this.ankleY + Math.max(0, c[1] - 0.101) * L }; S.pitch[f] = c[2] * DEG1; this.setFoot(f, pv.x, pv.z, pv.toe); continue; }
+      const ph = 1 - (nx.t - t) / Tc, p0 = pv ? 0 : clampN(1 - (nx.t - w.t0) / Tc, 0, 0.55), c0 = C(p0), c = C(Math.max(p0, ph)), u = clampN((c[0] - c0[0]) / (1 - c0[0]), 0, 1), k0 = pv ? 1 : smooth(clampN((t - w.ts) / 0.18, 0, 1));
+      const x = A.x + (nx.x - A.x) * u, z = A.z + (nx.z - A.z) * u, toe = A.toe + wrapPI(nx.toe - A.toe) * smooth(clampN((ph - 0.6) / 0.35, 0, 1));
+      S.feet[f] = { x, z, y: A.y !== undefined ? A.y + (this.ankleY + (c[1] - 0.101) * L - A.y) * k0 : this.ankleY + (c[1] - 0.101) * L }; S.pitch[f] = (A.pitch || 0) * (1 - k0) + c[2] * DEG1 * k0; this.setFoot(f, x, z, toe);
+    }
+    let g = w.gt + ((t - w.steps[w.first][0].t) / Tc); if (t > w.t1) g -= (t - w.t1) / Tc * 0.8; if (w.back) g = -g; S.g = ((g % 1) + 1) % 1;
+    const b = walkRow(WALK.body, S.g * 32); S.b = b; S.hip = this.ankleY + (b[4] / 1000 - 0.101) * L * 0.985; S.pelv = b[3] * DEG1; S.sx = b[5] / 1000 * L; S.sf = b[6] / 1000 * L; S.yaw = walkYaw(w, t) + w.y0 * (1 - win); return S;
+  }
+  setFoot(f, x, z, toe) { const F = this.feet[f]; F.sw = false; F.x = x; F.z = z; F.toe = toe; }
+  walkPose(w, t, S, cur) {
+    const M = P => ({ ...cur, ny: 0, tw: P.tw || 0, wY: P.wY || 0, wZ: P.wZ || 0, yaw: P.yaw, lean: P.lean, tilt: P.tilt, drop: P.drop || 0, rU: P.rU, rF: P.rF, lU: P.lU, lF: P.lF }), mix = (A, B, u) => { const q = mixPose(A, B, u); q.tw = A.tw + wrapPI(B.tw - A.tw) * u; return q; };
+    const W = bodyOf(S.b, 7); W.lean += 0.17; W.tw = walkTw(S.g); W.wY = 0.1; W.wZ = WALKW; let P = M(W);
+    if (w.p0 && t < w.ts + 0.4) { const u = smooth(clampN((t - w.ts) / 0.4, 0, 1)), Q = M(w.p0), N = P; P = mix(Q, N, u); for (const k of ['rU', 'rF', 'lU', 'lF']) P[k] = dirArc(Q[k], N[k], u); }
+    const E = M(w.st ? STANCES[w.st] : cur), r0 = w.t1 - 0.3, x = t - r0; if (x <= 0) return P;
+    if (w.st === 'R') { // 接發球：照影片把拍子從下面舉起來，再接到站姿
+      const m = clampN(x * 1000 - 200, READYUP[0][0], READYUP[READYUP.length - 1][0]), i = Math.min(READYUP.length - 2, READYUP.filter(q => q[0] <= m).length - 1), A = READYUP[i], B = READYUP[i + 1], u = clampN((m - A[0]) / (B[0] - A[0]), 0, 1), R = bodyOf(A.map((v, k) => v + (B[k] - v) * u), 4); for (const k of ['yaw', 'lean', 'tilt']) R[k] = (A[k === 'yaw' ? 1 : k === 'lean' ? 2 : 3] + (B[k === 'yaw' ? 1 : k === 'lean' ? 2 : 3] - A[k === 'yaw' ? 1 : k === 'lean' ? 2 : 3]) * u) * DEG1;
+      const k = smooth(clampN(x / 0.9, 0, 1)); Object.assign(R, { drop: E.drop * k, tw: P.tw + wrapPI(E.tw - P.tw) * k, wY: P.wY + (E.wY - P.wY) * k, wZ: P.wZ + (E.wZ - P.wZ) * k });
+      P = mix(P, M(R), smooth(clampN(x / 0.3, 0, 1))); return mix(P, E, smooth(clampN((x - 0.7) / 0.6, 0, 1)));
+    }
+    return mix(P, E, smooth(clampN(x / 0.7, 0, 1)));
+  }
   updateFeet(a, t, an, th, sp, d) {
+    if (this.wkS) return;
     const vel = a.vel || { x: 0, z: 0 }, p = a.pos;
     const set = FEET[an.stance] || (an.footSet && FEET[an.footSet]) || FEET[RO() ? 'base' : 'base2'];
     const wide = RO() ? 1 + 0.4 * (an.alert || 0) : 1 + (globalThis.__knOld ? (an.mode === 'def' ? 0.45 : 0.3) : an.mode === 'def' ? 0.22 : 0.08) * (an.alert || 0); // 對手要擊球：站開；預期殺球站更開
@@ -1133,12 +1183,16 @@ export class Rig {
         }
       }
     }
+    { const w = !O24 && !(sp && d < 0.35) && a.walk && t >= a.walk.t0 && t < a.walk.end && this.feet && !this.stage ? a.walk : null; this.wkS = null; if (w) { this.wkS = this.walkState(w, t); pose = this.walkPose(w, t, this.wkS, pose); }
+      if (!w && this.wkOn) { this.wkX = sp || !this.lastPose ? null : { t, p: this.lastPose }; const R = this.rootL; this.wOff = null; if (R) this.wCut = null; } this.wkOn = !!w; // 走到一半球就來了：姿勢用 0.25 秒接過去
+      if (this.wkX && !w) { const u = smooth(clampN((t - this.wkX.t) / 0.25, 0, 1)), Q = this.wkX.p, N = pose; if (u >= 1 || sp) this.wkX = null; else { pose = { ...mixPose(Q, N, u), tw: (Q.tw || 0) + wrapPI((N.tw || 0) - (Q.tw || 0)) * u, ny: N.ny }; for (const k of ['rU', 'rF', 'lU', 'lF']) pose[k] = dirArc(Q[k], N[k], u); } } }
     this.lastPose = pose;
     const rise = a.jumpRise || 0.275, tj = t - (a.jumpT ?? -9), hang = a.jumpHang || 0, J0 = !JOLD() && a.jumpH > 0.3 && (kind === 'over' || kind === 'rth') && tj > -rise - 0.45 && tj < 0.75 + hang;
     this.jw = clampN((this.jw || 0) + (J0 && tj < 0.45 + hang ? dt / (tj < 0 ? Math.min(0.14, Math.max(dt, -tj * 0.7)) : 0.05) : -dt / 0.25), 0, 1); // 接進去、接出來
     const J = J0 || (this.jw > 0 && this.jLast) ? jumpPose(jTime(tj, rise, hang)) : null, jw = J ? this.jw : 0; this.jLast = !!J;
     const jBody = (P, j, w) => ({ ...P, lean: P.lean + (j.lean - P.lean) * w, tilt: P.tilt + (Math.min(j.tilt, kind === 'rth' && tj < 0.2 ? P.tilt : 9) - P.tilt) * w, yaw: P.yaw + (clampN(j.ys - this.yaw, -1.2, 1.2) - P.yaw) * w, drop: (P.drop + j.crouch * w) * (1 - j.fly * w) + 0.02 * j.fly * w });
     if (!WOLD()) this.yaw += ((an.bodyYaw || 0) - this.yaw) * Math.min(1, dt * (!O19 && a.swingKind === 'dive' && a.dive && t - a.dive.t0 < 0.3 ? 26 : 9)); // 先更新身體朝向，再算肩膀和手（以前晚一格，擊球那刻會跳 5 度）
+    if (this.wkS) this.yaw = this.wkS.yaw;
     if (!O22 && a.swingKind === 'dive' && a.dive && a.dive.lr && t >= a.dive.t0 - 0.01 && t - a.dive.t0 < DIVE_LEN) { // 側撲：頭先朝撲的方向倒，身體再跟著轉（tw＝身體和倒的方向差多少）
       const D = a.dive, q = diveSide(t - D.t0, D.tc, D.lr > 0); if (D.y0 == null) D.y0 = this.yaw; const dy = D.yaw - D.y0; if (q.n < 101) { this.yaw = D.y0 + dy * q.hd; D.tw = dy * (q.g - q.hd); D.cy = dy * q.cy; } else D.tw = D.cy = 0;
     }
@@ -1167,7 +1221,7 @@ export class Rig {
 
     const prevQ = this.smoothBones.map(n => n.quaternion.clone());
     let arms = { rU: pose.rU.clone(), rF: pose.rF.clone(), lU: pose.lU.clone(), lF: pose.lF.clone() };
-    if (!sp && speed > 0.4) {
+    if (!sp && speed > 0.4 && !this.wkS) {
       const kk = Math.min(1, speed / 3.2) * 0.8 * (1 - antic); // 已經在準備擊球的話，手就維持準備姿勢
       for (const n of ['rU', 'rF', 'lU', 'lF']) arms[n].lerp(MOVE_ARMS[n], kk).normalize();
     }
@@ -1189,6 +1243,7 @@ export class Rig {
     if (!sp && speed < 0.25 && an.tPlan != null && an.tPlan > 0.3 && !(jumpY > 0.02)) hop += (RO() ? 0.012 : 0.018) * Math.abs(Math.sin(t * 8.5)); // 到位等球：腳下輕輕彈、調整重心（不是定住）
     if (!RO() && !sp && speed < 0.25 && an.tPlan == null && !an.stance && !(jumpY > 0.02) && !(an.split > 0 && an.split < 1.6)) hop += 0.014 * Math.abs(Math.sin(t * 7.5)); // 等對手打：腳下一直輕跳，不定住
     if (!RO() && an.split >= 0.7 && an.split < 1.6) pose = { ...pose, drop: pose.drop + 0.05 * Math.sin(Math.PI * (an.split - 0.7) / 0.9) }; // 墊步落地：膝蓋一沉吸收
+    if (this.wkS) hop = 0;
     const rootPos = { x: a.pos.x, y: jumpY + hop + (an.bob || 0) - pose.drop * this.scale, z: a.pos.z };
 
     // 擊球點在哪：先讓身體去配合（重心往球移、伸直或蹲低、頭頂球小跳），手臂只補剩下的
@@ -1340,6 +1395,13 @@ export class Rig {
         for (const [f, fp] of [['R', fR], ['L', fL]]) { const off = this.hipOff[f], ho = rotY(off.x, off.z, th), h2 = (fp.x - rootPos.x - ho.x) ** 2 + (fp.z - rootPos.z - ho.z) ** 2; fl = Math.min(fl, fp.y + 0.15 + Math.sqrt(Math.max(0, (0.94 * L) ** 2 - h2)) - off.y); }
         if (rootPos.y < fl) rootPos.y += (fl - rootPos.y) * w;
       }
+      if (this.wkS) { const S = this.wkS, w = a.walk, k = S.w, y1 = S.hip - this.hipOff.R.y; rootPos.y += (y1 - rootPos.y) * k; rootPos.x += (Math.cos(th) * S.sx + Math.sin(th) * S.sf) * k; rootPos.z += (-Math.sin(th) * S.sx + Math.cos(th) * S.sf) * k; }
+      if (!O24) { // 開始走的那一格：身體本來往擊球點靠，從畫面上最後的位置慢慢接過去，不要彈回來
+        const rel = a.dead && this.reachL && !preOn && !hitOn; this.reachL = preOn || hitOn; // 球落地了：身體從擊球點慢慢收回來
+        if (rel || (a.walkCut !== undefined && this.wCut !== a.walkCut)) { this.wCut = a.walkCut; const R = this.rootL; this.wOff = R && t - R.t < 0.1 && Math.hypot(R.x - rootPos.x, R.z - rootPos.z) < 0.9 ? { t, x: R.x - rootPos.x, z: R.z - rootPos.z } : null; }
+        if (this.wOff) { const k = 1 - smooth(clampN((t - this.wOff.t) / 0.4, 0, 1)); rootPos.x += this.wOff.x * k; rootPos.z += this.wOff.z * k; if (k <= 0) this.wOff = null; }
+        this.rootL = { x: rootPos.x, z: rootPos.z, t };
+      }
       if (!RO() && this.lastY != null && dt < 0.1) rootPos.y = this.lastY + clampN(rootPos.y - this.lastY, -(J ? 3.5 : 3) * dt, (J ? 6 : 3) * dt); // 身體高低不要一格就跳（最快 3 公尺/秒）
       let toeR = this.feet.R.toe ?? th; const toeL = this.feet.L.toe ?? th;
       if (lunging && !RO() && !globalThis.__knOld) { // 跨步（2026-12-30 使用者：蹲下像青蛙）
@@ -1369,6 +1431,7 @@ export class Rig {
         if (B.sw) pull(B, 'tx', 'tz'); else { pull(B, 'x', 'z'); fL.x = B.x; fL.z = B.z; }
       }
       if (J) pv += (clampN(J.yh - this.yaw, -1.2, 1.2) - pv) * jw; else if (O) pv += (clampN(O.yh - this.yaw, -0.9, 0.9) - pv) * ow;
+      if (this.wkS) pv += (this.wkS.pelv - pv) * this.wkS.w;
       this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -7 * dt, 7 * dt); // 骨盆轉向側面：最快 7 弧度/秒
       const tip = { R: 0, L: 0 }; if ((O || (!FO() && speed > 0.3 && !J)) && (!lunging || early || (!FO() && a.fw && a.fw.recover))) for (const [f, F] of [['R', fR], ['L', fL]]) { // 腳跟抬多高
         if (!O && this.feet[f].sw) continue;
@@ -1385,6 +1448,7 @@ export class Rig {
       if (!an.stance && !this.feet.L.sw) this.footPitch.L = Math.max(this.footPitch.L, lunging ? 0.6 : 0.12); // 跨步的後腳：腳跟抬起、腳尖內側拖地
     }
 
+    if (this.wkS) for (const f of ['R', 'L']) { const k = 1 - smooth(clampN((t - a.walk.t1 - 0.1) / 0.4, 0, 1)); this.footPitch[f] += (this.wkS.pitch[f] - this.footPitch[f]) * k; }
     if (!O22) this.diveJoin(dv, a, t, th, rootPos, legs);
     this.lastVy = this.lastY != null && dt > 0 ? (rootPos.y - this.lastY) / dt : 0; this.legsL = legs; this.lastY = dv ? null : rootPos.y;
     const B = this.b;

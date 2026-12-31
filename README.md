@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.23
+- 版本：1.48.24
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -33,6 +33,8 @@
 - 吊球、切球（`src/strokes_data.js` 的 DROP、`src/character.js`）：量骨架的角度再修改。「Vorhand Überkopf Drop (5)」，作者 KNSU，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=GXjWemDLJO0
 - 反手勾對角收拍（`src/character.js`）：量骨架的角度再修改。「羽球小教室-反手拍勾對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=dmSvLV8I8FA
 - 左後場反手的轉身和跨步（`src/footwork.js`）：量骨架的步序、時間、轉身角度再修改。「羽球小教室-後場反拍對角」，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=pKJs97N0XPE
+- 走回發球位置的走路（`src/strokes_data.js` 的 WALK）：動作捕捉資料，一個完整走路週期。資料來源 CMU Graphics Lab Motion Capture Database（07_01），可自由用於研究和商業用途。The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. BVH 轉檔：Bruce Hahne
+- 接發球前舉拍（`src/strokes_data.js` 的 READYUP）：逐格骨架，拍子那隻手影片裡有一部分被擋住，用推估的。「奇數位接發球」，作者 黃嘉欣羽球小教室，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=hcPacGMwBIo
 - 左後場反手的步序、轉身快慢、跑動時的拿拍（`src/footwork.js`、`src/character.js`）：量骨架的角度再修改（沒有用影片裡的比賽轉播片段）。作者 Badminton Insight https://www.youtube.com/watch?v=8QMCAK3O7FU 、小圆子羽毛球 https://www.youtube.com/watch?v=kafyROtdvTc ，經作者同意使用（不是創用 CC，要用請自己問作者）
 - 單打的站位、步數、分腿墊步的時間（`src/main.js`、`src/character.js`）：從一整局比賽量出位置和時間再修改；只用了數字，沒有放影片畫面，也沒有做球員的樣子。來源「Men's singles badminton, game 1 | Every rally with AI shot tracking」，作者 shuttlesense https://www.youtube.com/watch?v=3E12cYJXZpo ，改作自「Future BAdminton | Larosh Khan vs Murad Ali | National badminton championship 2026」，作者 Muteeb S. Dar https://www.youtube.com/watch?v=dXys-OqXjg0 ，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ）
 - 反手撲球（`src/character.js`）：量骨架的角度再修改。作者 Shuttle Life，經作者同意使用（不是創用 CC，要用請自己問作者），原片 https://www.youtube.com/watch?v=HzvG0Pdzwmg

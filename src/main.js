@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14823';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14823';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14823';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14823';
-import * as DYE from './dye.js?v=14823';
-import * as ACCS from './acc.js?v=14823';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14823';
-import { buildArena } from './arena.js?v=14823';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14823';
-import * as TN from './tourney.js?v=14823';
-import { drawBracket, matchAt } from './bracket.js?v=14823';
-import * as GR from './growth.js?v=14823';
-import * as CR from './career.js?v=14823';
-import * as AC from './achieve.js?v=14823';
-import * as SH from './shop.js?v=14823';
-import * as SK from './skill.js?v=14823';
-import * as DY from './daily.js?v=14823';
-import * as N from './net.js?v=14823';
-import * as NL from './netload.js?v=14823';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14823';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14824';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14824';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14824';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14824';
+import * as DYE from './dye.js?v=14824';
+import * as ACCS from './acc.js?v=14824';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos } from './footwork.js?v=14824';
+import { buildArena } from './arena.js?v=14824';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14824';
+import * as TN from './tourney.js?v=14824';
+import { drawBracket, matchAt } from './bracket.js?v=14824';
+import * as GR from './growth.js?v=14824';
+import * as CR from './career.js?v=14824';
+import * as AC from './achieve.js?v=14824';
+import * as SH from './shop.js?v=14824';
+import * as SK from './skill.js?v=14824';
+import * as DY from './daily.js?v=14824';
+import * as N from './net.js?v=14824';
+import * as NL from './netload.js?v=14824';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14824';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -583,6 +583,9 @@ const NEEDT = globalThis.__nt || 0.4; // 繞頭：起步加舉拍要的時間
 const O23 = () => !!(globalThis.__rhythmOld || globalThis.__v14822); // 測試用：1.48.23 之前
 // 接發球（2026-12-31 使用者：接發小球用正手接很彆扭）：人站在左邊或右邊的發球區，不是站在正中間，所以要看球在「身體」的哪一邊，不是場地的哪一半。右邊發球區接中線的球＝球在身體左邊＝反手；正對身體也用反手
 const recvLat = (a, c) => (!O23() && shuttle.serve && !shuttle.held && a === receiverActor && a.base ? (c.x - a.base.x) * a.side : null);
+window.__diveNow = a => { a.lungeAt = a.lungeAt || { lat: 1, fwd: 0.6 }; a.swingKind = 'dive'; a.swingT = simT; startDive(a); const D = a.dive; a.pos = { x: clamp(D.from.x + D.dir.x * D.len, -3.4, 3.4), z: D.from.z + D.dir.z * D.len }; a.vel = { x: 0, z: 0 }; a.lunge = true; a.fw = null; a.recoverUntil = a.pendingRecover = simT + DIVE_LEN; }; // 測試用：馬上魚躍
+window.__walkTest = (x, z, w, even, cut) => { window.__setServe(w, even); phase = 'point'; me.pos = { x, z }; me.base = { x, z }; me.vel = { x: 0, z: 0 }; me.walk = null; walkAt = simT + 0.7; phaseT = simT + 3.2; if (cut) __cutT = simT + cut; };
+let __cutT = 0; // 測試用：站在 (x,z)，0.7 秒後走去發球／接發位置
 window.__standFor = (a, c) => standFor(a, c); window.__setServe = (w, even) => { const m = w === 'me'; scores[0] = scores[1] = even ? 0 : 1; server = m ? 0 : 1; serverActor = m ? me : cpu; setupServe(); }; // 測試用
 function standFor(a, c) {
   const rl = recvLat(a, c);
@@ -643,29 +646,34 @@ function serveSpots() {
     [mateOf(r), { x: cx(mateOf(r)) * 1.0, z: rs * 3.8 }]] };
 }
 // 得分後自己走到下一球的位置（以前是 1.5 秒後直接換位置，看起來像瞬間移動；2026-12-30 使用者回報）
-let walkAt = 0;
+let walkAt = 0, nextServe = null;
+const O24 = () => !!(globalThis.__rhythmOld || globalThis.__v14822 || globalThis.__v14823); // 測試用：1.48.24 之前
+function startWalk(a, p) { a.walkW = null; a.base = { ...p }; a.plan = null; a.stand = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.walkCut = simT; a.walk = planWalk(a, p, simT, a.walkSt, online() ? Math.max(0.8, phaseT - simT - 0.05) : 3.2); if (a.walk && !online()) phaseT = Math.max(phaseT, simT + a.walk.T + 0.1); }
+const pickServe = s => (s.human && !settings.demo ? 'sserve' : Math.random() < 0.55 ? 'sserve' : 'lserve');
 function walkToServe() {
   walkAt = 0; if (lesson || pendingBreak || globalThis.__rhythmOld) return;
-  let need = 0;
-  for (const [a, p] of serveSpots().spots) {
-    a.base = { ...p }; a.walking = true;
+  let need = 0; const S = serveSpots(); if (!O24()) nextServe = { a: serverActor, k: pickServe(serverActor) };
+  for (const [a, p] of S.spots) {
+    a.base = { ...p }; a.walking = true; a.walkSt = a === serverActor ? (nextServe && nextServe.k === 'lserve' ? 'F' : 'B') : a === S.r ? 'R' : null;
     if (a.pendingRecover) { need = Math.max(need, a.pendingRecover - simT + 0.3 + Math.hypot(p.x - a.pos.x, p.z - a.pos.z) * 0.3); continue; } // 魚躍還趴著：起來後會自己走去 base
+    if (!O24()) { let w0 = simT; if (a.swingT > simT + 0.6) a.swingT = simT - 9; else if (a.swingT > simT - 0.35) w0 = a.swingT + 0.35; /* 球已經死了：還沒拉拍的不要揮；拍子已經拉起來的，揮完再走 */ const W = planWalk(a, p, w0, a.walkSt, online() ? Math.max(0.8, phaseT - w0 - 0.05) : 3.2); if (W) need = Math.max(need, w0 - simT + W.T + 0.1); if (w0 > simT) { a.base = { ...a.pos }; a.walkW = { p, t: w0 }; } else startWalk(a, p); continue; }
     const room = Math.max(0.6, phaseT - simT - 0.1), t1 = planRecover(a, p, 0, false); if (!t1) { a.fw = null; continue; }
     a.fw = planRecover(a, p, simT, false, undefined, clamp(room / t1.end, 0.85, 1.5)); need = Math.max(need, a.fw.end - simT);
   }
-  if (!online()) phaseT = Math.max(phaseT, simT + Math.min(need, 2.2) + 0.1); // 走得比較遠：多等一下（連線不等，兩邊時間要一樣）
+  if (!online()) phaseT = Math.max(phaseT, simT + Math.min(need, O24() ? 2.2 : 4.2) + 0.1); // 走得比較遠：多等一下（連線不等，兩邊時間要一樣）
 }
 function setupServe() {
   phase = 'serve'; rallyHits = 0; walkAt = 0;
   const S0 = serveSpots(); receiverActor = S0.r; if (S0.rc) Object.assign(rightCourt, S0.rc);
   for (const [a, p] of S0.spots) {
+    a.walkW = null; if (a.walk && simT < a.walk.t1 && Math.hypot(a.walk.to.x - p.x, a.walk.to.z - p.z) < 0.05) { a.walking = false; a.pendingRecover = 0; continue; } // 連線不能多等：還沒走到就繼續走完，不要拉過去
     const dx = a.pos.x - p.x, dz = a.pos.z - p.z, d = Math.hypot(dx, dz);
     if (a.walking && d > 0.05 && d < 2.5) a.posOff = { x: dx, z: dz, t: performance.now() }; // 還差一點沒走到：畫面上滑完最後一小段
     a.walking = false; a.pendingRecover = 0; a.pos = { ...p };
   }
   const s = serverActor;
-  for (const a of actors) { a.base = { ...a.pos }; a.plan = null; a.letGo = false; a.vel = { x: 0, z: 0 }; a.stand = null; a.fw = null; a.sv = null; }
-  s.serveType = s.human && !settings.demo ? 'sserve' : Math.random() < 0.55 ? 'sserve' : 'lserve';
+  for (const a of actors) { a.base = a.walk && simT < a.walk.t1 ? { ...a.walk.to } : { ...a.pos }; a.plan = null; a.letGo = false; a.vel = { x: 0, z: 0 }; a.stand = null; a.fw = null; a.sv = null; if (a.walk && simT >= a.walk.t1 && Math.hypot(a.walk.to.x - a.pos.x, a.walk.to.z - a.pos.z) > 0.05) a.walk = null; }
+  s.serveType = nextServe && nextServe.a === s ? nextServe.k : pickServe(s); nextServe = null;
   Object.assign(shuttle, { held: true, lastHitter: null, tumble: false, netFault: false, serve: false, bounces: 0, restT: 0, spin: 0 });
   trailHist.length = 0;
   phaseT = simT + 1.2;
@@ -1907,7 +1915,15 @@ function moveActors() {
     if (a.pendingRecover && simT >= a.pendingRecover) { // 魚躍起來：球已經回來了就直接去追球，還沒回來才回中間
       a.pendingRecover = 0;
       if (a.plan && !a.letGo && phase === 'rally') { a.stand = standFor(a, a.plan); planFootwork(a); }
+      else if (!O24() && a.walking && phase === 'point') startWalk(a, a.base);
       else a.fw = planRecover(a, a.base, simT, true);
+    }
+    if (a.walkW && phase !== 'point') a.walkW = null;
+    if (a.walkW && simT >= a.walkW.t) startWalk(a, a.walkW.p);
+    a.dead = phase === 'point';
+    if (a.walk && phase === 'rally') a.walk = null;
+    if (a.walk) { // 走回發球位置
+      const p = walkPos(a.walk, simT); a.vel = { x: (p.x - a.pos.x) / DT, z: (p.z - a.pos.z) / DT }; a.pos.x = p.x; a.pos.z = p.z; a.anim.bob = 0; if (phase === 'point') a.walk.end = Math.max(a.walk.end, simT + 0.1); else if (simT > a.walk.end) a.walk = null; continue;
     }
     if (a.fw) { // 照排好的步法走：身體由每一步帶著
       const px = a.pos.x, pz = a.pos.z, b = bodyAt(a.fw, simT);
@@ -1995,6 +2011,7 @@ function updateAnim(a) {
   an.mode = o.plan && o.plan.y >= 2.2 && Math.abs(o.plan.z) < 5.4 ? 'def' : Math.abs(a.pos.z) < 2.6 ? 'net' : 'base';
   // 移動時提早準備：要退後場打頭頂就先引拍；要上網打低球就先把拍子伸出去
   an.look = shuttle.p;
+  if (a.walk && simT < a.walk.t1 - 0.3) { const o = other(a); an.look = simT < a.walk.t1 - a.walk.dout || a.walk.D < 0.8 ? { x: a.walk.to.x + a.walk.ux * 2, y: 1.2, z: a.walk.to.z + a.walk.uz * 2 } : { x: o.pos.x, y: 1.4, z: o.pos.z }; } // 走路：看前面；快到了抬頭看對手
   if (window.__poseTest && a === me) Object.assign(an, window.__poseTest); // 測試用：固定姿勢（檢查站姿、穿模）
 }
 
@@ -2006,6 +2023,7 @@ function fixed() {
   if (phase === 'lessonwait') { floorTick(); return; }
   if (phase === 'drill') { moveActors(); if (drill) drillTick(); return; }
   if (phase === 'serve') {
+    for (const a of actors) if (a.walk && simT < a.walk.t1 + DT) { const p = walkPos(a.walk, simT); a.vel = { x: (p.x - a.pos.x) / DT, z: (p.z - a.pos.z) / DT }; a.pos.x = p.x; a.pos.z = p.z; } else if (a.walk) a.vel = { x: 0, z: 0 }; // 連線：還沒走到的人把路走完
     holdShuttle();
     if (serverActor.sv) { const s = serverActor, q = s.sv; if (simT >= q.t) { s.sv = null; hit(s, q.key, q.o); } return; }
     if (auto(serverActor) && simT >= phaseT) {
@@ -2020,7 +2038,7 @@ function fixed() {
     floorTick();
     moveActors();
     if (phase === 'point' && walkAt && simT >= walkAt) walkToServe();
-    if (phase === 'point' && simT >= phaseT) { if (pendingBreak) startBreak(); else setupServe(); }
+    if (phase === 'point' && (simT >= phaseT || (__cutT && simT >= __cutT && !(__cutT = 0)))) { if (pendingBreak) startBreak(); else setupServe(); }
     return;
   }
   if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.fallbacks = (NETM.fallbacks || 0) + 1; NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
