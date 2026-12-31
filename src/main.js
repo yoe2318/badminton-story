@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14821';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14821';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14821';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14821';
-import * as DYE from './dye.js?v=14821';
-import * as ACCS from './acc.js?v=14821';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14821';
-import { buildArena } from './arena.js?v=14821';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14821';
-import * as TN from './tourney.js?v=14821';
-import { drawBracket, matchAt } from './bracket.js?v=14821';
-import * as GR from './growth.js?v=14821';
-import * as CR from './career.js?v=14821';
-import * as AC from './achieve.js?v=14821';
-import * as SH from './shop.js?v=14821';
-import * as SK from './skill.js?v=14821';
-import * as DY from './daily.js?v=14821';
-import * as N from './net.js?v=14821';
-import * as NL from './netload.js?v=14821';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14821';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14822';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14822';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14822';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14822';
+import * as DYE from './dye.js?v=14822';
+import * as ACCS from './acc.js?v=14822';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt } from './footwork.js?v=14822';
+import { buildArena } from './arena.js?v=14822';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14822';
+import * as TN from './tourney.js?v=14822';
+import { drawBracket, matchAt } from './bracket.js?v=14822';
+import * as GR from './growth.js?v=14822';
+import * as CR from './career.js?v=14822';
+import * as AC from './achieve.js?v=14822';
+import * as SH from './shop.js?v=14822';
+import * as SK from './skill.js?v=14822';
+import * as DY from './daily.js?v=14822';
+import * as N from './net.js?v=14822';
+import * as NL from './netload.js?v=14822';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14822';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1010,6 +1010,7 @@ function hit(a, key, o) {
 
 // 發球先揮拍、再打到球（2026-12-30 照真人骨架；以前一滑球就飛走，沒有揮拍的過程）。站反手站姿就用反手發，站正手站姿就用正手發
 const O20 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818 || globalThis.__v14819); // 測試用：1.48.20 之前
+const O22 = () => O21() || !!globalThis.__v14821; // 測試用：1.48.22 之前
 const O21 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818 || globalThis.__v14819 || globalThis.__v14820); // 測試用：1.48.21 之前
 const O19 = () => !!(globalThis.__rhythmOld || globalThis.__v14817 || globalThis.__v14818); // 測試用：1.48.19 之前
 // 電腦連續撲球（2026-12-31 使用者：撲球也要拉拍，連續撲變成瞬間的事）：整局比賽骨架裡同一個人連續兩拍最快隔 1.1 秒。撲完 1.1 秒內不能再撲、不能在網前殺；任何球都至少要 0.55 秒收拍再引拍
@@ -1350,8 +1351,8 @@ const NOPULL_KEYS = new Set(['clear', 'lift', 'smash', 'stick', 'slicesmash']);
 // 花式（背後、胯下、魚躍）：同一套判斷，擊球時用、球還沒到之前也用（2026-12-31：以前擊球那一刻才決定，動作會突然變）
 function startDive(a) {
   if (!O19()) { // 影片（o-3CgkktuO4）往旁邊救球：整個人轉向球、胸口朝下撲出去，不是側躺；起身時再轉回面向網
-    const L = a.lungeAt, s = a.side, dl = Math.hypot(L.lat, L.fwd) || 1, yaw = clamp(Math.atan2(-L.lat, L.fwd), -1.75, 1.75);
-    a.dive = { from: { ...a.pos }, dir: { x: L.lat / dl * s, z: -L.fwd / dl * s }, len: O21() ? clamp((dl - 1.3) / 0.59, 0.7, 1.9) : clamp((dl - (globalThis.__dg ?? 1.2)) / 0.54, 0.7, 2.0), yaw, t0: simT, side: 0 }; return;
+    const L = a.lungeAt, s = a.side, dl = Math.hypot(L.lat, L.fwd) || 1, yaw = clamp(Math.atan2(-L.lat, L.fwd), -1.75, 1.75), lr = O22() || Math.abs(yaw) < 0.6 ? 0 : Math.sign(yaw); // lr：1＝往左（反手）、-1＝往右
+    a.dive = { from: { ...a.pos }, dir: { x: L.lat / dl * s, z: -L.fwd / dl * s }, len: O21() ? clamp((dl - 1.3) / 0.59, 0.7, 1.9) : lr ? clamp((dl - (globalThis.__dg ?? (lr > 0 ? 1.12 : 1.05))) / (lr > 0 ? 0.5 : 0.45), 0.7, 2.3) : clamp((dl - (globalThis.__dg ?? 1.2)) / 0.54, 0.7, 2.0), yaw, lr, t0: simT, side: 0 }; return;
   }
   const L = a.lungeAt, yawD = clamp(Math.atan2(-L.lat, Math.max(0.2, L.fwd)), -1.3, 1.3), s = a.side, dir = { x: -Math.sin(yawD) * s, z: -Math.cos(yawD) * s }; let len = clamp(Math.hypot(L.lat, L.fwd) - 0.45, 0.6, 1.3);
   const sideD = Math.abs(L.lat) > Math.max(0.25, L.fwd) * 0.8; if (sideD) { len = clamp(Math.hypot(L.lat, L.fwd) - 0.3, 0.6, 1.9); const dl = Math.hypot(L.lat, L.fwd) || 1; dir.x = L.lat / dl * s; dir.z = -L.fwd / dl * s; }
@@ -1967,7 +1968,7 @@ function updateAnim(a) {
   else if (swinging && kind === 'behind') yaw = 0.9; // 背後接球：身體往左轉過去
   else if (!swinging && an.planKind === 'behind') yaw = 0.9 * an.antic;
   else if (kind === 'dive' && a.dive && simT - a.dive.t0 < DIVE_LEN) yaw = O19() ? a.dive.yaw : a.dive.yaw * (1 - (O21() ? smooth01((simT - a.dive.t0 - 0.93) / 0.27) : diveTurn(simT - a.dive.t0, a.dive.tc)));
-  else if (!O19() && !swinging && an.planKind === 'dive' && a.plan) { const L = relOf(a, a.plan); yaw = clamp(Math.atan2(-L.lat, Math.max(0.05, L.fwd)), -1.75, 1.75) * 0.7 * an.antic; } // 還沒撲之前就先轉向球 // 魚躍：整個過程都朝撲出去的方向（趴著時身體不會轉）
+  else if (!O19() && !swinging && an.planKind === 'dive' && a.plan) { const L = relOf(a, a.plan); yaw = clamp(Math.atan2(-L.lat, Math.max(0.05, L.fwd)), -1.75, 1.75) * (O22() ? 0.7 : 0.15) * an.antic; } // 還沒撲之前就先轉向球 // 魚躍：整個過程都朝撲出去的方向（趴著時身體不會轉）
   else if (swinging && a.lunge && a.lungeAt) yaw = clamp(Math.atan2(-a.lungeAt.lat, Math.max(0.2, a.lungeAt.fwd)), -1.1, 1.1); // 跨步朝向球
   else if (an.planKind === 'bover' && an.tPlan < 0.35) yaw = 2.3; // 反手頭頂：球過頭頂時才轉身背對網
   else if ((an.planKind === 'over' || an.planKind === 'rth') && an.antic > 0) { // 頭頂：側身（退後場時步法已經側過來的話，不要先轉回正面再轉過去）
