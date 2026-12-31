@@ -292,7 +292,7 @@ const KINDS = { behind: BEHIND, tweener: TWEENER, dive: DIVE, net: NET, bnet: BN
 const O23 = typeof window !== 'undefined' && !!(window.__rhythmOld || window.__v14810 || window.__v1488 || window.__noMocap || ['17', '18', '19', '20', '21', '22'].some(k => window['__v148' + k])); // 測試用：1.48.23 之前
 const TKEY = { net: 'net', bnet: 'net', lift: 'lift', blift: 'lift', side: 'drive', bside: 'drive' }; // 收拍只給這種球用（推球、搓球、勾對角、擋網有自己量的收拍）
 const TEND = { net: 0.5, bnet: 0.5, lift: 0.6, blift: 0.5, side: 0.34, bside: 0.2 }, THOLD = { net: 0.07, bnet: 0.07, lift: 0.09, blift: 0.1, side: 0.11, bside: 0.11 }; // 影片播到擊球後幾秒；球到了還沒滑：停在擊球前幾秒的姿勢等
-const lowLean = y => (y == null ? 0 : 0.34 * smooth(clampN((0.75 - y) / 0.6, 0, 1))); // 球快落地才接到：上身多彎一點去撈（影片都是在胸口的高度打）
+const lowLean = y => (y == null ? 0 : 0.52 * smooth(clampN((0.75 - y) / 0.6, 0, 1))); // 球快落地才接到：上身多彎一點去撈（影片都是在胸口的高度打）
 const trkOf = k => (O23 ? null : TRK[k] || null);
 function trkAt(k, d, yaw) { // d＝離擊球幾秒；方向換成身體座標（yaw＝身體現在轉多少）
   const T = TRK[k], ms = Math.min(d, TEND[k]) * 1000; let i = 0; while (i < T.length - 2 && ms > T[i + 1][0]) i++;
@@ -1213,7 +1213,7 @@ export class Rig {
         } else if (HOP_KINDS.has(hk)) { const hz = Math.hypot(r.x, r.z), m = hz > 0.45 ? 0.45 / hz : 1; S3.x += r.x * (1 - m); S3.z += r.z * (1 - m); const h2 = Math.min(hz, 0.45), need = r.y - Math.sqrt(HI * HI - h2 * h2); if (need > 0) S3.y += need; }
         else if (l > HI) S3.addScaledVector(r, (l - HI) / l); else if (l < LO) S3.addScaledVector(r, (l - LO) / Math.max(0.2, l));
         const hz = Math.hypot(S3.x, S3.z), cap = (!O18 && LUNGE_KINDS.has(hk) && l > HI ? clampN(hz, 0.42, hk === 'kill' || hk === 'bkill' ? 0.5 : 0.72) : a.lunge || l < LO ? 0.42 : hk === 'bover' ? (V14813() ? 0.62 : 0.5) : 0.3) + (HOP_KINDS.has(hk) ? RKD * 0.7 : 0) + (J0 && !AOLD() ? 0.15 : 0); if (hz > cap) { S3.x *= cap / hz; S3.z *= cap / hz; }
-        S3.y = clampN(S3.y, trkOf(hk) && !a.lunge ? -0.38 : -0.28, hk === 'bover' ? 0.54 + RKD : HOP_KINDS.has(hk) ? 0.42 + RKD * 0.7 : 0.12);
+        S3.y = clampN(S3.y, -0.28, hk === 'bover' ? 0.54 + RKD : HOP_KINDS.has(hk) ? 0.42 + RKD * 0.7 : 0.12);
         if (!JOLD() && !globalThis.__hiOld && HOP_KINDS.has(hk) && !J0 && !(jh > 0.02)) S3.y = Math.min(S3.y, preOn && a.human ? 0.03 : hk === 'over' || hk === 'rth' || hk === 'bover' ? 0.14 : 9); // 沒跳：最多墊腳尖
         H.sh0 = { x: sh.x, y: F.sh.y, z: sh.z }; H.reach = HI; H.P0 = P0; H.y0 = y0; H.at = at; H.e = e; H.s = S3; if (!preOn && dh >= 0) H.done = true;
       }
@@ -1548,7 +1548,8 @@ export class Rig {
     if (dv && !O22 && !dv.r && B.neck && B.head) this.diveHead(dv, a, th);
     // 平滑：上半身姿勢之間不要用跳的；只有擊球前後一瞬間保持俐落
     const crisp = sp && (Math.abs(d) < 0.1 || (KINDS[kind] && KINDS[kind].drop && d > -0.16 && d < 0.1));
-    const k0 = 1 - Math.exp(-dt * 16), k = RO() ? (crisp || this.settled === undefined ? 1 : k0) : this.settled === undefined || (H && PHI[hk]) ? 1 : sp ? Math.max(k0, smooth(clampN((0.2 - Math.abs(d)) / 0.12, 0, 1))) : k0; // 慢慢變俐落（以前到擊球前 0.1 秒才一下子跟上，會跳）
+    const onP = H && PHI[hk] && !dv; this.pk = !onP ? 0 : dh >= 0 || O23 ? 1 : Math.min(1, (this.pk || 0) + dt / Math.min(0.12, Math.max(dt, -dh * 0.6))); // 開始對準球：慢慢跟緊（以前擊球前 0.3 秒一格就全部套用，拍頭會跳 20 公分）
+    const k0 = 1 - Math.exp(-dt * 16), k = RO() ? (crisp || this.settled === undefined ? 1 : k0) : this.settled === undefined ? 1 : onP ? Math.max(k0, this.pk) : sp ? Math.max(k0, smooth(clampN((0.2 - Math.abs(d)) / 0.12, 0, 1))) : k0; // 慢慢變俐落（以前到擊球前 0.1 秒才一下子跟上，會跳）
     const kd = dv && !O22 && t - a.dive.t0 < 0.13 ? (() => { const S = x => smooth(clampN(x / 0.13, 0, 1)), e = t - a.dive.t0; return clampN((S(e) - S(e - dt)) / Math.max(1e-3, 1 - S(e - dt)), 0, 1); })() : k; // 魚躍起跳：0.13 秒慢慢接過去
     const headOn = V88() && an.look && B.head && B.neck && !dv; if (!headOn) this.hd = null;
     this.smoothBones.forEach((n, i) => { if (headOn && (n === B.neck || n === B.head)) return; const tgt = n.quaternion.clone(); n.quaternion.copy(prevQ[i]).slerp(tgt, kd); });
