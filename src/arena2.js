@@ -1,7 +1,7 @@
 // 寫實一點的體育館（2027-01-01 使用者：場景太假）：看台、牆、屋頂、桁架和燈光在 Blender 做好（blender/arena/build.py），遊戲只貼「光影圖」，手機不用即時算光。
 // 先顯示原本的場館（arena.js），這裡全部載好才換上；載入失敗就一直用原本的。戶外三個場景（build_out.py）選到才下載：看台即時畫、遠景是 Cycles 算好的環景照片。
 import * as THREE from 'three';
-import { makeBoard } from './board.js?v=1501';
+import { makeBoard } from './board.js?v=1510';
 
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 // 光影圖存的是平方根（0～1），乘回去再放大
@@ -18,7 +18,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     tex = async (n, srgb, g = 'gym') => { const t = await TL.loadAsync(base + n).catch(async () => TL.loadAsync(await emb(n, g))); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; },
     gltf = (n, g) => new GLTFLoader().loadAsync(base + n).catch(async () => { const b = atob((await emb(n, g)).split(',')[1]), u8 = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i); return new GLTFLoader().parseAsync(u8.buffer, ''); }),
     json = (n, g) => fetch(base + n).then(r => { if (!r.ok) throw r.status; return r.json(); }).catch(() => emb(n, g));
-  const [glb, shellT, floorT, woodT, crowdT, panoT, D] = await Promise.all([gltf('arena1.glb', 'gym'), tex('shell1.jpg'), tex('floor1.jpg'), tex('laminate_floor_02.jpg', 1), tex('crowd1.webp', 1), tex('pano1.jpg', 1), json('dims.json', 'gym')]);
+  const [glb, shellT, floorT, woodT, crowdT, panoT, D] = await Promise.all([gltf('arena1.glb', 'gym'), tex('shell1.jpg'), tex('floor1.jpg'), tex('laminate_floor_02.jpg', 1), tex('crowd2.webp', 1), tex('pano1.jpg', 1), json('dims.json', 'gym')]);
   shellT.flipY = false; const DIM = mood ? 0.36 : 1, G = new THREE.Group(), R = mulberry(7), rnd = (a, b) => a + R() * (b - a);
   // ---- 建築 ----
   const M = { concrete: lit(new THREE.MeshBasicMaterial({ map: shellT, color: 0x7c818c }), 1.9 * DIM), wall: lit(new THREE.MeshBasicMaterial({ map: shellT }), 2.0 * DIM), roof: lit(new THREE.MeshBasicMaterial({ map: shellT, color: 0x565c68 }), 2.4 * DIM),
@@ -48,9 +48,9 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
   // ---- 座椅：一張椅子畫很多次；觀眾一起放（室內、戶外共用）----
   crowdT.generateMipmaps = true; crowdT.minFilter = THREE.LinearMipmapLinearFilter;
   const UT = { value: 0 }, UC = { value: 0 }, UF = [{ value: scene.fog.color }, { value: scene.fog.near }, { value: scene.fog.far }], crowds = [];
-  const stand = (D, G, seatK, rowK, tint) => {
+  const stand = (D, G, seatK, rowK, tint, pplK = 1) => { // pplK＝人比椅子亮幾倍（以前人跟椅子一樣暗，臉是灰的，看起來可怕）
   const seats = [], ppl = [];
-  const spot = (x, h, z, face, r) => { const ry = [0, -Math.PI / 2, Math.PI / 2, Math.PI][face], k = seatK - r * rowK; seats.push([x, h, z, ry, k]); if (R() < 0.84) ppl.push([x, h, z, face, k * rnd(0.82, 1.05)]); };
+  const spot = (x, h, z, face, r) => { const ry = [0, -Math.PI / 2, Math.PI / 2, Math.PI][face], k = seatK - r * rowK; seats.push([x, h, z, ry, k]); if (R() < 0.84) ppl.push([x, h, z, face, k * pplK * rnd(0.88, 1.05)]); };
   for (let r = 0; r < D.n; r++) {
     const o = (r + 0.55) * D.row, h = D.h0 + r * D.rise, e = 0.55;
     for (let x = -D.x - o + e; x <= D.x + o - e; x += 0.55) if (D.AX.every(a => Math.abs(x - a) > 0.72)) { spot(x, h, -D.zf - o, 0, r); spot(x, h, D.zn + o, 3, r); }
@@ -63,7 +63,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); return g; })();
   const seatM = noOutline(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })), sm = new THREE.InstancedMesh(seatG, seatM, seats.length), q = new THREE.Object3D(), col = new THREE.Color();
   seats.forEach(([x, y, z, ry, k], i) => { q.position.set(x, y, z); q.rotation.y = ry; q.updateMatrix(); sm.setMatrixAt(i, q.matrix); sm.setColorAt(i, col.setScalar(k * rnd(0.9, 1.05))); }); sm.frustumCulled = false; G.add(sm);
-  // ---- 觀眾：在 Blender／遊戲裡拍好的小圖（20 種人 × 坐著、鼓掌、舉手 × 正面、斜側面），動作在顯示卡上換，不花 CPU ----
+  // ---- 觀眾：遊戲裡拍好的小圖（crowd2，2027-01-01 重拍：會笑、手放腿上、膚色亮、女生蓋毯子；20 種人 × 坐著、鼓掌、舉手 × 正面、斜側面），動作在顯示卡上換，不花 CPU ----
   const pg = new THREE.InstancedBufferGeometry(); pg.index = null; pg.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 0, 0, 1, 1, 0, -1, 1, 0], 3));
   const A = [], B = []; ppl.forEach(([x, y, z, face, k]) => { A.push(x, y + 0.34, z + (face === 0 ? 0.05 : 0), k); B.push(Math.floor(R() * 20), face === 1 ? 1 : face === 2 ? -1 : 0, R(), R() < 0.5 ? 1 : -1); });
   const add = (extra) => { ppl.length; for (const [x, y, z, k, c, v, m] of extra) { A.push(x, y, z, k); B.push(c, v, -1, m); } };
@@ -83,7 +83,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
       void main() { vec4 t = texture2D(map, vU, -0.7); if (t.a < 0.42) discard; gl_FragColor = vec4(mix(t.rgb * vK * uTint, fogColor, smoothstep(fogNear, fogFar, vD)), 1.0);
       #include <colorspace_fragment>
       }` }))); crowd.frustumCulled = false; G.add(crowd); crowds.push(crowd); return { seatM, seats: seats.length, people: nP }; };
-  const inS = stand(D, G, mood ? 0.35 : 0.84, mood ? 0.025 : 0.06, [1, 1, 1]), seatM = inS.seatM;
+  const inS = stand(D, G, mood ? 0.35 : 0.84, mood ? 0.025 : 0.06, mood ? [1.05, 1.0, 0.95] : [1, 1, 1], mood ? 1.45 : 1.05), seatM = inS.seatM;
   // ---- 場邊的 LED 看板（會慢慢捲動）----
   const led = (segs, px) => { const cv = document.createElement('canvas'); cv.width = 2048; cv.height = 96; const c = cv.getContext('2d'); let x = 0; const w = 2048 / segs.length;
     for (const [t, a, b, f] of segs) { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(x, 0, w + 1, 96); c.fillStyle = f; let fs = 56; do { c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; } while (c.measureText(t).width > w * 0.86 && --fs > 20); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x + w / 2, 51); x += w; }

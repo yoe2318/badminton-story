@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1501';
-import { walkPos, walkYaw } from './footwork.js?v=1501';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1510';
+import { walkPos, walkYaw } from './footwork.js?v=1510';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -365,6 +365,13 @@ const WALKW = 0.2;
 // 兩個方向之間沿著圓弧轉（直接平均的話，手從頭上放到身體旁邊會在半路翻一下）；差太多就從身體前面繞
 const dirArc = (a, b, u) => { const g = a.angleTo(b); if (g < 0.02) return b.clone(); let x = new THREE.Vector3().crossVectors(a, b); if (g > 2.6) { const f = V(0, 0.1, 1), y = new THREE.Vector3().crossVectors(a, f); if (y.lengthSq() > 0.02) x.normalize().lerp(y.normalize(), smooth((g - 2.6) / 0.5)); if (u > 0.98) return b.clone(); } return x.lengthSq() < 1e-6 ? b.clone() : dirMix(a.clone().applyAxisAngle(x.normalize(), g * u), b, u * u); };
 const SHOW = { ...READY, yaw: 0, tilt: 0, lean: 0.02, drop: 0.02, rU: V(-0.3, -0.94, 0.04), rF: V(-0.2, -0.85, 0.48), lU: V(0.26, -0.96, -0.02), lF: V(0.14, -0.96, 0.24), wZ: 0, wY: 0, tw: 0.9 }; // 「球員」分頁：自然站著，拍子垂在身側
+// 展示姿勢（2027-01-01 使用者：背要直不直的、手臂怪怪的、想要有別的動作）：站直＋拍子垂在身側 → 左手叉腰 → 拍子扛在肩上，輪流換
+const showOf = (rU, rF, lU, lF, dir, ltw = 0, x = {}) => { rU.normalize(); rF.normalize(); let b = -9, q = null; for (let wZ = -0.7; wZ < 0.71; wZ += 0.1) { const tw = twTo(rF, 0, wZ, dir), c = RACKET_AXIS.clone().applyQuaternion(handQ(rF, tw, 0, wZ)).dot(dir) - Math.abs(wZ) * 0.04; if (c > b) { b = c; q = { tw, wZ, wY: 0 }; } } return { rU, rF, lU: lU.normalize(), lF: lF.normalize(), yaw: 0, tilt: 0, lean: 0, ltw, ...q, ...x }; };
+const SHOW_T = [7, 6, 6]; let SHOWS = null; const showPoses = () => SHOWS ||= [
+  showOf(V(-0.24, -0.97, -0.03), V(-0.19, -0.96, 0.2), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(-0.16, -0.72, 0.67).normalize()),
+  showOf(V(-0.24, -0.97, -0.03), V(-0.19, -0.96, 0.2), V(0.66, -0.72, -0.2), V(-0.72, -0.62, 0.32), V(-0.16, -0.72, 0.67).normalize(), 0.5, { tilt: 0.02 }),
+  showOf(V(-0.26, -0.93, 0.24), V(0.1, 0.86, 0.5), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(-0.16, 0.5, -0.85).normalize()),
+];
 const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE, Q: RECEIVE, show: SHOW };
 const UPS = { R: READYUP, Q: READYUP, B: O25 ? null : SERVEUP_B, F: O25 ? null : SERVEUP_F };
 if (typeof window !== 'undefined') window.__KINDS = KINDS; // 測試用
@@ -869,7 +876,7 @@ const FEET = {
   rest: { R: [0.15, -0.05], L: [-0.14, 0.0] }, // 休息時自然站（CMU 111_28：兩腳各離中線約 0.18 個腿長）
   B: { R: [0.17, 0.3], L: [-0.17, -0.22] },   // 反手發短球：右腳在前
   dD: { R: [0.29, 0.03], L: [-0.33, 0.05] }, dN: { R: [0.29, -0.08], L: [-0.32, 0.17] }, dB: { R: [0.22, -0.05], L: [-0.34, 0.17] }, // 雙打等球：並排防守、前面那個、後面那個（左腳在前）
-  show: { R: [0.13, 0.03], L: [-0.13, -0.03], toe: { R: -0.3, L: 0.22 } }, // 「球員」分頁的站姿
+  show: { R: [0.1, 0.02], L: [-0.1, -0.02], toe: { R: -0.26, L: 0.2 } }, // 「球員」分頁的站姿
   net: { R: [0.24, 0.24], L: [-0.24, -0.2] },  // 打完網前球／吊球：右腳在前（準備上網）
   F: { R: [0.22, -0.25], L: [-0.15, 0.25] },  // 正手發高遠：左腳在前
   R: V14814() ? { R: [0.2, -0.42], L: [-0.14, 0.34] } : { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
@@ -1406,6 +1413,13 @@ export class Rig {
     }
     if (sp && LUNGE_KINDS.has(kind) && !a.lunge && !(WD > 0.3)) pose = { ...pose, drop: Math.min(pose.drop, lowK(kind) ? 0.22 : 0.12), lean: Math.min(pose.lean, lowK(kind) ? 0.5 : 0.3) }; // 球很近：小跨步就好
 
+    if (this.stage) { // 展示：三個姿勢輪流，換的時候用 0.9 秒慢慢接
+      const P = showPoses(), S = this.showP ||= { i: 0, t0: 0, T: 0, from: null }; S.T += dt; const pin = typeof window !== 'undefined' ? window.__showPose : undefined;
+      if (pin !== undefined ? S.i !== pin : S.T - S.t0 > SHOW_T[S.i]) { S.from = P[S.i]; S.i = pin ?? (S.i + 1) % P.length; S.t0 = S.T; }
+      const N = P[S.i], F = S.from, u = F ? smooth(clampN((S.T - S.t0) / 0.9, 0, 1)) : 1; let Q = N;
+      if (u < 1) { Q = { ...mixPose({ ...pose, ...F }, { ...pose, ...N }, u), tw: F.tw + wrapPI(N.tw - F.tw) * u, ltw: F.ltw + (N.ltw - F.ltw) * u }; for (const k of ['rU', 'rF', 'lU', 'lF']) Q[k] = dirArc(F[k], N[k], u); }
+      pose = { ...pose, ...Q, ny: 0, drop: 0 };
+    } else this.showP = null;
     const prevQ = this.smoothBones.map(n => n.quaternion.clone());
     let arms = { rU: pose.rU.clone(), rF: pose.rF.clone(), lU: pose.lU.clone(), lF: pose.lF.clone() };
     if (!sp && speed > 0.4 && !this.wkS) {
@@ -1648,6 +1662,7 @@ export class Rig {
         const py = th + (this.pelv || 0), lim = (q, s, lo, hi) => { const r = wrapA(q - py) * s, c = clampN(r, -lo - 0.15 * legK, hi + 0.35 * legK); return q + (c - r) * s; }; // 跨步可以多張開一點
         toeR = lim(toeR, -1, 0.3, 0.85); toeLk = lim(toeLk, 1, 0.3, 0.85); kneeR = lim(kneeR, -1, 0.2, 0.75); kneeL = lim(kneeL, 1, 0.2, 0.75);
       }
+      if (this.stage) { const L = (this.L1 + this.L2) * 0.997; let y = 9; for (const [f, F] of [['R', fR], ['L', fL]]) { const o = this.hipOff[f], ho = rotY(o.x, o.z, th + (this.pelv || 0)); y = Math.min(y, F.y + Math.sqrt(Math.max(0, L * L - (F.x - rootPos.x - ho.x) ** 2 - (F.z - rootPos.z - ho.z) ** 2)) - o.y); } rootPos.y = y; } // 展示：腿站直（比賽時膝蓋一直微彎）
       const [rT, rS, rB] = this.legIK('R', rootPos, th, fR, kneeR);
       const [lT, lS, lB] = this.legIK('L', rootPos, th, fL, kneeL);
       legs = this.legsG = { rT, rS, lT, lS, rB, lB };
