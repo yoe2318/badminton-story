@@ -21,6 +21,7 @@ export const ITEMS = [
   racket('nat', '雷鳴', [0x1b2340, 0xffd23f, 0x5aa8ff], 0, { pow: 0.6, jmp: 0.4, tec: -0.5 }, '全國冠軍颯的球拍，跳殺最重，細膩的球難一點', { need: '3-7', gift: true }),
   racket('four', '四方', [0xa8202c, 0xf3e3b0, 0x2a2a2e], 0, { tec: 0.5, spd: 0.5, pow: -0.5 }, '國家隊一哥玲司的球拍，落點準、步子快，殺球輕一點', { need: '4-6', gift: true }),
   racket('sea', '海牆', [0x24408f, 0xf1e6c8, 0xc9a24a], 0, { rea: 0.5, sta: 0.5, pow: -0.5 }, '鐵壁琉璃的球拍，接得快、撐得久，殺球輕一點', { need: '5-6', gift: true }),
+  racket('crown', '王座', [0xf4efe2, 0xd8a53a, 0x1b2340], 0, { tec: 0.4, spd: 0.4, rea: -0.3 }, '世界第一曜的球拍，落點準、步子快，轉拍慢一點', { need: '6-8', gift: true }),
   racket('cty', '花鏡', [0xe9e4f7, 0x7a5cc9, 0xf2a9c9], 0, { tec: 0.6, rea: 0.4, pow: -0.5 }, '縣市冠軍雫的球拍，網前手感最細，殺球輕一點', { need: '2-7', gift: true }),
 
   { id: 's0', kind: 'string', t: '中磅', price: 0, fx: {}, d: '沒有偏向' },

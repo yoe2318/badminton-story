@@ -1,7 +1,7 @@
 // 寫實一點的體育館（2027-01-01 使用者：場景太假）：看台、牆、屋頂、桁架和燈光在 Blender 做好（blender/arena/build.py），遊戲只貼「光影圖」，手機不用即時算光。
 // 先顯示原本的場館（arena.js），這裡全部載好才換上；載入失敗就一直用原本的。戶外三個場景（build_out.py）選到才下載：看台即時畫、遠景是 Cycles 算好的環景照片。
 import * as THREE from 'three';
-import { makeBoard } from './board.js?v=1510';
+import { makeBoard } from './board.js?v=1520';
 
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 // 光影圖存的是平方根（0～1），乘回去再放大
@@ -89,6 +89,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     for (const [t, a, b, f] of segs) { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(x, 0, w + 1, 96); c.fillStyle = f; let fs = 56; do { c.font = `900 ${fs}px "Noto Sans TC",sans-serif`; } while (c.measureText(t).width > w * 0.86 && --fs > 20); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, x + w / 2, 51); x += w; }
     c.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < 96; y += 3) c.fillRect(0, y, 2048, 1); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; t.repeat.x = px; return t; };
   const L1 = led([['羽球物語', '#0b2f6b', '#1557a8', '#ffffff'], ['BADMINTON STORY', '#1557a8', '#0b2f6b', '#dff1ff'], ['SMASH !', '#b4231a', '#dd4a2c', '#fff3dc'], ['一起來打球', '#0d5a4a', '#16806a', '#f2fff8']], 0.8);
+  let LF = null; const finalLed = () => LF ||= led([['世界賽決賽', '#5a3c08', '#b98a22', '#fff8e0'], ['WORLD FINAL', '#0f1a3c', '#24407a', '#ffe9a8'], ['羽球物語', '#b98a22', '#5a3c08', '#fff8e0'], ['CHAMPION', '#24407a', '#0f1a3c', '#ffe9a8']], 0.8); // 決賽場地的看板
   const ledM = noOutline(new THREE.MeshBasicMaterial({ map: L1, color: 0xe8e8e8 })), frameM = noOutline(new THREE.MeshLambertMaterial({ color: 0x15181f }));
   const board = (w, x, z, ry) => { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.78, 0.14), frameM), f = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.68), ledM); b.position.set(0, 0.4, -0.08); f.position.set(0, 0.42, 0.001); b.castShadow = false; g.add(b, f); g.rotation.y = ry; g.position.set(x, 0, z); both.add(g); };
   const both = new THREE.Group(); scene.add(both); board(11, 0, -8.95, 0); board(13, -5.9, -1.4, Math.PI / 2); board(13, 5.9, -1.4, -Math.PI / 2);
@@ -133,11 +134,12 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     const key = T.out ? arena.theme : null, o = key && outs[key], on = !T.out; want = key; if (key && !o && OUT[key]) loadOut(key).then(() => { if (want === key) apply(T); }).catch(e => { console.warn('戶外場景載入失敗，用原本的', e); delete OUT[key]; });
     for (const k in outs) outs[k].O.visible = k === key; G.visible = on; arena.group.visible = !on && !o; both.visible = on || !!o; arena.court2 = both.visible; court.material = both.visible ? courtM : courtOld; sb.g.visible = both.visible; sb.rods.visible = sb.halo.visible = on;
     scene.fog.near = both.visible ? 26 : bgFog[0]; scene.fog.far = both.visible ? 90 : bgFog[1]; if (o) { scene.fog.near = 60; scene.fog.far = 200; } UF[1].value = scene.fog.near; UF[2].value = scene.fog.far;
+    { const t = arena.theme === 'final' ? finalLed() : L1; if (ledM.map !== t) ledM.map = t; }
     if (both.visible) { courtM.color.set(T.court); matM.color.set(T.mat); PU.uPool.value = o ? o.fT : POOL0[0]; PU.uPm.value.set(...(o ? [20, 40, 22, 49] : POOL0[1])); PU.uPk.value = o ? o.C.pk : 1; for (const m of [courtM, matM]) { m.envMap = o ? o.env2 : env; m.envMapIntensity = o ? o.C.env : 0.85; } }
     if (on) { sb.g.position.set(0, 7.0, -D.ZF + 0.5); M.wall.color.set(T.wall).multiplyScalar(1.25); M.roof.color.set(T.ceil).multiplyScalar(1.3); seatM.color.set(T.seat[1]).multiplyScalar(0.8); const bg = new THREE.Color(T.bg).multiplyScalar(0.35); scene.background.copy(bg); scene.fog.color.copy(bg); if (T.floor) wood.color.set(T.floor).multiplyScalar(2.2); else wood.color.set(0xd9c0a0); M.lamp.color.set(T.lamp); }
     else if (o) sb.g.position.set(0, 6.45, -o.E.ZF + 0.62); }
   arena.setTheme = k => { const T = set0(k); apply(T); return T; };
-  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; sb.tick(t); L1.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
+  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; sb.tick(t); ledM.map.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
   arena.setCrowdVisible = v => { vis0(v); for (const c of crowds) c.visible = v; };
   apply(theme); arena.v2 = { G, seats: inS.seats, people: inS.people, outs }; return arena.v2;
 }

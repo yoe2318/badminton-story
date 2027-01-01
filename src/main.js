@@ -1,26 +1,26 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1510';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1510';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1510';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1510';
-import * as DYE from './dye.js?v=1510';
-import * as ACCS from './acc.js?v=1510';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1510';
-import { buildArena } from './arena.js?v=1510';
-import * as GD from './guard.js?v=1510';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1510';
-import * as TN from './tourney.js?v=1510';
-import { drawBracket, matchAt } from './bracket.js?v=1510';
-import * as GR from './growth.js?v=1510';
-import * as CR from './career.js?v=1510';
-import * as AC from './achieve.js?v=1510';
-import * as SH from './shop.js?v=1510';
-import * as SK from './skill.js?v=1510';
-import * as DY from './daily.js?v=1510';
-import * as N from './net.js?v=1510';
-import * as NL from './netload.js?v=1510';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1510';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1520';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1520';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1520';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1520';
+import * as DYE from './dye.js?v=1520';
+import * as ACCS from './acc.js?v=1520';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1520';
+import { buildArena } from './arena.js?v=1520';
+import * as GD from './guard.js?v=1520';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1520';
+import * as TN from './tourney.js?v=1520';
+import { drawBracket, matchAt } from './bracket.js?v=1520';
+import * as GR from './growth.js?v=1520';
+import * as CR from './career.js?v=1520';
+import * as AC from './achieve.js?v=1520';
+import * as SH from './shop.js?v=1520';
+import * as SK from './skill.js?v=1520';
+import * as DY from './daily.js?v=1520';
+import * as N from './net.js?v=1520';
+import * as NL from './netload.js?v=1520';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1520';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -170,7 +170,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1510').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1520').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -293,12 +293,12 @@ let SPORT_URL = 'm2/player_sport2_small.vrm', sportTried = false; // 5＝貓耳�
 const HAYATE_URL = 'm2/cc0_S2.vrm'; // 6＝颯（生涯第 3 章的全國冠軍，VRoid β 版 CC0 範本「桜田史利矢」；打贏他才能選）
 // 7＝青（2026-12-23 照使用者的插圖做：白髮貓耳、圓框眼鏡；tools/make_ao.py）、8＝玄（VRoid β 版 CC0 範本 HairSample_Male，縮貼圖成 cc0_H.vrm）
 // 模型編號（同一個人的不同衣服各有一個編號）：50～53＝貓耳穿青的那幾套；7、70～73＝青的五套
-const MODELS = { 7: 'm2/ao_knit2.vrm', 70: 'm2/ao_jacket2.vrm', 71: 'm2/ao_xhood1.vrm', 72: 'm2/ao_xhood_s1.vrm', 73: 'm2/ao_plain1.vrm', 50: 'm2/cat_knit2.vrm', 51: 'm2/cat_jacket2.vrm', 52: 'm2/cat_xhood1.vrm', 53: 'm2/cat_xhood_s1.vrm', 8: 'm2/cc0_H.vrm', 9: 'm2/cc0_R1.vrm', 10: 'm2/cc0_L1.vrm' }; // 9＝玲司（生涯第 4 章的國家隊一哥；玄的身體＋颯的頭髮改的，tools/make_reiji.py；打贏他才能選）
+const MODELS = { 7: 'm2/ao_knit2.vrm', 70: 'm2/ao_jacket2.vrm', 71: 'm2/ao_xhood1.vrm', 72: 'm2/ao_xhood_s1.vrm', 73: 'm2/ao_plain1.vrm', 50: 'm2/cat_knit2.vrm', 51: 'm2/cat_jacket2.vrm', 52: 'm2/cat_xhood1.vrm', 53: 'm2/cat_xhood_s1.vrm', 8: 'm2/cc0_H.vrm', 9: 'm2/cc0_R1.vrm', 10: 'm2/cc0_L1.vrm', 11: 'm2/cc0_Y1.vrm' }; // 9＝玲司（生涯第 4 章的國家隊一哥；玄的身體＋颯的頭髮改的，tools/make_reiji.py；打贏他才能選）
 const charURL = id => (globalThis.__aoURL && id === 7 ? globalThis.__aoURL : MODELS[id] || (id === 6 ? HAYATE_URL : id === 5 ? SPORT_URL : id > 0 && id <= 4 ? OPP_MODELS[id - 1] : playerURL));
 // 同一個人的不同衣服（2026-12-23 使用者：衣服大家都能換——先做青＋貓耳；青預設高領麻花針織）
 const OUTFITS = { 0: [[0, '浴衣'], [5, '運動服'], [50, '高領麻花針織'], [51, '運動外套'], [52, '帽 T（長袖）'], [53, '帽 T（短袖）']], 7: [[7, '高領麻花針織'], [70, '運動外套'], [71, '帽 T（長袖）'], [72, '帽 T（短袖）'], [73, '素面運動服']] };
 const OUT_KEY = { 0: 'outfit', 7: 'outfit7' }; // 每個人穿哪一套記在哪個設定
-const GENDER = { 0: 'm', 1: 'f', 2: 'f', 3: 'f', 4: 'f', 6: 'm', 7: 'm', 8: 'm', 9: 'm', 10: 'f' }; // 性別（2026-12-23 使用者決定；五個比賽項目用）
+const GENDER = { 0: 'm', 1: 'f', 2: 'f', 3: 'f', 4: 'f', 6: 'm', 7: 'm', 8: 'm', 9: 'm', 10: 'f', 11: 'm' }; // 性別（2026-12-23 使用者決定；五個比賽項目用）
 const personOf = id => { for (const [c, L] of Object.entries(OUTFITS)) if (L.some(o => o[0] === id)) return +c; return id; }; // 模型編號 → 是哪個人
 const outfitModel = c => { const k = OUT_KEY[c], L = OUTFITS[c]; if (!k) return c; const v = settings[k]; return L.some(o => o[0] === v) ? v : L[0][0]; };
 function normMe() { if (settings.me === 5) { settings.me = 0; settings.outfit = 5; } } // 舊存檔的「貓耳運動服」＝貓耳＋運動服
@@ -316,11 +316,11 @@ function evLabel() {
   return t0 === 'mm' && t1 === 'mm' ? EVENTS[2] : t0 === 'ff' && t1 === 'ff' ? EVENTS[3] : t0 === 'fm' && t1 === 'fm' ? EVENTS[4] : '';
 }
 const oppVal = c => (c === 0 || c >= 6 ? c + 10 : c - 1); // 角色編號 → 對手選單的值（oppChar 反過來）
-const OPP_POOL = () => ({ m: [17, 18, 10, ...[6, 9].filter(c => !charLocked(c)).map(oppVal)], f: [0, 1, 2, 3, ...[10].filter(c => !charLocked(c)).map(oppVal)] });
+const OPP_POOL = () => ({ m: [17, 18, 10, ...[6, 9, 11].filter(c => !charLocked(c)).map(oppVal)], f: [0, 1, 2, 3, ...[10].filter(c => !charLocked(c)).map(oppVal)] });
 const evG = ev => (ev === 0 || ev === 2 ? 'm' : ev === 1 || ev === 3 ? 'f' : null); // 這個項目要什麼性別（混雙＝不限）
 const mixedNow = () => dbl() && evNow() === 4;
 const oppChar = v => (v >= 10 ? v - 10 : (v || 0) + 1); // 對手選單的值 → 角色編號（0～3＝渋～ヴィクトリア；10 以上是男生：10 貓耳、16 颯、17 青、18 玄）
-const CHAR_NEED = { 6: '3-7', 9: '4-6', 10: '5-6' }; // 角色 → 打贏生涯哪一場才開放
+const CHAR_NEED = { 6: '3-7', 9: '4-6', 10: '5-6', 11: '6-8' }; // 角色 → 打贏生涯哪一場才開放
 const charLocked = c => !!CHAR_NEED[c] && !CR.beat(career, CHAR_NEED[c]);
 const gOf = a => GENDER[a.cid] || null; // a.cid＝這個球員現在是哪個人（載模型時記）
 const NPC_OUT = { 0: [5, 52, 50, 51, 53, 0], 7: [7, 71, 70, 72, 73] }; // 電腦穿哪一套：跟別人撞衫就換下一套
@@ -369,7 +369,7 @@ function fitEvent(from) {
   }
   const og = evG(settings.event);
   if (!tourKeep && !carNow && og && (GENDER[oppChar(settings.opp)] !== og || charLocked(oppChar(settings.opp)))) {
-    const L = (og === 'm' ? [17, 18, 10, 16, 19] : [0, 1, 2, 3, 20]).filter(v => !charLocked(oppChar(v)));
+    const L = (og === 'm' ? [17, 18, 10, 16, 19, 21] : [0, 1, 2, 3, 20]).filter(v => !charLocked(oppChar(v)));
     settings.opp = L.find(v => oppChar(v) !== meChar()) ?? L[0]; out.opp = true; msg.push(`對手換成${nameOf('opp', settings.opp)}`);
   }
   if (msg.length) { toastQ.push(`<div><small>${EVENTS[settings.event]}</small><b>${msg.join('、')}</b></div>`); toastNext(); }
@@ -516,9 +516,9 @@ async function loadDoublesRigs() {
   } else { // 照項目的性別配：同性雙打四個人同性別、混雙每隊一男一女；人不夠就同一個人換一套衣服（放在另一隊）
     const opG = g => (g === 'm' ? 'f' : 'm'), usedP = [meChar(), cpu.cid], usedM = [meId(), cpu.mid];
     for (const [a, g, team] of [[mate, ev === 4 ? opG(GENDER[meChar()]) : evG(ev), [meChar()]], [cpu2, ev === 4 ? opG(GENDER[cpu.cid]) : evG(ev), [cpu.cid]]]) {
-      const pool = (g === 'f' ? [1, 2, 3, 4, 10] : a === mate && carNow ? (carMateS() ? [6, 8, 7, 0] : [8, 7, 0, 6]) : [7, 8, 0, 6, 9]).filter(c => !charLocked(c)); // 生涯的男隊友＝玄（你用玄就換青）
+      const pool = (g === 'f' ? [1, 2, 3, 4, 10] : a === mate && carNow ? (carMateS() ? [6, 8, 7, 0] : [8, 7, 0, 6]) : [7, 8, 0, 6, 9, 11]).filter(c => !charLocked(c)); // 生涯的男隊友＝玄（你用玄就換青）
       if (a === cpu2 && carNow) { const C = castFor(cpu2); if (C) { const m = castBody(C, [meChar(), picks[0][1], cpu.cid]); picks.push([a, personOf(m), m]); continue; } }
-      if (carNow) for (const x of a === cpu2 ? [4, 6, 9, 10] : [10]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1); } // 生涯：凜、颯、玲司是劇情人物，不當路人對手
+      if (carNow) for (const x of a === cpu2 ? [4, 6, 9, 10, 11] : [10, 11]) { const i = pool.indexOf(x); if (i >= 0) pool.splice(i, 1); } // 生涯：凜、颯、玲司是劇情人物，不當路人對手
       if (a === mate && g === 'f' && rin) { pool.splice(pool.indexOf(4), 1); pool.unshift(4); } // 隊友選凜
       const c = pool.find(c => !usedP.includes(c)) ?? pool.find(c => NPC_OUT[c] && !team.includes(c)) ?? pool.find(c => NPC_OUT[c]) ?? pool[0];
       const m = carNow && NPC_OUT[c] ? NPC_OUT[c].find(x => !usedM.includes(x)) ?? NPC_OUT[c][0] : npcModel(c, usedM); usedP.push(c); usedM.push(m); picks.push([a, c, m]); // 生涯的搭檔也固定一套
@@ -1181,7 +1181,7 @@ const PERS = [null,
   { name: '花招型', desc: '假動作、勾對角、劈殺劈吊' },
   { name: '控制型', desc: '落點很準、把你拉到四個角落' }, // 生涯的玲司、景吾用
 ];
-function pickPers() { cpu.pers = settings.pers > 0 ? settings.pers : 1 + Math.floor(Math.random() * 5); cpu2.pers = (carNow && carNow.m.pers2) || 1 + Math.floor(Math.random() * 5); mate.pers = 1; } // 雙打：第二個電腦隨機、隊友全能型
+function pickPers() { cpu.pers = carNow ? CR.persAt(carNow.m, 0) : settings.pers > 0 ? settings.pers : 1 + Math.floor(Math.random() * 5); cpu2.pers = (carNow && carNow.m.pers2) || 1 + Math.floor(Math.random() * 5); mate.pers = 1; } // 雙打：第二個電腦隨機、隊友全能型
 function persLabel() { const P = PERS[cpu.pers]; return P ? `對手：${P.name}${settings.stamina ? '' : `（${P.desc}）`}` : ''; } // 有體力條時只寫類型，免得疊到
 function personalize(a, t) {
   const p = a.pers || 1, y = shuttle.p.y, myD = Math.abs(a.pos.z), r = Math.random(), k = t.key;
@@ -1830,10 +1830,11 @@ function point(w, reason) {
   if (gameWon && !won) { // 這局結束、比賽還沒結束：換場、勝方下一局先發
     const n = games[0] + games[1];
     $('#banner').textContent = `第 ${n} 局 ${i === 0 ? '你贏' : foeName() + '贏'}　${scores[0]}:${scores[1]}　（局數 ${games[0]}:${games[1]}）・換場`;
+    if (carNow && carNow.m.persBy) { cpu.pers = CR.persAt(carNow.m, n); setTimeout(() => { if (carNow && phase !== 'over') popup(`${carNow.m.name}換打法了`, `第 ${n + 1} 局：${TN.PERS_NAME[cpu.pers]}`, '#ffd98a'); }, 1200); } // 曜：每局換一種打法
     gdReset(); scores[0] = scores[1] = 0; server = i; midSwitched = false; chFail[0] = chFail[1] = 0; // 換局：挑戰次數重算
     if (dbl()) serverActor = rightCourt[w.side]; // 新的一局：勝方右區的人先發
     midBreak = false;
-    if (stamOn()) pendingBreak = { title: `第 ${n} 局結束`, sub: `局數 ${games[0]}:${games[1]}・局間休息`, rec: STAM.game, sec: 8 };
+    if (stamOn()) pendingBreak = { title: `第 ${n} 局結束`, sub: `局數 ${games[0]}:${games[1]}・局間休息${carNow && carNow.m.persBy ? `・${carNow.m.name}改打${TN.PERS_NAME[cpu.pers]}` : ''}`, rec: STAM.game, sec: 8 };
     if (tourKeep && !carNow && !NETM) tourLive();
     phase = 'point'; phaseT = simT + (pendingBreak ? 2.2 : 3.2); walkAt = simT + 0.6; updateScore(); setHint();
     return;
@@ -1864,7 +1865,8 @@ function point(w, reason) {
       $('#overtext').textContent = C ? (i === 0 ? `贏了${C.m.name}！` : `輸給${C.m.name}`) : wasTour ? wasTour : i === 0 ? (dbl() ? '你們贏了！' : '你贏了！') : foe + '贏了';
       $('#overscore').innerHTML = `${need > 1 ? `局數 ${games[0]} : ${games[1]}<br><small>${gameLog.join('・')}</small>` : `${scores[0]} : ${scores[1]}`}<br>風格分 ${style.total.toLocaleString()}・最高連擊 ${style.best}${C ? starRow(C) : ''}${gain}`;
       const show = () => { if (homeEl.classList.contains('hidden')) $('#over').classList.remove('hidden'); };
-      if (lines) sayLines(lines, show); else show();
+      const next = C && i === 0 && C.first && C.m.ceremony ? () => ceremony(show) : show; // 打贏曜：先頒獎
+      if (lines) sayLines(lines, next); else next();
     }, 900);
   } else { phase = 'point'; phaseT = Math.max(phaseT || 0, simT + 1.5); walkAt = simT + 0.3; }
   setHint();
@@ -2778,10 +2780,10 @@ document.addEventListener('click', e => {
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { gdReset(); rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { cerEnd(); gdReset(); rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
-  const wasTour = tourKeep; leaveTourMatch(); closeDlg();
+  cerEnd(); const wasTour = tourKeep; leaveTourMatch(); closeDlg();
   hideOverlays(); stopDrill(); guideOff(); endLesson(); hideBreak();
   if (wasTour) { loadOpponent(); restart(); }
   if (settings.demo) { settings.demo = 0; saveSettings(); updateScore(); setHint(); }
@@ -3664,6 +3666,47 @@ function heroStage() { // render() 裡、畫之前：只留自己，站在中場
   camera.up.set(0, 1, 0); camera.position.set(0, Z ? Z.y : 1.2, 4.2 + d); camera.lookAt(0, Z ? Z.y : 0.88, 4.2);
   return () => { heroCtx.drawImage(S, (S.width - sw) / 2, (S.height - sh) / 2, sw, sh, 0, 0, heroCv.width, heroCv.height); for (const [o, v] of keep) o.visible = v; };
 }
+// ---------------- 頒獎台（生涯 6-8 打贏曜，2027-01-02）----------------
+// 第一名是你，第二名是對手（曜），第三名是準決賽的琉璃（你自己用琉璃就是珊瑚）；離開這一場（回地圖、再打、回主選單）就收起來
+var cer = null, cerG = null; // cer＝進行中 { t0, L: [[球員, 名次]] }；cerG＝做好的台子（只做一次）
+const CER_Z = 3.4, CER_P = { 1: [0, 0.6, 3], 2: [-0.92, 0.38, 0], 3: [0.92, 0.24, 1] }; // 名次 → [左右, 台子多高, 站姿]
+function cerBuild() {
+  const g = new THREE.Group(), no = m => { m.userData.outlineParameters = { visible: false }; return m; }, gold = no(new THREE.MeshStandardMaterial({ color: 0xe8b64a, metalness: 0.75, roughness: 0.28, emissive: 0x6a4410, emissiveIntensity: 0.55 })), side = no(new THREE.MeshLambertMaterial({ color: 0xf3efe6 }));
+  for (const k in CER_P) { const [x, h] = CER_P[k], cv = document.createElement('canvas'); cv.width = 256; cv.height = Math.round(256 * h / 0.9); const c = cv.getContext('2d'), gr = c.createLinearGradient(0, 0, 0, cv.height); gr.addColorStop(0, '#24407a'); gr.addColorStop(1, '#101c40'); c.fillStyle = gr; c.fillRect(0, 0, 256, cv.height); c.fillStyle = ['', '#ffd76a', '#dfe6ee', '#e0a070'][k]; c.fillRect(0, 0, 256, 8); c.font = `900 ${Math.min(110, cv.height * 0.72)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(k, 128, cv.height / 2 + 7);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const b = new THREE.Mesh(new THREE.BoxGeometry(0.9, h, 0.9), [side, side, side, side, no(new THREE.MeshLambertMaterial({ map: t })), side]); b.position.set(x, h / 2, 0); b.castShadow = b.receiveShadow = true; g.add(b); }
+  const P = [[0, 0], [0.085, 0], [0.085, 0.03], [0.03, 0.05], [0.018, 0.1], [0.03, 0.13], [0.085, 0.19], [0.1, 0.27], [0.105, 0.31], [0.09, 0.31], [0, 0.2]].map(q => new THREE.Vector2(...q)), cup = new THREE.Mesh(new THREE.LatheGeometry(P, 24), gold); gold.side = THREE.DoubleSide; cup.position.set(0.31, 0.6, 0.27); cup.castShadow = true; g.add(cup); // 獎盃
+  for (const s of [-1, 1]) { const q = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.01, 8, 16), gold); q.position.set(0.31 + s * 0.115, 0.84, 0.27); g.add(q); }
+  const n = 320, A = [], K = [], C = [], cs = [0xffd76a, 0xffffff, 0x5a8ae8, 0xffb13d, 0xf2a0b8].map(x => new THREE.Color(x)); for (let i = 0; i < n; i++) { A.push(rand(-4.5, 4.5), Math.random() * 7, rand(-5, 3.2)); K.push(Math.random(), Math.random()); const c = cs[i % cs.length]; C.push(c.r, c.g, c.b); }
+  const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); q.setAttribute('k', new THREE.Float32BufferAttribute(K, 2)); q.setAttribute('c', new THREE.Float32BufferAttribute(C, 3)); // 彩帶紙片（在顯示卡上飄）
+  const pm = no(new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uH: { value: 800 } }, transparent: true, depthWrite: false, vertexShader: `attribute vec2 k; attribute vec3 c; uniform float uT, uH; varying vec3 vC; varying float vA, vS; void main() { vec3 p = position; p.y = mod(p.y + 7.0 - uT * (0.7 + 0.6 * k.x), 7.0); p.x += sin(uT * (0.8 + k.y) + k.x * 6.3) * 0.35; vC = c; vA = uT * (1.5 + 3.0 * k.y) + k.x * 6.3; vS = 0.25 + 0.75 * abs(sin(uT * (2.0 + 3.0 * k.x) + k.y * 6.3)); vec4 v = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = 0.075 * uH / max(0.5, -v.z); }`,
+    fragmentShader: `varying vec3 vC; varying float vA, vS; void main() { vec2 d = gl_PointCoord - 0.5; float a = cos(vA), b = sin(vA); d = vec2(a * d.x - b * d.y, (b * d.x + a * d.y) / vS); if (abs(d.x) > 0.22 || abs(d.y) > 0.38) discard; gl_FragColor = vec4(vC * (0.75 + 0.25 * vS), 1.0); }` })), pts = new THREE.Points(q, pm); pts.frustumCulled = false; g.add(pts); g.userData.pm = pm;
+  g.position.set(0, 0, CER_Z); return g;
+}
+function ceremony(done) {
+  if (!me.rig || !cpu.rig || !homeEl.classList.contains('hidden')) { done(); return; }
+  if (!cerG) cerG = cerBuild(); if (!cerG.parent) scene.add(cerG); cerG.visible = true;
+  const C = cer = { t0: performance.now(), L: [[me, 1], [cpu, 2]] }; frame.classList.add('cer'); applause(1); roar(1);
+  const ru = meChar() !== 10; cpu2.npcLook = ru ? null : castLook(CR.castOf({ name: '珊瑚', oppG: 'f' }, 0)); cpu2.cid = ru ? 10 : 4; cpu2.mid = cpu2.cid;
+  putRig(cpu2, charURL(cpu2.cid)).then(() => { if (cer === C && cpu2.rig) C.L.push([cpu2, 3]); }).catch(() => {}); // 第三名載好才站上去
+  const mine = { 4: '凜', 6: '颯', 8: '玄', 9: '玲司', 10: '琉璃' }[meChar()];
+  sayLines(CR.CEREMONY.filter(([w]) => w !== mine || w === '凜'), done);
+}
+const cerReset = (a, on) => { const r = a.rig; if (r && r.showOn !== on) Object.assign(r, { showOn: on, feet: null, pvT: null, pelv: 0, yaw: 0, wd: 0, tkw: 0, rw: 0, jw: 0, sw0: null, lastPose: null, wkOn: false, wkX: null }); };
+function cerPlace() { // render() 一開始：三個人站到台上
+  for (const [a, k] of cer.L) { const [x, h, pose] = CER_P[k]; if (!a.rig) continue; a.rig.stage = { x, y: h, z: CER_Z, yaw: (a.side > 0 ? Math.PI : 0) - x * 0.22, pose }; cerReset(a, true); }
+}
+function cerView(rdt) { // 畫之前：鏡頭慢慢推近，球和提示圈藏起來
+  const T = (performance.now() - cer.t0) / 1000, u = 1 - Math.pow(1 - clamp(T / 5, 0, 1), 3), D = camera.aspect < 0.8 ? 5.7 : 4.4;
+  for (const [a] of cer.L) { if (a.rig) a.rig.root.visible = true; if (!actors.includes(a) && a.rig) a.rig.update(showActor(a), simT, rdt, 0); }
+  camera.up.set(0, 1, 0); camera.position.set((1 - u) * 1.6 + Math.sin(T * 0.25) * 0.18, 1.55 + (1 - u) * 0.9, CER_Z + D + (1 - u) * 2); camera.lookAt(0, 1.02, CER_Z);
+  const pm = cerG.userData.pm; pm.uniforms.uT.value = T; pm.uniforms.uH.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360)); crowdCheer = Math.max(crowdCheer, 0.75);
+  const keep = [shuttleMesh, trail, groundMark, innerRing, outerRing].map(o => [o, o.visible]); for (const [o] of keep) o.visible = false;
+  return () => { for (const [o, v] of keep) o.visible = v; };
+}
+function cerEnd() {
+  if (!cer) return; const L = cer.L; cer = null; frame.classList.remove('cer'); cerG.visible = false;
+  for (const [a] of L) { if (!a.rig) continue; a.rig.stage = null; cerReset(a, false); if (!actors.includes(a)) a.rig.root.visible = false; }
+}
 { let px = null; // 手指左右拖＝轉角色；上下還是捲頁面（touch-action: pan-y）
   heroCv.addEventListener('pointerdown', e => { px = e.clientX; try { heroCv.setPointerCapture(e.pointerId); } catch (x) {} });
   heroCv.addEventListener('pointermove', e => { if (px === null) return; hero.yaw += (e.clientX - px) * 0.012; px = e.clientX; });
@@ -3679,6 +3722,7 @@ function buildHero() {
   $('#charbox').hidden = hero.page !== 'char'; $('#growbox').hidden = hero.page !== 'grow';
   const id = meChar(), nm = meBtns().find(b => +b.dataset.v === id), K = hero.kind;
   $('#heroname').textContent = hero.busy ? '換角色中…' : !me.rig ? '載入中…' : nm ? nm.textContent : '';
+  if (CR.beat(career, CR.TITLE.need) && !hero.busy && me.rig) $('#heroname').insertAdjacentHTML('beforeend', `<span class="ttl">${CR.TITLE.t}</span>`); // 稱號
   const OF = outfitsOf(id), oNow = OF.find(o => o[0] === meId()) || OF[0];
   if (!K) { // 只看：分三組，點哪一格就換哪一格
     const T = HERO_TABS.find(t => t[0] === hero.tab) || HERO_TABS[0];
@@ -3688,7 +3732,7 @@ function buildHero() {
   }
   const sp = K === 'me' || K === 'outfit', eq = sp ? null : SH.equipped(shop, career, K), real = sp ? null : SH.equipped(shop, career, K, true), tri = !sp && SH.TRIAL[K] ? SH.BY[SH.TRIAL[K]] : null, items = sp ? [] : SH.ITEMS.filter(i => i.kind === K), has = i => SH.owns(shop.own, career, i);
   const cards = K === 'outfit' ? OF.map(([v, t]) => `<button class="hc ${v === oNow[0] ? 'on' : ''}" data-hof="${v}">${OUTFIT_TH(v)}<b>${t}</b><small>${v === oNow[0] ? '使用中' : '已擁有'}</small></button>`) : K === 'me'
-    ? meBtns().map(b => `<button class="hc tx ${+b.dataset.v === id ? 'on' : ''}" data-hme="${b.dataset.v}" ${b.disabled ? 'disabled' : ''}><b>${b.textContent}</b>${b.disabled ? '<small>打贏全國冠軍</small>' : +b.dataset.v === id ? '<small>使用中</small>' : ''}</button>`)
+    ? meBtns().map(b => `<button class="hc tx ${+b.dataset.v === id ? 'on' : ''}" data-hme="${b.dataset.v}" ${b.disabled ? 'disabled' : ''}><b>${b.textContent}</b>${b.disabled ? `<small>${(CR.NEED_T[CHAR_NEED[+b.dataset.v]] || ['', '還沒開放'])[1]}</small>` : +b.dataset.v === id ? '<small>使用中</small>' : ''}</button>`)
     : [...items.filter(has), ...items.filter(i => !has(i))].map(i => `<button class="hc ${i === eq ? 'on' : ''} ${has(i) ? '' : 'lock'}" data-hit="${i.id}">${SH.thumb(i, lk)}<b>${i.t}</b><small>${i === tri ? '試穿中' : i === real ? '使用中' : has(i) ? '已擁有' : !SH.beat(career, i) ? (CR.NEED_T[i.need] || ['', '打贏隊長'])[1] : `${COIN}${i.price.toLocaleString()}`}</small></button>`);
   const fx = eq ? SH.fxList(K === 'string' ? SH.stringFx(eq, grow.pts.pow) : eq.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('') : '';
   const old = $('#heroslots .hstrip'), x = old && old.dataset.k === K ? old.scrollLeft : null;
@@ -3761,7 +3805,7 @@ function achUnlock(...ids) { // 已經有的不會重複
   if (!$('#ach-tab').hidden && !homeEl.classList.contains('hidden')) buildAch();
 }
 function achCheck() {
-  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars3: CR.CHAPTERS[2].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars4: CR.CHAPTERS[3].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars5: CR.CHAPTERS[4].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist, ...(t => ({ dFull: t.fullN, dBest: t.best }))(DY.totals(daily.days)) };
+  const c = { lessons: doneSet.size, lessonsAll: LESSONS.length, career, stars: CR.CHAPTERS[0].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars2: CR.CHAPTERS[1].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars3: CR.CHAPTERS[2].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars4: CR.CHAPTERS[3].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars5: CR.CHAPTERS[4].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), stars6: CR.CHAPTERS[5].ms.reduce((s, m) => s + CR.stars(career, m.id), 0), hist: tour.hist, ...(t => ({ dFull: t.fullN, dBest: t.best }))(DY.totals(daily.days)) };
   if (SK.IDS.some(k => SK.awake(grow.pts, k))) achUnlock('awake');
   for (let k = 0; k < 2; k++) achUnlock(...AC.derived({ ...c, lv: growLv().lv }, ach.n)); // 成就的經驗可能剛好讓人升級，再查一次
 }
@@ -4761,7 +4805,7 @@ function buildCareer() {
   const li = (k, t) => `<div class="cs ${st[k] ? '' : 'off'}">${STAR(st[k])}<span>${t}</span></div>`;
   const sk = CR.skillsOf(m), ck = SK.comboKey(sk);
   const skT = sk.length ? `・絕招「${sk.map(k => SK.SKILLS[k].t).join('」「')}」${ck ? `、聯合技「${SK.COMBOS[ck].t}」` : ''}` : '';
-  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 ${m.mateName}（${m.mateLv || 5} 級）` : `${m.lv} 級・${TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}${m.dbl ? `<div class="cmate"><span>搭檔</span><div class="seg"><button data-cm="f" class="${carMateM() ? '' : 'on'}">凜</button><button data-cm="m" class="${carMateM() && !carMateS() ? 'on' : ''}">${meChar() === 8 ? '青' : '玄'}</button>${hasHayate() ? `<button data-cm="s" class="${carMateS() ? 'on' : ''}">颯</button>` : ''}</div><small class="dim">${EVENTS[m.ev]}</small></div>` : m.ev != null ? `<p class="dim">${EVENTS[m.ev]}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
+  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 ${m.mateName}（${m.mateLv || 5} 級）` : `${m.lv} 級・${m.persBy ? '每局換打法' : TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}${m.dbl ? `<div class="cmate"><span>搭檔</span><div class="seg"><button data-cm="f" class="${carMateM() ? '' : 'on'}">凜</button><button data-cm="m" class="${carMateM() && !carMateS() ? 'on' : ''}">${meChar() === 8 ? '青' : '玄'}</button>${hasHayate() ? `<button data-cm="s" class="${carMateS() ? 'on' : ''}">颯</button>` : ''}</div><small class="dim">${EVENTS[m.ev]}</small></div>` : m.ev != null ? `<p class="dim">${EVENTS[m.ev]}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
   const P = mapPos(ch.ms.length); // 兩排來回的路線
   const line = P.slice(1).map((p, i) => `<path class="w ${CR.beat(career, ch.ms[i].id) ? 'me' : ''}" d="M${P[i][0]} ${P[i][1] + (p[0] === P[i][0] ? 64 : 0)}L${p[0]} ${p[1] - (p[0] === P[i][0] ? 24 : 0)}"/>`).join('');
   const node = ch.ms.map((x, i) => {
@@ -4770,7 +4814,7 @@ function buildCareer() {
     return `<g class="cn ${op ? '' : 'lock'} ${n ? 'won' : ''} ${x.id === m.id ? 'sel' : ''} ${x === next ? 'nx' : ''}"><circle cx="${a}" cy="${b}" r="${x.boss ? 27 : 23}"/><text x="${a}" y="${b + 6}" text-anchor="middle" class="no">${x.boss ? BT : x.dbl ? '雙' + (i + 1) : i + 1}</text><text x="${a}" y="${b + 40}" text-anchor="middle" class="nm">${carV(x).name}</text>${s}<rect class="hit" data-m="${x.id}" x="${a - 40}" y="${b - 30}" width="80" height="92"/></g>`;
   }).join('');
   const tabs = `<div class="shg chtab">${CR.CHAPTERS.map((c, i) => `<button data-ch="${i}" class="${i === ci ? 'on' : ''}" ${chOpen(i) ? '' : 'disabled'}>第 ${i + 1} 章　${c.t}<small>${chOpen(i) ? `${c.ms.reduce((s, x) => s + CR.stars(career, x.id), 0)} / ${c.ms.length * 3} 星` : '打贏上一章才開放'}</small></button>`).join('')}</div>`;
-  const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">${ch.t}過關！第 ${ci + 2} 章之後推出。沒拿滿的星星可以回來補。</p>`;
+  const end = next ? '' : ci + 1 < CR.CHAPTERS.length ? `<p class="dim" style="margin:12px 2px">${ch.t}過關！可以往第 ${ci + 2} 章「${CR.CHAPTERS[ci + 1].t}」了。沒拿滿的星星可以回來補。</p>` : `<p class="dim" style="margin:12px 2px">六個章節都打完了，你是世界第一！沒拿滿的星星可以回來補。</p>`;
   const camp = !ch.camp ? '' : `<div class="camp"><div class="glabel">訓練營<small>用發球機練指定的菜單，第一次過關給 ${CR.CAMP_XP} 經驗；不練也可以往下打</small></div>${ch.camp.map(c => { const ok = CR.beat(career, c.id); return `<div class="citem"><div><b>${c.t}${ok ? '<span class="tag">過關</span>' : ''}</b><p class="dim">${c.d}・${c.cfg.n} 球成功 ${c.need} 球</p></div><button class="btn ${ok ? 'sub' : 'main'}" data-camp="${c.id}">${ok ? '再練' : '開始'}</button></div>`; }).join('')}</div>`;
   $('#ctitle').textContent = `生涯・${ch.t}`;
   $('#cbody').innerHTML = `${tabs}<div class="dim">第 ${ci + 1} 章　${sum} / ${ch.ms.length * 3} 星</div>${card}<div class="brwrap"><svg class="bracket cmap" viewBox="0 0 360 240" role="img" aria-label="生涯地圖">${line}${node}</svg></div>${end}${camp}`;
@@ -5006,7 +5050,7 @@ function arcTick(a) {
 }
 function render(rdt) {
   let hitFrame = null;
-  if (me.rig) me.rig.stage = window.__hero && heroOn() ? { x: 0, z: 4.2, yaw: Math.PI + hero.yaw } : null;
+  if (cer) cerPlace(); else if (me.rig) me.rig.stage = window.__hero && heroOn() ? { x: 0, z: 4.2, yaw: Math.PI + hero.yaw } : null;
   if (me.rig && !O35(me)) { const on = !!me.rig.stage; if (me.rig.showOn !== on) { Object.assign(me.rig, { showOn: on, feet: null, pvT: null, pelv: 0, yaw: 0, wd: 0, tkw: 0, rw: 0, jw: 0, sw0: null, lastPose: null, wkOn: false, wkX: null }); } } // 進出「球員」分頁：姿勢從頭算，不要帶著比賽停下來那一刻的動作
   for (const a of actors) {
     const jy = jumpOf(a).y;
@@ -5082,7 +5126,8 @@ function render(rdt) {
   const co = window.__camOverride || (skPrev && skPrev.cam); // 測試用特寫鏡頭
   if (co) { camera.position.set(...co.pos); camera.lookAt(...co.at); }
   const shot = window.__hero && heroOn() ? heroStage() : null; // 「球員」分頁：改拍自己的角色
-  effect.render(scene, camera); if (shot) shot();
+  const cs = cer ? cerView(rdt) : null; // 頒獎台
+  effect.render(scene, camera); if (shot) shot(); if (cs) cs();
   drawSwipe(rdt);
 }
 
@@ -5254,7 +5299,7 @@ window.__simStam = (n = 10, target = 11, gamesN = 1, lvA = 5, lvB = 5, pers = 1,
 };
 
 // 測試用：生涯某一場自動打完 n 次（我＝lv 級的電腦），回傳贏幾場、局數、任務計數、對手放聯合技次數
-window.__restart = () => restart(); window.__leave = () => { leaveTourMatch(); restart(); }; window.__putCpu = u => putRig(cpu, u); window.__theme = k => applyTheme(k); window.__crowd = v => { crowdCheer = v; }; // 測試用
+window.__ceremony = f => ceremony(f || (() => {})); window.__restart = () => restart(); window.__leave = () => { leaveTourMatch(); restart(); }; window.__putCpu = u => putRig(cpu, u); window.__theme = k => applyTheme(k); window.__crowd = v => { crowdCheer = v; }; // 測試用
 window.__perf = () => { const gl = renderer.getContext(), px = new Uint8Array(4), r = []; window.__recording = true; renderer.info.autoReset = false; for (let j = 0; j < 4; j++) { renderer.info.reset(); const t = performance.now(); for (let i = 0; i < 40; i++) render(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); r.push(+((performance.now() - t) / 40).toFixed(2)); } const o = { ms: r, calls: renderer.info.render.calls / 40, tris: renderer.info.render.triangles / 40 | 0, tex: renderer.info.memory.textures }; renderer.info.autoReset = true; window.__recording = false; return o; }; // 測試用：畫一格要多久
 window.__simCarA = async (id, lv = 7, n = 4, ms = 50000) => { // 同 __simCar，但分段跑（瀏覽器一次最多讓程式跑 14 秒）；結果放在 window.__simR
   const m = CR.ALL.find(x => x.id === id), t0 = performance.now(), R = window.__simR = { done: 0, r: [] }; window.__recording = true;

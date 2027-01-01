@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1510';
-import { walkPos, walkYaw } from './footwork.js?v=1510';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1520';
+import { walkPos, walkYaw } from './footwork.js?v=1520';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -371,6 +371,7 @@ const SHOW_T = [7, 6, 6]; let SHOWS = null; const showPoses = () => SHOWS ||= [
   showOf(V(-0.24, -0.97, -0.03), V(-0.19, -0.96, 0.2), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(-0.16, -0.72, 0.67).normalize()),
   showOf(V(-0.24, -0.97, -0.03), V(-0.19, -0.96, 0.2), V(0.66, -0.72, -0.2), V(-0.72, -0.62, 0.32), V(-0.16, -0.72, 0.67).normalize(), 0.5, { tilt: 0.02 }),
   showOf(V(-0.26, -0.93, 0.24), V(0.1, 0.86, 0.5), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(-0.16, 0.5, -0.85).normalize()),
+  showOf(V(-0.42, 0.88, 0.2), V(-0.1, 0.98, 0.16), V(0.66, -0.72, -0.2), V(-0.72, -0.62, 0.32), V(0.12, 0.97, 0.2).normalize(), 0.5), // 頒獎台：舉拍（只有指定時才用，不在輪流裡）
 ];
 const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE, Q: RECEIVE, show: SHOW };
 const UPS = { R: READYUP, Q: READYUP, B: O25 ? null : SERVEUP_B, F: O25 ? null : SERVEUP_F };
@@ -1414,8 +1415,8 @@ export class Rig {
     if (sp && LUNGE_KINDS.has(kind) && !a.lunge && !(WD > 0.3)) pose = { ...pose, drop: Math.min(pose.drop, lowK(kind) ? 0.22 : 0.12), lean: Math.min(pose.lean, lowK(kind) ? 0.5 : 0.3) }; // 球很近：小跨步就好
 
     if (this.stage) { // 展示：三個姿勢輪流，換的時候用 0.9 秒慢慢接
-      const P = showPoses(), S = this.showP ||= { i: 0, t0: 0, T: 0, from: null }; S.T += dt; const pin = typeof window !== 'undefined' ? window.__showPose : undefined;
-      if (pin !== undefined ? S.i !== pin : S.T - S.t0 > SHOW_T[S.i]) { S.from = P[S.i]; S.i = pin ?? (S.i + 1) % P.length; S.t0 = S.T; }
+      const P = showPoses(), S = this.showP ||= { i: 0, t0: 0, T: 0, from: null }; S.T += dt; const pin = this.stage.pose ?? (typeof window !== 'undefined' ? window.__showPose : undefined);
+      if (pin !== undefined ? S.i !== pin : S.T - S.t0 > SHOW_T[S.i]) { S.from = P[S.i]; S.i = pin ?? (S.i + 1) % SHOW_T.length; S.t0 = S.T; }
       const N = P[S.i], F = S.from, u = F ? smooth(clampN((S.T - S.t0) / 0.9, 0, 1)) : 1; let Q = N;
       if (u < 1) { Q = { ...mixPose({ ...pose, ...F }, { ...pose, ...N }, u), tw: F.tw + wrapPI(N.tw - F.tw) * u, ltw: F.ltw + (N.ltw - F.ltw) * u }; for (const k of ['rU', 'rF', 'lU', 'lF']) Q[k] = dirArc(F[k], N[k], u); }
       pose = { ...pose, ...Q, ny: 0, drop: 0 };
@@ -1853,7 +1854,7 @@ export class Rig {
     this.vrm.scene.rotation.y = this.faceRot + (this.v0 ? Math.PI : 0) + (dv && dv.s ? dv.side * dv.s : 0) + ((dv && dv.tw) || 0); // 側撲落地後沿身體長軸翻到背上
     this.skirtGuard(dv, dt, legs);
     const G = this.stage; // 「球員」分頁的展示：站在固定位置、轉到指定角度（要在頭髮、裙子的物理之前轉，不然會甩歪）
-    if (G) { this.root.position.set(G.x, rootPos.y, G.z); this.root.rotation.set(0, G.yaw, 0);
+    if (G) { this.root.position.set(G.x, rootPos.y + (G.y || 0), G.z); this.root.rotation.set(0, G.yaw, 0);
       const dy = (G.yaw - (this.stageYaw ?? G.yaw)) * 0.85; this.stageYaw = G.yaw; // 用手指轉的時候，頭髮跟著身體轉 85%，只留一點點甩動
       if (dy) for (const j of this.vrm.springBoneManager?.joints || []) for (const t of [j._currentTail, j._prevTail]) if (t) { const x = t.x - G.x, z = t.z - G.z, c = Math.cos(dy), s = Math.sin(dy); t.x = G.x + x * c + z * s; t.z = G.z - x * s + z * c; }
     } else this.stageYaw = undefined;
