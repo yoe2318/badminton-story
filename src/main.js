@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14834';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14834';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14834';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14834';
-import * as DYE from './dye.js?v=14834';
-import * as ACCS from './acc.js?v=14834';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14834';
-import { buildArena } from './arena.js?v=14834';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14834';
-import * as TN from './tourney.js?v=14834';
-import { drawBracket, matchAt } from './bracket.js?v=14834';
-import * as GR from './growth.js?v=14834';
-import * as CR from './career.js?v=14834';
-import * as AC from './achieve.js?v=14834';
-import * as SH from './shop.js?v=14834';
-import * as SK from './skill.js?v=14834';
-import * as DY from './daily.js?v=14834';
-import * as N from './net.js?v=14834';
-import * as NL from './netload.js?v=14834';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14834';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14835';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14835';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14835';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14835';
+import * as DYE from './dye.js?v=14835';
+import * as ACCS from './acc.js?v=14835';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14835';
+import { buildArena } from './arena.js?v=14835';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14835';
+import * as TN from './tourney.js?v=14835';
+import { drawBracket, matchAt } from './bracket.js?v=14835';
+import * as GR from './growth.js?v=14835';
+import * as CR from './career.js?v=14835';
+import * as AC from './achieve.js?v=14835';
+import * as SH from './shop.js?v=14835';
+import * as SK from './skill.js?v=14835';
+import * as DY from './daily.js?v=14835';
+import * as N from './net.js?v=14835';
+import * as NL from './netload.js?v=14835';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14835';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -775,6 +775,8 @@ const RECOVER_PACE = { clear: 1.4, lift: 1.4, lserve: 1.4, aclear: 1.1, net: 0.8
 // 後場頭頂球（高遠、吊、殺）：小跳＋剪刀腳（影片：後場兩點高遠球每一拍都有起跳）
 const rearScissor = p => (p.y >= 2.3 && Math.abs(p.z) > 4.6 ? 0.2 : 0);
 const SMLEN = { smash: [2.8, 6.1, 0.09, 0.28], slicesmash: [2.6, 5.7, 0.09, 0.28], jumpsmash: [2.6, 6.0, 0.14, 0.3] }; // 最近、最遠（離網公尺）、滑多短算最短、再滑多長算滿（螢幕高的比例；跳殺是從拉到最低點開始算）
+// 高遠、挑球（2027-01-01 使用者：滑的快慢決定速度，長短決定距離）：[最近, 最遠]（離網公尺）；滑快＝又平又快、滑慢＝又高又慢，距離不受快慢影響
+const HILEN = { clear: [4.9, 6.35], lift: [4.8, 6.3] }, O34 = () => O33() || !!globalThis.__v14834; // 測試用：1.48.35 之前
 // 借力（2027-01-01 使用者：對手殺過來的球比較快，回球應該比較輕鬆）：球離開拍子的速度＝揮拍的力＋來球彈回去的力。來球每秒 9 公尺以下（高遠、挑球、吊球掉下來最多約 7）沒有，殺球、平抽飛到面前約 12～25，越快借得越多
 const O33 = () => !!(globalThis.__rhythmOld || globalThis.__v14833); // 測試用：1.48.34 之前
 const borrowOf = (a, vin) => (O33() || !shuttle.lastHitter || shuttle.lastHitter.side === a.side ? 0 : clamp((vin - 9) / 13, 0, 1));
@@ -815,6 +817,8 @@ function hit(a, key, o) {
   let depth = spec.depth[0] + (spec.depth[1] - spec.depth[0]) * (o.depthFrac ?? 0.5);
   const smL = a === me && !auto(a) && !o.net && o.lenN != null && !O33() && SMLEN[key]; // 玩家殺球：滑的長短＝落點遠近（2027-01-01 使用者：不管怎麼滑，殺球都落在同一條線）
   if (smL) depth = smL[0] + (smL[1] - smL[0]) * clamp((o.lenN - smL[2]) / smL[3], 0, 1);
+  const hiL = a === me && !auto(a) && !o.net && !o.fancy && o.lenN != null && !O34() && HILEN[key], fastN = hiL ? clamp(((o.power ?? 0.75) - 0.55) / 0.45 + 0.3 * bor, 0, 1) : 0; // fastN：滑多快（0～1）
+  if (hiL) depth = hiL[0] + (hiL[1] - hiL[0]) * clamp((o.lenN - 0.09) / 0.23 + 0.4 * bor, 0, 1) - (o.quality === 'poor' ? 0.5 : 0) - 0.5 * tiredOf(a);
   let tx = o.tx ?? clamp(o.aimX ?? 0, -1, 1) * 2.2;
   const mineAim = a === me && !settings.demo && o.tx === undefined && !spec.serve && !globalThis.__v14811;
   if (mineAim && !o.tap) { // 玩家（2026-12-30）：滑滿＝瞄到那一側的邊線、直直滑＝直直打，中間照比例；不管球在哪、對手在哪都到得了邊
@@ -840,7 +844,7 @@ function hit(a, key, o) {
   if (gPow && key === 'clear') depth = gPow < 0 ? depth + 0.5 * gPow : Math.max(depth, Math.min(depth + 0.5 * gPow, COURT.halfL - 0.45));
   if (o.backhand && !spec.serve) depth -= key === 'clear' ? (O33() ? 1.2 : 0.35) : 0.3 * (1 - bor); // 反手頭頂高遠比正手短一點（2027-01-01 使用者：打得不夠遠。以前扣 1.2 公尺，多半只到中場；反手下手挑球照樣挑得到底）
   let pn = 1; // 高球的力道（0＝很輕、1＝全力）：高遠、挑球的高度和深度跟著走（2026-12-30 使用者：力道大才打得又高又遠）
-  if ((key === 'clear' || key === 'lift') && !o.net && !globalThis.__rhythmOld) {
+  if ((key === 'clear' || key === 'lift') && !o.net && !hiL && !globalThis.__rhythmOld) {
     const pw = (o.power ?? (auto(a) ? 0.78 + 0.22 * Math.random() : 0.75)) * (o.quality === 'poor' ? 0.8 : o.quality === 'good' ? 0.93 : 1) * (o.backhand && (key === 'clear' || v88()) ? (O33() ? 0.85 : 0.95) : 1) * (1 - 0.18 * tiredOf(a)) + 0.4 * bor; // 來球快：輕輕滑也送得回後場； 反手下手挑球跟正手一樣有力，不扣
     pn = clamp((pw - 0.5) / 0.45, 0, 1); depth -= (key === 'clear' ? 1.0 : 0.8) * (1 - pn); // 輕輕打：落在中後場
   }
@@ -873,7 +877,7 @@ function hit(a, key, o) {
     if (shuttle.p.y > 1.0) ang = Math.min(ang, 51 - (shuttle.p.y - 1.0) * 30); // 高點挑：又平又快（進攻挑），過不了網會自己往上調
     sp2 = { ...spec, angle: Math.max(36, ang - 7 * (1 - pn)) }; // 力道小：挑得低
   }
-  if (key === 'clear' && !globalThis.__rhythmOld) sp2 = { ...spec, angle: 28 + 8 * pn }; // 高遠：力道小 28°（約 5 m 高）、全力 36°（約 6.8 m）；以前固定 40°（7～8 m，太高）
+  if (key === 'clear' && !globalThis.__rhythmOld) sp2 = { ...spec, angle: hiL ? 37 - 19 * fastN : 28 + 8 * pn }; // 高遠：力道小 28°（約 5 m 高）、全力 36°（約 6.8 m）；以前固定 40°（7～8 m，太高）
   if (gPow && spec.mode === 'speed' && !spec.serve) sp2 = { ...sp2, speed: sp2.speed.map(v => v * (1 + 0.075 * gPow)) };
   if (bor && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v + 5 * bor) }; // 攻擊快球：球速多一點（最多每秒 5 公尺）
   { const k = (gOf(a) === 'm' && CR.KEYS.smash.has(key) && key !== 'kill' ? 1.06 : 1) * (eyeBy ? 0.88 : 1) * (tenrai ? 1.1 : 1) * (ckHit === 'pow+tec' ? 1.08 : 1) * (cnt ? 1.2 : 1) * (st(a).armor && SM ? 1.1 : 1); if (k !== 1 && spec.mode === 'speed') sp2 = { ...sp2, speed: sp2.speed.map(v => v * k) }; }
@@ -917,7 +921,11 @@ function hit(a, key, o) {
       res = best;
     }
   }
-  if (!o.net && key === 'lift' && !v88()) { // 挑球直接看最高點：輕 4.0 m、用力 4.7 m（2026-12-30 使用者：有時候會挑得很低；以前只給角度，離網遠、球低、反手都會只剩 3.4 m）
+  if (hiL && key === 'lift') { // 玩家挑球：慢慢滑最高約 4.7 m、滑快約 3.1 m（又平又快）；取剛好到那個高度、過得了網的最低角度
+    const want = 4.7 - 1.6 * fastN, top = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0);
+    for (let g = 20; g <= 74; g += 2) { const r = planShot({ ...shuttle.p }, tx, -a.side * depth, { ...sp2, angle: g }, 0); res = r; if (top(r) >= want) break; }
+  }
+  if (!o.net && key === 'lift' && !hiL && !v88()) { // 挑球直接看最高點：輕 4.0 m、用力 4.7 m（2026-12-30 使用者：有時候會挑得很低；以前只給角度，離網遠、球低、反手都會只剩 3.4 m）
     const want = 4.0 + 0.65 * pn - 0.4 * clamp((shuttle.p.y - 1.1) / 0.5, 0, 1), top = r => r.sim.pts.reduce((m, q) => Math.max(m, q.y), 0); // 高點搶到的可以平一點
     for (let g = 38; g <= 74 && top(res) < want; g++) { const r = planShot({ ...shuttle.p }, tx, -a.side * depth, { ...sp2, angle: g }, clamp(power, 0, 1)); if (top(r) > top(res)) res = r; }
   }
@@ -2648,7 +2656,7 @@ const LESSONS = [
     intro: '教練會放一個網前小球給你。網前的低球，<b>往下滑</b>＝放網，讓球貼網過去。',
     hint: '網前低球：往下滑＝放網' },
   { t: '挑球', feed: 'net', need: 3, slow: true, ok: k => k === 'lift' || k === 'push',
-    intro: '網前的低球（藍色圈），<b>往上滑</b>＝挑球，把球挑到對方後場。滑得越長挑得越深。',
+    intro: '網前的低球（藍色圈），<b>往上滑</b>＝挑球，把球挑到對方後場。<b>長短</b>決定多深，<b>快慢</b>決定速度：滑快＝又平又快，滑慢＝又高又慢、你有時間回位。',
     hint: '網前低球：往上滑＝挑球' },
   { t: '擋網', feed: 'smash', need: 3, slow: true, ok: k => k === 'block',
     intro: '教練會殺球過來！對方殺球時，<b>往下滑</b>＝擋網，輕輕把球擋到對方網前。殺球很快，要提早準備。',
