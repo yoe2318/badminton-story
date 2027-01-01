@@ -3512,7 +3512,7 @@ function rkPaint(id) {
   const [a, b] = RK_BG[id], cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const c = cv.getContext('2d'); c.scale(1, 2); const g = c.createRadialGradient(128, 104, 10, 128, 120, 190); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
   const m = showBack.material; if (m.map) m.map.dispose(); m.map = new THREE.CanvasTexture(cv); m.map.colorSpace = THREE.SRGBColorSpace; m.needsUpdate = true;
 }
-rkPaint('iv2'); window.__rkPaint = rkPaint;
+rkPaint('iv1'); window.__rkPaint = rkPaint;
 let showRk = null, showSh = null, rkView = 0; // 試看球拍：拿一支在鏡頭前面轉；rkView＝0 只看球拍、1 角色拿在手上（2027-01-02 使用者要求；記住上次選的）
 function rkMode(v) {
   rkView = v && me.rig ? 1 : 0; rkDrag = null; const P = skPrev; P.heroYaw ??= hero.yaw; if (rkView) hero.yaw = -0.4; // 一開始拍面正對鏡頭；結束時還原「球員」頁的角度
