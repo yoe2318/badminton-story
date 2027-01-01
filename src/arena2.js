@@ -1,6 +1,7 @@
 // 寫實一點的體育館（2027-01-01 使用者：場景太假）：看台、牆、屋頂、桁架和燈光在 Blender 做好（blender/arena/build.py），遊戲只貼「光影圖」，手機不用即時算光。
 // 先顯示原本的場館（arena.js），這裡全部載好才換上；載入失敗就一直用原本的。戶外三個場景（build_out.py）選到才下載：看台即時畫、遠景是 Cycles 算好的環景照片。
 import * as THREE from 'three';
+import { makeBoard } from './board.js?v=1501';
 
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 // 光影圖存的是平方根（0～1），乘回去再放大
@@ -13,8 +14,11 @@ const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(
 // mood：0＝明亮的館、1＝暗場聚光（觀眾席暗、球場亮，像轉播的決賽）
 export async function upgradeArena(arena, scene, { renderer, court, theme, mood = 0 }, base = 'models/arena/') {
   const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
-  const TL = new THREE.TextureLoader(), tex = async (n, srgb) => { const t = await TL.loadAsync(base + n); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-  const [glb, shellT, floorT, woodT, crowdT, panoT, D] = await Promise.all([new GLTFLoader().loadAsync(base + 'arena1.glb'), tex('shell1.jpg'), tex('floor1.jpg'), tex('laminate_floor_02.jpg', 1), tex('crowd1.webp', 1), tex('pano1.jpg', 1), fetch(base + 'dims.json').then(r => r.json())]);
+  const TL = new THREE.TextureLoader(), pack = {}, emb = async (n, g) => (await (pack[g] ||= import(`./arena_${g}.js`))).default[n], // 私人版不能放圖檔、模型檔：嵌在 arena_*.js
+    tex = async (n, srgb, g = 'gym') => { const t = await TL.loadAsync(base + n).catch(async () => TL.loadAsync(await emb(n, g))); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; },
+    gltf = (n, g) => new GLTFLoader().loadAsync(base + n).catch(async () => { const b = atob((await emb(n, g)).split(',')[1]), u8 = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u8[i] = b.charCodeAt(i); return new GLTFLoader().parseAsync(u8.buffer, ''); }),
+    json = (n, g) => fetch(base + n).then(r => { if (!r.ok) throw r.status; return r.json(); }).catch(() => emb(n, g));
+  const [glb, shellT, floorT, woodT, crowdT, panoT, D] = await Promise.all([gltf('arena1.glb', 'gym'), tex('shell1.jpg'), tex('floor1.jpg'), tex('laminate_floor_02.jpg', 1), tex('crowd1.webp', 1), tex('pano1.jpg', 1), json('dims.json', 'gym')]);
   shellT.flipY = false; const DIM = mood ? 0.36 : 1, G = new THREE.Group(), R = mulberry(7), rnd = (a, b) => a + R() * (b - a);
   // ---- 建築 ----
   const M = { concrete: lit(new THREE.MeshBasicMaterial({ map: shellT, color: 0x7c818c }), 1.9 * DIM), wall: lit(new THREE.MeshBasicMaterial({ map: shellT }), 2.0 * DIM), roof: lit(new THREE.MeshBasicMaterial({ map: shellT, color: 0x565c68 }), 2.4 * DIM),
@@ -96,8 +100,8 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
   // ---- 燈的光暈 ----
   const glow = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(0.25, 'rgba(225,238,255,.22)'); g.addColorStop(1, 'rgba(200,220,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(cv); })();
   const gp = new THREE.BufferGeometry(); gp.setAttribute('position', new THREE.Float32BufferAttribute(D.LX.flatMap(x => D.LZ.flatMap(z => [x, 10.2, z])), 3)); const gl = new THREE.Points(gp, noOutline(new THREE.PointsMaterial({ map: glow, size: 4.2, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); G.add(gl);
-  // ---- 大螢幕：沿用原本的計分內容，掛到新牆上 ----
-  const scr = arena.group.children.find(o => o.geometry && o.geometry.parameters && o.geometry.parameters.width === 5.2), sOld = scr.position.clone(), fr = new THREE.Mesh(new THREE.BoxGeometry(5.7, 3.1, 0.25), frameM); fr.position.set(0, 7.0, -D.ZF + 0.3); G.add(fr);
+  // ---- 大記分板（board.js）----
+  const sb = makeBoard(globalThis.__sb || 1); scene.add(sb.g); arena.onScore = sb.set;
   const bgFog = [scene.fog.near, scene.fog.far]; scene.add(G); both.add(matP);
   // ---- 戶外 ----
   const OUT = { // 每個場景：地面貼圖、顏色、幾公尺一張、光影圖放大、看台亮度、座椅顏色、觀眾色調、大螢幕旁的燈
@@ -106,8 +110,8 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     city: { tex: 'concrete_pavers.jpg', rep: 2.6, ground: 0x8c93a8, sat: 0.8, gain: 2.0, pk: 1.25, lo: 0, stand: 0x8f97aa, sg: 1.0, seat: 0x3c4f86, seatK: 0.52, tint: [0.92, 0.95, 1.08], env: 0.6, lamp: 0xffffff, glow: 1 },
   }, outs = {}; let outGeo = null, want = null;
   async function loadOut(key) {
-    const C = OUT[key]; outGeo ||= Promise.all([new GLTFLoader().loadAsync(base + 'out1.glb'), fetch(base + 'out1.json').then(r => r.json())]);
-    const [[g0, E], sT, fT, frT, alT, grT] = await Promise.all([outGeo, tex(key + '_shell1.jpg'), tex(key + '_floor1.jpg'), tex(key + '_front1.webp', 1), tex(key + '_all1.webp', 1), tex(C.tex, 1)]);
+    const C = OUT[key]; outGeo ||= Promise.all([gltf('out1.glb', 'out'), json('out1.json', 'out')]);
+    const [[g0, E], sT, fT, frT, alT, grT] = await Promise.all([outGeo, tex(key + '_shell1.jpg', 0, key), tex(key + '_floor1.jpg', 0, key), tex(key + '_front1.webp', 1, key), tex(key + '_all1.webp', 1, key), tex(C.tex, 1, key)]);
     sT.flipY = false; const O = new THREE.Group(), sm = lit(new THREE.MeshBasicMaterial({ map: sT, color: C.stand, fog: false }), C.sg), lampM = noOutline(new THREE.MeshBasicMaterial({ color: C.lamp, fog: false })), metM = noOutline(new THREE.MeshLambertMaterial({ color: 0x5a626e, fog: false })), g = g0.scene.clone(true);
     g.traverse(o => { if (o.isMesh) o.material = o.material.name.startsWith('concrete') ? sm : o.material.name.startsWith('lamp') ? lampM : metM; }); O.add(g);
     const sky = (t, lo0, lo1, la0, la1, R, n) => { const d = Math.PI / 180, q = new THREE.SphereGeometry(R, n, n >> 1, (270 + lo0) * d, (lo1 - lo0) * d, (90 - la1) * d, (la1 - la0) * d); q.scale(-1, 1, 1); const m = new THREE.Mesh(q, noOutline(new THREE.MeshBasicMaterial({ map: t, fog: false, depthWrite: false, toneMapped: false })));
@@ -127,15 +131,13 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
   const set0 = arena.setTheme, upd0 = arena.update, vis0 = arena.setCrowdVisible;
   function apply(T) {
     const key = T.out ? arena.theme : null, o = key && outs[key], on = !T.out; want = key; if (key && !o && OUT[key]) loadOut(key).then(() => { if (want === key) apply(T); }).catch(e => { console.warn('戶外場景載入失敗，用原本的', e); delete OUT[key]; });
-    for (const k in outs) outs[k].O.visible = k === key; G.visible = on; arena.group.visible = !on && !o; both.visible = on || !!o; arena.court2 = both.visible; court.material = both.visible ? courtM : courtOld; fr.visible = on;
+    for (const k in outs) outs[k].O.visible = k === key; G.visible = on; arena.group.visible = !on && !o; both.visible = on || !!o; arena.court2 = both.visible; court.material = both.visible ? courtM : courtOld; sb.g.visible = both.visible; sb.rods.visible = sb.halo.visible = on;
     scene.fog.near = both.visible ? 26 : bgFog[0]; scene.fog.far = both.visible ? 90 : bgFog[1]; if (o) { scene.fog.near = 60; scene.fog.far = 200; } UF[1].value = scene.fog.near; UF[2].value = scene.fog.far;
-    if (both.visible) { courtM.color.set(T.court); matM.color.set(T.mat); scene.add(scr); PU.uPool.value = o ? o.fT : POOL0[0]; PU.uPm.value.set(...(o ? [20, 40, 22, 49] : POOL0[1])); PU.uPk.value = o ? o.C.pk : 1; for (const m of [courtM, matM]) { m.envMap = o ? o.env2 : env; m.envMapIntensity = o ? o.C.env : 0.85; } }
-    if (on) { scr.position.set(0, 7.0, -D.ZF + 0.44); M.wall.color.set(T.wall).multiplyScalar(1.25); M.roof.color.set(T.ceil).multiplyScalar(1.3); seatM.color.set(T.seat[1]).multiplyScalar(0.8); const bg = new THREE.Color(T.bg).multiplyScalar(0.35); scene.background.copy(bg); scene.fog.color.copy(bg); if (T.floor) wood.color.set(T.floor).multiplyScalar(2.2); else wood.color.set(0xd9c0a0); M.lamp.color.set(T.lamp); }
-    else if (o) { scr.position.set(0, 6.35, -o.E.ZF + 0.5); o.O.add(fr); fr.visible = true; fr.position.set(0, 6.35, -o.E.ZF + 0.36); }
-    else { arena.group.add(scr); scr.position.copy(sOld); }
-    if (on) { G.add(fr); fr.position.set(0, 7.0, -D.ZF + 0.3); } }
+    if (both.visible) { courtM.color.set(T.court); matM.color.set(T.mat); PU.uPool.value = o ? o.fT : POOL0[0]; PU.uPm.value.set(...(o ? [20, 40, 22, 49] : POOL0[1])); PU.uPk.value = o ? o.C.pk : 1; for (const m of [courtM, matM]) { m.envMap = o ? o.env2 : env; m.envMapIntensity = o ? o.C.env : 0.85; } }
+    if (on) { sb.g.position.set(0, 7.0, -D.ZF + 0.5); M.wall.color.set(T.wall).multiplyScalar(1.25); M.roof.color.set(T.ceil).multiplyScalar(1.3); seatM.color.set(T.seat[1]).multiplyScalar(0.8); const bg = new THREE.Color(T.bg).multiplyScalar(0.35); scene.background.copy(bg); scene.fog.color.copy(bg); if (T.floor) wood.color.set(T.floor).multiplyScalar(2.2); else wood.color.set(0xd9c0a0); M.lamp.color.set(T.lamp); }
+    else if (o) sb.g.position.set(0, 6.45, -o.E.ZF + 0.62); }
   arena.setTheme = k => { const T = set0(k); apply(T); return T; };
-  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; L1.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
+  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; sb.tick(t); L1.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
   arena.setCrowdVisible = v => { vis0(v); for (const c of crowds) c.visible = v; };
   apply(theme); arena.v2 = { G, seats: inS.seats, people: inS.people, outs }; return arena.v2;
 }

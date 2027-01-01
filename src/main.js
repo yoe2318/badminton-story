@@ -1,26 +1,26 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1500';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1500';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1500';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1500';
-import * as DYE from './dye.js?v=1500';
-import * as ACCS from './acc.js?v=1500';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1500';
-import { buildArena } from './arena.js?v=1500';
-import * as GD from './guard.js?v=1500';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1500';
-import * as TN from './tourney.js?v=1500';
-import { drawBracket, matchAt } from './bracket.js?v=1500';
-import * as GR from './growth.js?v=1500';
-import * as CR from './career.js?v=1500';
-import * as AC from './achieve.js?v=1500';
-import * as SH from './shop.js?v=1500';
-import * as SK from './skill.js?v=1500';
-import * as DY from './daily.js?v=1500';
-import * as N from './net.js?v=1500';
-import * as NL from './netload.js?v=1500';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1500';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1501';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1501';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1501';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1501';
+import * as DYE from './dye.js?v=1501';
+import * as ACCS from './acc.js?v=1501';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1501';
+import { buildArena } from './arena.js?v=1501';
+import * as GD from './guard.js?v=1501';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1501';
+import * as TN from './tourney.js?v=1501';
+import { drawBracket, matchAt } from './bracket.js?v=1501';
+import * as GR from './growth.js?v=1501';
+import * as CR from './career.js?v=1501';
+import * as AC from './achieve.js?v=1501';
+import * as SH from './shop.js?v=1501';
+import * as SK from './skill.js?v=1501';
+import * as DY from './daily.js?v=1501';
+import * as N from './net.js?v=1501';
+import * as NL from './netload.js?v=1501';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1501';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -168,9 +168,9 @@ scene.add(sun);
   const tape = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.075, 0.012), noOutline(new THREE.MeshBasicMaterial({ color: 0xffffff })));
   tape.position.set(0, NET_H - 0.02, 0); scene.add(tape);
 })();
-const arena = buildArena(scene, toon);
+const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1500').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1501').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme(SH.equipped(shop, career, 'bg').theme);
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -2259,7 +2259,7 @@ function updateScore() {
   $('#s0').textContent = scores[0]; $('#s1').textContent = scores[1];
   { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() && !online() ? '電腦隊' : foeName(); } }
   $('#d0').classList.toggle('on', server === 0); $('#d1').classList.toggle('on', server === 1);
-  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evLabel() ? evLabel() + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`));
+  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evLabel() ? evLabel() + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`), { names: dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], s: [...scores], games: [...games], n: settings.games, server, target: settings.target, label: evLabel() || '' });
   $('#target').textContent = `${evLabel() ? evLabel() + '・' : ''}${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
   staminaUI();
 }

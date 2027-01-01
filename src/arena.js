@@ -133,7 +133,9 @@ export function buildArena(scene, toon) {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), m); p.position.set(x, 5.4, -16.9); group.add(p);
   };
   banner('加油！', '#c2410c', -6.4); banner('羽球物語', '#1e5aa8', 6.4);
-  function setScore(names, s0, s1, extra) {
+  let onScore = null, lastInfo = null; // onScore：新場館的記分板（board.js）
+  function setScore(names, s0, s1, extra, info) {
+    lastInfo = info || lastInfo; if (onScore && info) onScore(info);
     const c = sbCv.getContext('2d');
     c.fillStyle = '#0b0f16'; c.fillRect(0, 0, 512, 256);
     c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -229,7 +231,7 @@ export function buildArena(scene, toon) {
   }
 
   return {
-    group, setScore, setTheme, get theme() { return themeKey; },
+    group, setScore, setTheme, set onScore(f) { onScore = f; if (f && lastInfo) f(lastInfo); }, get theme() { return themeKey; },
     setCrowdVisible(v) { bodies.visible = heads.visible = v; },
     update(t, cheer) { placePeople(t, cheer); },
   };
