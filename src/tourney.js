@@ -14,7 +14,7 @@ const NAMES_F = ['小澄', '千夏', '沙羅', '美緒', '日和', '紗月', '�
 export const EVENTS = ['男單', '女單', '男雙', '女雙', '混雙'];
 export const isDbl = T => T.event >= 2;
 export const shortName = p => (p.names ? p.names.map(n => n[0]).join('・') : p.name); // 對戰圖後面幾輪格子小：雙打每人取第一個字
-export const PERS_NAME = ['', '全能型', '進攻型', '防守型', '網前型', '花招型'];
+export const PERS_NAME = ['', '全能型', '進攻型', '防守型', '網前型', '花招型', '控制型'];
 export const roundName = left => (left === 2 ? '決賽' : left === 4 ? '四強' : left === 8 ? '八強' : `${left} 強`);
 
 const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
