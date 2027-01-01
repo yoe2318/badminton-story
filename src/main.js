@@ -3505,14 +3505,22 @@ function preview(k) {
   if (k === 'spd') { me.st = { gale: 1 }; me.spdK = spdK(me); me.fw = planRecover(me, { x: 1.9, z: 1.9 }, simT + 0.35, false, undefined, 0.75); shuttle.p = { x: 1.9, y: 0.6, z: 1.2 }; }
   skUI(true);
 }
-const showBack = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), noOutline(new THREE.MeshBasicMaterial({ color: 0x6a7f9c, fog: false }))); showBack.position.set(0, 1.5, 5.3); showBack.visible = false; scene.add(showBack); // 試看球拍的素色背板
-let showRk = null, rkView = 0; // 試看球拍：拿一支在鏡頭前面轉；rkView＝0 只看球拍、1 角色拿在手上（2027-01-02 使用者要求；記住上次選的）
+// 試看球拍的背板：漸層（中間亮、四周暗），大小剛好蓋滿畫面；[中間, 四周]
+const RK_BG = { iv1: ['#faf7f0', '#e6dfd0'], iv2: ['#f3eee3', '#d6ccb9'], iv3: ['#ece5d6', '#c4b79f'] };
+const showBack = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), noOutline(new THREE.MeshBasicMaterial({ fog: false, toneMapped: false }))); showBack.visible = false; scene.add(showBack);
+function rkPaint(id) {
+  const [a, b] = RK_BG[id], cv = document.createElement('canvas'); cv.width = 256; cv.height = 512; const c = cv.getContext('2d'); c.scale(1, 2); const g = c.createRadialGradient(128, 104, 10, 128, 120, 190); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.fillRect(0, 0, 256, 256);
+  const m = showBack.material; if (m.map) m.map.dispose(); m.map = new THREE.CanvasTexture(cv); m.map.colorSpace = THREE.SRGBColorSpace; m.needsUpdate = true;
+}
+rkPaint('iv2'); window.__rkPaint = rkPaint;
+let showRk = null, showSh = null, rkView = 0; // 試看球拍：拿一支在鏡頭前面轉；rkView＝0 只看球拍、1 角色拿在手上（2027-01-02 使用者要求；記住上次選的）
 function rkMode(v) {
   rkView = v && me.rig ? 1 : 0; rkDrag = null; const P = skPrev; P.heroYaw ??= hero.yaw; if (rkView) hero.yaw = -0.4; // 一開始拍面正對鏡頭；結束時還原「球員」頁的角度
-  showRk.visible = showBack.visible = !rkView; if (me.rig) me.rig.root.visible = !!rkView;
+  showRk.visible = showSh.visible = showBack.visible = !rkView; if (me.rig) me.rig.root.visible = !!rkView;
   const H = frame.clientHeight || 800, [lo, tall, z] = rkView ? [0, 2.14, 4.2] : [0.78, 1.24, 5.9], h = tall * H / (H - 206), d = h / (2 * Math.tan(camera.fov * Math.PI / 360)), y = lo + h / 2 - 150 / H * h; // 上面 56、下面 150 像素留給名稱和按鈕，中間剛好放得下整個人／整支拍
   P.cam = { pos: [0, y, z + d], at: [0, y, z] };
-  prevCover.querySelectorAll('[data-rk]').forEach(b => { b.classList.toggle('on', +b.dataset.rk === rkView); b.setAttribute('aria-pressed', String(+b.dataset.rk === rkView)); });
+  { const q = h * (d + 0.6) / d * 1.03; showBack.position.set(0, y, 5.3); showBack.scale.set(q * camera.aspect, q, 1); }
+  prevCover.classList.toggle('lite', !rkView); prevCover.querySelectorAll('[data-rk]').forEach(b => { b.classList.toggle('on', +b.dataset.rk === rkView); b.setAttribute('aria-pressed', String(+b.dataset.rk === rkView)); });
 }
 const rkHold = () => !!(skPrev && showRk && rkView && me.rig);
 function rkStage() { // 拿在手上：畫之前把別人和球藏起來，畫完放回去
@@ -3523,7 +3531,9 @@ function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效�
   preview('shop'); prevCover.querySelector('span').textContent = `${SH.KINDS.find(k => k[0] === it.kind)[1]}・${it.t}　點一下回商店`;
   if (['racket', 'paint', 'face'].includes(it.kind)) {
     const L = SH.look(shop, career), col = it.kind === 'racket' ? it.col : it.kind === 'paint' ? it.col || SH.equipped(shop, career, 'racket').col : L.col, face = it.kind === 'face' ? it.col : L.face;
-    showRk = new THREE.Group(); const r = makeRacket(col, face); r.position.y = -0.4; showRk.add(r); showRk.scale.setScalar(1.7); showRk.position.set(0, 1.5, 5.9); showRk.rotation.z = -0.35; scene.add(showRk);
+    showRk = new THREE.Group(); const r = makeRacket(col, face); r.position.y = -0.4; r.traverse(o => { if (o.isLine && o.material.color.getHSL({}).l > 0.7) { o.material.color.multiplyScalar(0.42); o.material.opacity = 0.85; } }); showRk.add(r); /* 淺色拍線在米白底上會不見，只在這裡壓深一點 */ showRk.scale.setScalar(1.7); showRk.position.set(0, 1.5, 5.9); showRk.rotation.z = -0.35; scene.add(showRk);
+    showSh = new THREE.Group(); const q = makeRacket(col, face); q.position.y = -0.4; q.traverse(o => { if (o.material) o.material = o.isLine ? new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.1, depthWrite: false }) : noOutline(new THREE.MeshBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false })); }); // 影子：白色的拍框、拍線在米白底上也看得清楚
+    showSh.add(q); showSh.scale.setScalar(1.7); showSh.position.set(0.035, 1.47, 5.78); showSh.rotation.z = -0.35; scene.add(showSh);
     if (me.rig) me.rig.setRacket(makeRacket(col, face));
   }
   prevCover.classList.toggle('rk', !!showRk); prevCover.querySelector('.rkbar').hidden = !showRk; if (showRk) prevCover.querySelector('span').textContent = `${SH.KINDS.find(k => k[0] === it.kind)[1]}・${it.t}`;
@@ -3535,7 +3545,7 @@ function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效�
 function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
   const P = skPrev; moveActors();
   if (P.k === 'shop') {
-    if (showRk) { showRk.rotation.y = P.yaw ?? Math.sin((simT - P.t0) * 1.6) * 1.0; return; }
+    if (showRk) { showSh.rotation.y = showRk.rotation.y = P.yaw ?? Math.sin((simT - P.t0) * 1.6) * 1.0; return; }
     if (P.it.kind === 'trail') { const T = P.out.pts.length * DT + 0.5, t = (simT - P.t0) % T, n = Math.round(t / DT), a = P.out.pts[Math.min(n, P.out.pts.length - 1)], b = P.out.pts[Math.min(n + 1, P.out.pts.length - 1)]; if (t < DT * 1.5) { trailHist.length = 0; me.swingT = simT; me.swingKind = 'over'; me.contactP = { ...P.A }; } trail.material.color.set(P.it.col); shuttle.p = { x: a.x, y: Math.max(0.02, a.y), z: a.z }; shuttle.v = { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT || -1, z: (b.z - a.z) / DT }; return; }
     if (P.it.kind !== 'land') return;
     const t = simT - P.t0 - 0.4, n = Math.floor(t / 1.35), u = t - n * 1.35, x = [0, -1.1, 1.1][n % 3] || 0, z = -3.2 - 0.5 * (n % 2);
@@ -3560,7 +3570,7 @@ function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw 
 function prevEnd() {
   if (!skPrev) return;
   if (skPrev.heroYaw !== undefined) hero.yaw = skPrev.heroYaw;
-  skPrev = null; if (showRk) { scene.remove(showRk); showRk = null; showBack.visible = false; rkDrag = null; prevCover.classList.remove('rk'); prevCover.querySelector('.rkbar').hidden = true; if (me.rig) { me.rig.root.visible = true; me.rig.setRacket(rackOf(me)); } } prevCover.querySelector('span').textContent = '點一下結束'; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
+  skPrev = null; if (showRk) { scene.remove(showRk, showSh); showRk = showSh = null; showBack.visible = false; rkDrag = null; prevCover.classList.remove('rk'); prevCover.querySelector('.rkbar').hidden = true; if (me.rig) { me.rig.root.visible = true; me.rig.setRacket(rackOf(me)); } } prevCover.querySelector('span').textContent = '點一下結束'; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
   for (const a of actors) a.swingT = -9;
   restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
