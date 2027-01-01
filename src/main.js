@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14836';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14836';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14836';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14836';
-import * as DYE from './dye.js?v=14836';
-import * as ACCS from './acc.js?v=14836';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14836';
-import { buildArena } from './arena.js?v=14836';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14836';
-import * as TN from './tourney.js?v=14836';
-import { drawBracket, matchAt } from './bracket.js?v=14836';
-import * as GR from './growth.js?v=14836';
-import * as CR from './career.js?v=14836';
-import * as AC from './achieve.js?v=14836';
-import * as SH from './shop.js?v=14836';
-import * as SK from './skill.js?v=14836';
-import * as DY from './daily.js?v=14836';
-import * as N from './net.js?v=14836';
-import * as NL from './netload.js?v=14836';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14836';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14837';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14837';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14837';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14837';
+import * as DYE from './dye.js?v=14837';
+import * as ACCS from './acc.js?v=14837';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14837';
+import { buildArena } from './arena.js?v=14837';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14837';
+import * as TN from './tourney.js?v=14837';
+import { drawBracket, matchAt } from './bracket.js?v=14837';
+import * as GR from './growth.js?v=14837';
+import * as CR from './career.js?v=14837';
+import * as AC from './achieve.js?v=14837';
+import * as SH from './shop.js?v=14837';
+import * as SK from './skill.js?v=14837';
+import * as DY from './daily.js?v=14837';
+import * as N from './net.js?v=14837';
+import * as NL from './netload.js?v=14837';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14837';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -889,6 +889,9 @@ function hit(a, key, o) {
   if (smL) { // 全力殺一定會飛很遠才過得了網，所以以前瞄多近都落在同一條線。要落得近就收力、球比較陡（跟真人一樣），收到剛好落在瞄的地方
     let v = sp2.speed[0] + (sp2.speed[1] - sp2.speed[0]) * clamp(power, 0, 1);
     for (let i = 0; i < 40 && Math.abs(res.sim.land.z) > depth + 0.1 && v > 20; i++) { v *= 0.96; res = planShot({ ...shuttle.p }, tx, -a.side * depth, { ...sp2, speed: [v, v], step: 0.12 }, 0); }
+    if (!auto(a) && !lesson && !O36()) { // 玩家殺球：滑得快＝殺得快（2027-01-01）。以前收力收到剛好落在瞄的地方，快滑、慢滑最後都一樣快。落點不變，慢滑就是比較軟、比較好接的殺球
+      const f = clamp(((o.power ?? 0.75) - 0.55) / 0.45, 0, 1); v *= 1 - 0.3 * (1 - f) ** 1.5; res = planShot({ ...shuttle.p }, tx, -a.side * depth, { ...sp2, speed: [v, v], step: 0.12 }, 0);
+    }
   }
   if (!o.net && !smL && gTec < 0 && spec.big && key !== 'kill') res = planShot({ ...shuttle.p }, tx, -a.side * Math.min(6.2, Math.abs(res.sim.land.z) - 0.25 * gTec), sp2, clamp(power, 0, 1)); // 技巧低：比標準深一點（不夠陡）
   if (!o.net && spec.mode === 'speed' && auto(a) && !lesson) { // 電腦的攻擊球：算出來會出界就收力、收角度再打（越強越懂得控制；弱的常常照樣打出去）
@@ -960,7 +963,7 @@ function hit(a, key, o) {
   const kind0 = a.swingKind, fresh = Math.abs(simT - (a.swingT ?? -9)) < 0.12;
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (!v88() && !spec.serve && fresh && (kind0 === 'over' || kind0 === 'rth') && shuttle.p.y >= (key === 'jumpsmash' ? 1.5 : 1.85) && shuttle.p.y < 2.2 ? kind0 : null) || /* 已經在做頭頂揮拍，擊球那一刻不要改成側身平抽（跳殺的收拍、腿、落地會整個斷掉） */ (spec.serve ? (!svOld() && phase === 'serve' ? svKind(a) : key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
   a.lastKey = key;
-  if (window.__hitLog) window.__hitLog.push({ lz: res.sim.land ? +Math.abs(res.sim.land.z).toFixed(2) : null, v: Math.hypot(res.v.x, res.v.y, res.v.z) * 3.6, top: res.sim.pts ? Math.max(...res.sim.pts.map(q => q.y)) : 0, g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow(), kind: a.swingKind, x: +(shuttle.p.x * a.side).toFixed(2), px: +(a.pos.x * a.side).toFixed(2), lat: +relOf(a, shuttle.p).lat.toFixed(2), y: +shuttle.p.y.toFixed(2), me: a === me }); // 測試用：混雙誰在前場打
+  if (window.__hitLog) window.__hitLog.push({ len: o.lenN, pw: o.power, lz: res.sim.land ? +Math.abs(res.sim.land.z).toFixed(2) : null, v: Math.hypot(res.v.x, res.v.y, res.v.z) * 3.6, top: res.sim.pts ? Math.max(...res.sim.pts.map(q => q.y)) : 0, g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow(), kind: a.swingKind, x: +(shuttle.p.x * a.side).toFixed(2), px: +(a.pos.x * a.side).toFixed(2), lat: +relOf(a, shuttle.p).lat.toFixed(2), y: +shuttle.p.y.toFixed(2), me: a === me }); // 測試用：混雙誰在前場打
   if (!ATTACK_KEYS.has(key) && !(key === 'kill' && !o.fancy && shuttle.p.y > 2.3 && !O18()) /* 跳起來撲高球：打到那一刻不要瞬間掉回地上 */ && !(rearScissor(shuttle.p) && ['clear', 'aclear', 'fastdrop', 'slowdrop', 'slicedrop'].includes(key))) a.jumpH = 0; // 不是殺球就不跳（後場頭頂球的小跳例外）
   a.lunge = !spec.serve && shuttle.p.y < 2.2 && Math.hypot(shuttle.p.x - a.pos.x, shuttle.p.z - a.pos.z) > 0.8;
   a.lungeAt = relOf(a, shuttle.p);
@@ -1194,6 +1197,7 @@ function aiPreChoose(a) {
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
 }
 // 電腦也照「長短＝距離、快慢＝速度」打（2027-01-01 使用者同意）：對手退在後場就短殺、站前面就殺深；對手在前面就打又平又快的高遠，自己被拉開就打又高又慢的爭取回位。會不會看情況照級數
+const O36 = () => !!globalThis.__v14836; // 測試用：1.48.37 之前
 const O35 = a => O34() || !!globalThis.__v14835 || globalThis.__ai35old === a.side; // 測試用：1.48.36 之前（__ai35old＝只有那一邊用舊的）
 function aiSwipe(a, t, D, far) {
   if (lesson || O35(a)) return null;
@@ -1373,7 +1377,7 @@ function planOver(k0, early) {
 function tryEarly(pts) {
   if (v87() || hiOld() || settings.demo || drill || phase !== 'rally' || pending || simT < me.coolUntil || pts.length < 3) return;
   const H = swipeCv.clientHeight, g = analyze(pts, swipeCv.getBoundingClientRect()), last = pts[pts.length - 1], p2 = pts[pts.length - 3];
-  if (g.type !== 'swipe' || g.dir !== 'up' || g.lenN < 0.07 || last.y > p2.y || !H) return;
+  if (g.type !== 'swipe' || g.dir !== 'up' || (g.rawL ?? g.lenN) < 0.07 || last.y > p2.y || !H) return;
   if (shuttle.held || shuttle.lastHitter === me || !shuttle.lastHitter || shuttle.lastHitter.side === me.side || shuttle.p.z <= 0.02 || shuttle.netFault || shuttle.p.y < 2.2) return;
   const f = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.7).pts, a = ptAt(f, 0.1), b = ptAt(f, 0.2), c = ptAt(f, g.crouch ? 0.18 : 0.1);
   if (a.y < 2.2 || a.vy >= 0 || b.y > TOP + (g.crouch ? 0.4 : 0) || !['over', 'rth', 'bover'].includes(strokeOf(me, a))) return; // 太低的、還太高的：等手指放開照原本的方式判斷
@@ -2541,6 +2545,7 @@ const SET_GROUPS = `
   <div class="row"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>慢動作<small>整場都放慢一半，練習用</small></span><div class="seg" data-k="slow"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>絕招發動<small>能力練到 20 點覺醒；手按＝按右邊的圓鈕</small></span><div class="seg" data-k="skMode"><button data-v="0">自動</button><button data-v="1">手按</button></div></div>
+  <div class="row"><span>滑動校正<small>照你的手調整：短滑、長滑、慢滑、快滑</small></span><button class="onbre" data-cal="1">校正</button></div>
   <div class="row"><span>新手引導<small>重新設定一次操作、試滑手勢</small></span><button class="onbre" data-onb="1">重新跑一次</button></div>
 </details>
 <details><summary><span>畫面</span><span class="val v-view"></span></summary>
@@ -2554,6 +2559,60 @@ const SET_GROUPS = `
   <div class="row"><span>震動<small>自己擊球時手機震一下（Android）</small></span><div class="seg" data-k="vib"><button data-v="0">關</button><button data-v="1">開</button></div></div>
 </details>`;
 document.querySelectorAll('.setgroups').forEach(el => { el.innerHTML = SET_GROUPS; });
+// ---------- 滑動校正（2027-01-01）：照每個人的手，量短滑、長滑、慢滑、快滑 ----------
+let swCal = null; try { swCal = JSON.parse(localStorage.getItem('bm-swcal') || 'null'); } catch (e) {} // 跟手機大小、拿法有關，只存這支手機，不跟著帳號走
+setCal(swCal); if (!calOk(swCal)) swCal = null;
+const CAL_STEPS = [['a', '短短滑', '放小一點、收力時你會滑多短？就滑那麼短。'], ['b', '長長滑', '想打到底線時，滑你覺得最順、最長的那一下。不用滑到頂。'], ['s', '慢慢滑', '長度隨意，照你想打「又高又慢」的感覺慢慢滑。'], ['f', '快快滑', '長度隨意，照你想打「又平又快」的感覺甩過去。']];
+const calEl = document.createElement('div'); calEl.id = 'swcal'; calEl.className = 'overlay hidden'; $('#help').after(calEl);
+{ const st = document.createElement('style'); st.textContent = `
+  #swcal { display:flex; flex-direction:column; gap:8px; overflow:hidden; z-index:9; padding-bottom:calc(16px + env(safe-area-inset-bottom)); } #swcal.hidden { display:none; }
+  #swcal .ctop { display:flex; align-items:center; justify-content:space-between; } #swcal .ctop b { font-size:20px; color:var(--ink); } #swcal p { margin:0; font-size:15px; min-height:48px; }
+  #calpad { position:relative; flex:1; min-height:240px; border:1px solid var(--line); border-radius:16px; background:var(--panel); touch-action:none; user-select:none; -webkit-user-select:none; overflow:hidden; } #calpad canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+  #calpad .cmid { position:absolute; left:0; right:0; top:16px; text-align:center; font-size:15px; color:var(--dim); pointer-events:none; padding:0 14px; } #calpad .cnum { display:block; font-size:34px; font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums; }
+  .cbar { display:grid; grid-template-columns:44px 1fr 64px; align-items:center; gap:10px; font-size:15px; } .cbar i { display:block; height:12px; border-radius:6px; background:var(--line); overflow:hidden; } .cbar i u { display:block; height:100%; width:0; background:var(--accent); } .cbar em { font-style:normal; font-weight:700; text-align:right; }
+  #swcal .cbtn { display:flex; gap:8px; } #swcal .cbtn .btn { flex:1; margin:4px 0 0; } #swcal .cbtn .btn:not(.main) { background:var(--panel); color:var(--ink); border:1px solid var(--line); box-shadow:none; font-weight:600; }`; document.head.appendChild(st); }
+const calS = { step: 0, got: [], v: {}, msg: '', last: null };
+const calMed = A => [...A].sort((x, y) => x - y)[A.length >> 1];
+function calShow() {
+  const n = calS.step, done = n >= CAL_STEPS.length, S = CAL_STEPS[n];
+  calEl.innerHTML = `<div class="ctop"><b>滑動校正</b><button class="onbre" data-c="x">關閉</button></div>
+    ${done ? `<p>校正好了。在下面試滑看看：<b>長短＝打多遠，快慢＝球多快</b>。</p>` : `<div class="odots">${CAL_STEPS.map((_, i) => `<i class="${i === n ? 'on' : i < n ? 'done' : ''}"></i>`).join('')}</div><p><b>${S[1]}，往上滑 3 次。</b>${S[2]}</p>`}
+    <div id="calpad"><canvas></canvas><div class="cmid">${calS.msg ? `${calS.msg}` : done ? '在這裡試滑' : '在這裡滑'}${done ? '' : `<span class="cnum">${calS.got.length} / 3</span>`}</div></div>
+    ${done ? `<div class="cbar"><span>距離</span><i><u id="cbl"></u></i><em id="cbt">–</em></div><div class="cbar"><span>速度</span><i><u id="cbv"></u></i><em id="cbw">–</em></div>` : ''}
+    <div class="cbtn">${done ? '<button class="btn" data-c="off">恢復預設</button><button class="btn" data-c="re">重新校正</button><button class="btn main" data-c="x">完成</button>' : n || calS.got.length ? '<button class="btn" data-c="re">從頭來</button>' : ''}</div>`;
+  if (done && calS.last) calBars(calS.last);
+}
+function calBars(g) { const l = clamp((calLen(g.lenN) - 0.09) / 0.27, 0, 1), v = clamp(calSpd(g.speedN) / 4, 0, 1); $('#cbl').style.width = `${Math.round(l * 100)}%`; $('#cbv').style.width = `${Math.round(v * 100)}%`; $('#cbt').textContent = l < 0.33 ? '近' : l < 0.7 ? '中' : '遠'; $('#cbw').textContent = v < 0.35 ? '慢' : v < 0.7 ? '中' : '快'; }
+function calOpen() { Object.assign(calS, { step: swCal ? 4 : 0, got: [], v: {}, msg: '', last: null }); calEl.classList.remove('hidden'); calShow(); }
+function calSave(c) { swCal = c; setCal(c); if (!SBX) try { c ? localStorage.setItem('bm-swcal', JSON.stringify(c)) : localStorage.removeItem('bm-swcal'); } catch (e) {} calRow(); }
+function calRow() { document.querySelectorAll('[data-cal]').forEach(b => { const t = b.classList.contains('item') ? b.querySelector('.val') : b; t.textContent = swCal ? '已校正 ›' : '校正 ›'; }); }
+function calSwipe(pts) {
+  const g = analyzeRaw(pts, swipeCv.getBoundingClientRect()); calS.msg = '';
+  if (calS.step >= 4) { if (g.type === 'swipe') { calS.last = g; calBars(g); } return; }
+  if (g.type !== 'swipe') calS.msg = '太短了，像點一下。再滑一次';
+  else if (g.dir !== 'up') calS.msg = '這裡請往上滑';
+  else {
+    const k = CAL_STEPS[calS.step][0]; calS.got.push(k === 'a' || k === 'b' ? g.lenN : g.speedN);
+    if (calS.got.length >= 3) {
+      const m = calS.v[k] = calMed(calS.got), V = calS.v; calS.got = [];
+      if (k === 'b' && m < Math.max(V.a * 1.5, V.a + 0.06)) calS.msg = '跟短滑差不多長，再滑長一點';
+      else if (k === 'f' && m < V.s * 1.5) calS.msg = '跟慢滑差不多快，再甩快一點';
+      else if (++calS.step === 4) calSave({ a: V.a, b: V.b, s: V.s, f: V.f });
+    }
+  }
+  calShow();
+}
+{ let pts = null, id = null;
+  const P = e => ({ x: e.clientX, y: e.clientY, t: e.timeStamp }), draw = () => { const c = calEl.querySelector('canvas'); if (!c || !pts) return; const r = c.getBoundingClientRect(); if (c.width !== Math.round(r.width) || c.height !== Math.round(r.height)) { c.width = Math.round(r.width); c.height = Math.round(r.height); } const x = c.getContext('2d'); x.clearRect(0, 0, c.width, c.height); x.strokeStyle = '#2f8fe8'; x.lineWidth = 6; x.lineCap = x.lineJoin = 'round'; x.beginPath(); pts.forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](p.x - r.left, p.y - r.top)); x.stroke(); };
+  calEl.addEventListener('pointerdown', e => { const pad = e.target.closest('#calpad'); if (!pad || id !== null) return; id = e.pointerId; try { pad.setPointerCapture(id); } catch (x) {} pts = [P(e)]; e.preventDefault(); });
+  calEl.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const L = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const c of L.length ? L : [e]) pts.push({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp }); draw(); });
+  calEl.addEventListener('pointerup', e => { if (e.pointerId !== id) return; pts.push(P(e)); const q = pts; id = pts = null; calSwipe(q); });
+  calEl.addEventListener('pointercancel', e => { if (e.pointerId === id) id = pts = null; });
+  calEl.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === 'x') { calEl.classList.add('hidden'); return; } if (c === 'off') { calSave(null); calEl.classList.add('hidden'); return; } Object.assign(calS, { step: 0, got: [], v: {}, msg: '', last: null }); calShow(); });
+}
+document.querySelector('.tab[data-tab="practice"] .ptwo').insertAdjacentHTML('afterend', '<div class="list" style="margin-top:10px"><button class="item" data-cal="1"><span>滑動校正<small>怎麼滑都差不多？照你的手調整長短和快慢</small></span><span class="val"></span></button></div>');
+document.addEventListener('click', e => { if (e.target.closest('[data-cal]')) calOpen(); }); calRow();
+window.__cal = { set: calSave, get v() { return swCal; }, open: calOpen };
 const lvText = k => `${settings[k]}・${LV_NAME(settings[k])}`;
 const ADJ_ROWS = [['oSpd', '跑速'], ['oRea', '反應'], ['oSta', '穩定', '完美擊球多、勉強擊球少'], ['oAcc', '落點', '準度、會不會打你的空檔和反手'], ['oAtk', '進攻', '多殺球或多拉高遠']];
 document.querySelectorAll('.adjrows').forEach(el => { el.innerHTML = ADJ_ROWS.map(([k, t, d]) => `<div class="row"><span>${t}${d ? `<small>${d}</small>` : ''}</span><div class="seg" data-k="${k}"><button data-v="-1">弱</button><button data-v="0">標準</button><button data-v="1">強</button></div></div>`).join(''); });

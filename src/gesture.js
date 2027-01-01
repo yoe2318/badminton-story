@@ -83,7 +83,23 @@ function sideAim(pts, i0, i1, fwdLen, rect, ahead) {
   return { aimX: s * clamp(Math.max(ang, reach), 0, 1), aimA: old };
 }
 
+// 滑動校正（2027-01-01 使用者：滑的長短、快慢感覺沒什麼變化）：每個人滑的長度差很多，滑超過螢幕高約 1/3 以前都算「最長」。
+// 校正過就照他自己的短／長、慢／快換算成標準的長度和速度；沒校正＝照原本的。a、b＝短、長（佔螢幕高），s、f＝慢、快（每秒幾個螢幕高）
+let CAL = null;
+export const calOk = c => !!c && [c.a, c.b, c.s, c.f].every(v => Number.isFinite(v) && v > 0) && c.b > c.a * 1.2 && c.f > c.s * 1.2;
+export const setCal = c => { CAL = calOk(c) ? { a: c.a, b: c.b, s: c.s, f: c.f } : null; };
+const mapTo = (v, lo, hi, L, H) => (v <= lo ? L * v / lo : L + (H - L) * (v - lo) / (hi - lo));
+export const calLen = (v, c = CAL) => (c ? Math.min(0.5, mapTo(v, c.a, c.b, 0.12, 0.36)) : v);
+export const calSpd = (v, c = CAL) => (c ? Math.min(6, mapTo(v, c.s, c.f, 0.5, 3.8)) : v);
 export function analyze(pts, rect, ahead = 0) {
+  const g = analyzeRaw(pts, rect, ahead); g.rawL = g.lenN; g.rawV = g.speedN;
+  if (!CAL || globalThis.__v14836 || g.type !== 'swipe') return g;
+  g.lenN = calLen(g.rawL); g.speedN = calSpd(g.rawV);
+  if (g.dir === 'up') { g.power = clamp(0.55 + 0.45 * g.speedN / 4, 0.55, 1); g.depthFrac = clamp(0.55 + (g.lenN - 0.15), 0.35, 1); }
+  else g.depthFrac = clamp((g.lenN - 0.04) / 0.3, 0, 1);
+  return g;
+}
+export function analyzeRaw(pts, rect, ahead = 0) {
   const W = rect.width, H = rect.height;
   const first = pts[0], last = pts[pts.length - 1];
   let path = 0;
