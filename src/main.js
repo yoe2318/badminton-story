@@ -1,27 +1,27 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1530';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1530';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1530';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1530';
-import * as DYE from './dye.js?v=1530';
-import * as ACCS from './acc.js?v=1530';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1530';
-import { buildArena } from './arena.js?v=1530';
-import * as GD from './guard.js?v=1530';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1530';
-import * as TN from './tourney.js?v=1530';
-import { drawBracket, matchAt } from './bracket.js?v=1530';
-import * as GR from './growth.js?v=1530';
-import { initGuide } from './uiguide.js?v=1530';
-import * as CR from './career.js?v=1530';
-import * as AC from './achieve.js?v=1530';
-import * as SH from './shop.js?v=1530';
-import * as SK from './skill.js?v=1530';
-import * as DY from './daily.js?v=1530';
-import * as N from './net.js?v=1530';
-import * as NL from './netload.js?v=1530';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1530';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1531';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1531';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1531';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1531';
+import * as DYE from './dye.js?v=1531';
+import * as ACCS from './acc.js?v=1531';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1531';
+import { buildArena } from './arena.js?v=1531';
+import * as GD from './guard.js?v=1531';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1531';
+import * as TN from './tourney.js?v=1531';
+import { drawBracket, matchAt } from './bracket.js?v=1531';
+import * as GR from './growth.js?v=1531';
+import { initGuide } from './uiguide.js?v=1531';
+import * as CR from './career.js?v=1531';
+import * as AC from './achieve.js?v=1531';
+import * as SH from './shop.js?v=1531';
+import * as SK from './skill.js?v=1531';
+import * as DY from './daily.js?v=1531';
+import * as N from './net.js?v=1531';
+import * as NL from './netload.js?v=1531';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1531';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -171,7 +171,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1530').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1531').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -2831,56 +2831,57 @@ $('#again').onclick = () => { if (carNow) { if (carNow.res && carNow.res.w) open
 $('#overhome').onclick = () => { tourOver = false; openHome('match'); };
 
 // ---------------- 新手訓練 ----------------
+// 球速跟比賽一樣，不放慢（2027-01-02 使用者：放慢了實戰會有問題）
 const LESSONS = [
-  { t: '擊球範圍', feed: 'lift', need: 3, slow: true, ok: () => true,
+  { t: '擊球範圍', feed: 'lift', need: 3, ok: () => true,
     intro: '球飛到你這邊、進到<b>打得到的範圍</b>時，球旁邊會亮一個圈，這時放開手指就能打到。圈的顏色代表高度：<b>橘＝高處</b>、<b>紅＝殺球點</b>、<b>黃＝腰部</b>、<b>藍＝低處</b>。球會一路往下掉，所以圈會依序變色；在不同顏色時打，會變成不同的球。這一課先往上滑，把球打回去。',
     hint: '球旁邊的圈亮起來時放開手指' },
-  { t: '高遠球', feed: 'lift', need: 3, slow: true, ok: k => k === 'clear',
+  { t: '高遠球', feed: 'lift', need: 3, ok: k => k === 'clear',
     intro: '球在<b>高處（橘色圈）</b>時<b>往上滑</b>＝高遠球，把球送到對方底線。不用很大力，球就會飛到底線附近。',
     hint: '橘色圈時往上滑＝高遠球' },
-  { t: '殺球', feed: 'lift', need: 3, slow: true, ok: k => k === 'smash' || k === 'slicesmash',
+  { t: '殺球', feed: 'lift', need: 3, ok: k => k === 'smash' || k === 'slicesmash',
     intro: '等球掉低一點、圈變成<b>紅色</b>時<b>往上滑</b>＝殺球。紅圈一出現就打，擊球點比較高，殺得比較快。<b>滑得短</b>＝收力，球陡、落得近；<b>滑得長</b>＝全力，落到後場。太早打（還是橘圈）會變成高遠球；太晚打（變黃圈）就變成腰部的球。',
     hint: '紅色圈時往上滑＝殺球' },
-  { t: '吊球', feed: 'lift', need: 3, slow: true, ok: k => k === 'slowdrop' || k === 'fastdrop' || k === 'slicedrop',
+  { t: '吊球', feed: 'lift', need: 3, ok: k => k === 'slowdrop' || k === 'fastdrop' || k === 'slicedrop',
     intro: '頭上的球，<b>往下滑</b>＝吊球，讓球落在對方網前。慢慢滑＝輕吊（貼網），快速滑＝快吊（落點較遠、較快）。',
     hint: '頭上球：往下滑＝吊球' },
-  { t: '放網', feed: 'net', need: 3, slow: true, ok: k => k === 'net' || k === 'spin' || k === 'cross',
+  { t: '放網', feed: 'net', need: 3, ok: k => k === 'net' || k === 'spin' || k === 'cross',
     intro: '教練會放一個網前小球給你。網前的低球，<b>往下滑</b>＝放網，讓球貼網過去。',
     hint: '網前低球：往下滑＝放網' },
-  { t: '挑球', feed: 'net', need: 3, slow: true, ok: k => k === 'lift' || k === 'push',
+  { t: '挑球', feed: 'net', need: 3, ok: k => k === 'lift' || k === 'push',
     intro: '網前的低球（藍色圈），<b>往上滑</b>＝挑球，把球挑到對方後場。<b>長短</b>決定多深，<b>快慢</b>決定速度：滑快＝又平又快，滑慢＝又高又慢、你有時間回位。',
     hint: '網前低球：往上滑＝挑球' },
-  { t: '擋網', feed: 'smash', need: 3, slow: true, ok: k => k === 'block',
+  { t: '擋網', feed: 'smash', need: 3, ok: k => k === 'block' || k === 'net' || k === 'cross' || k === 'spin', // 殺球很快，到身邊常常已經低於腰部：往下滑擋回去就算
     intro: '教練會殺球過來！對方殺球時，<b>往下滑</b>＝擋網，輕輕把球擋到對方網前。殺球很快，要提早準備。',
     hint: '被殺球：往下滑＝擋網' },
-  { t: '平抽', feed: 'smash', need: 3, slow: true, ok: k => k === 'drive',
+  { t: '平抽', feed: 'smash', need: 3, ok: (k, o) => k === 'drive' || !!o.tap,
     intro: '對方殺球或平球過來、球在腰部（黃色圈）時，<b>點一下</b>＝平抽，用平快的球直接打回去。點螢幕<b>左半邊</b>打左邊、<b>右半邊</b>打右邊。',
     hint: '腰部快球：點一下＝平抽' },
-  { t: '打右邊', feed: 'lift', need: 3, slow: false, ok: (k, o, land) => land.x > 0.6,
+  { t: '打右邊', feed: 'lift', need: 3, ok: (k, o, land) => land.x > 0.6,
     intro: '滑的方向＝球飛的方向：<b>直直滑</b>＝從你打到球的地方直直飛過去；<b>往右上滑</b>＝往右斜，斜越多越往右（你看過去的右邊）。用任何球路都可以。',
     hint: '往右上方滑，把球打到右邊' },
-  { t: '打左邊', feed: 'lift', need: 3, slow: false, ok: (k, o, land) => land.x < -0.6,
+  { t: '打左邊', feed: 'lift', need: 3, ok: (k, o, land) => land.x < -0.6,
     intro: '<b>往左上滑</b>，球就會飛到對方場地的左邊。高遠球、殺球、吊球都可以加方向。',
     hint: '往左上方滑，把球打到左邊' },
-  { t: '發短球', serve: true, need: 2, slow: false, ok: (k, o, land) => k === 'sserve' && Math.abs(land.z) >= 1.98 && Math.abs(land.z) < 3.2,
+  { t: '發短球', serve: true, need: 2, ok: (k, o, land) => k === 'sserve' && Math.abs(land.z) >= 1.98 && Math.abs(land.z) < 3.2,
     intro: '輪到你發球時，<b>往下滑</b>＝發短球，讓球剛好過前發球線、貼網落下。',
     hint: '發球：往下滑＝發短球' },
-  { t: '發高遠球', serve: true, need: 2, slow: false, ok: k => k === 'lserve',
+  { t: '發高遠球', serve: true, need: 2, ok: k => k === 'lserve',
     intro: '發球時<b>往上滑</b>＝發後場。滑得<b>長</b>＝高遠球，又高又深，把對方逼到底線；滑得<b>短</b>＝平快球，又低又快。這裡先練滑長一點。',
     hint: '發球：往上滑長一點＝發高遠球' },
-  { t: '進階：搓球', feed: 'net', need: 2, slow: true, ok: k => k === 'spin',
+  { t: '進階：搓球', feed: 'net', need: 2, ok: k => k === 'spin',
     intro: '網前的低球，<b>畫一個弧</b>＝搓球：往下滑成弧形、往下再<b>勾一下</b>（像 J）、或往旁邊<b>舀一下</b>（像 U）都可以。球會在空中翻滾，對方很難回好。畫成功時，擊球文字會出現「弧線」。',
     hint: '網前低球：往下勾一下、或往旁邊舀一下＝搓球' },
-  { t: '進階：劈殺', feed: 'lift', need: 2, slow: true, ok: k => k === 'slicesmash',
+  { t: '進階：劈殺', feed: 'lift', need: 2, ok: k => k === 'slicesmash',
     intro: '紅色圈時往上滑，<b>把路線畫成弧形</b>（像半個圓）＝劈殺。球會帶側旋飛向斜線。畫成功時，擊球文字會出現「弧線」。',
     hint: '紅色圈時，往上滑成弧形' },
-  { t: '進階：停頓假動作', feed: 'lift', need: 2, slow: true, ok: (k, o) => !!o.hold,
+  { t: '進階：停頓假動作', feed: 'lift', need: 2, ok: (k, o) => !!o.hold,
     intro: '手指<b>按下去先停住一下</b>（約 0.2 秒），再滑出去。這是停頓假動作，對手會慢一拍才起步。任何球路都可以加停頓。',
     hint: '按住先停一下，再滑' },
-  { t: '進階：跳殺', feed: 'lift', need: 2, slow: true, ok: k => k === 'jumpsmash',
+  { t: '進階：跳殺', feed: 'lift', need: 2, ok: k => k === 'jumpsmash',
     intro: '球在頭上（橘圈或紅圈）時，<b>先往下滑（蹲低準備），再往上滑</b>＝跳殺。人物會跳起來，殺得比一般殺球更快、更陡。代價是落地要一點時間，回位比較慢。只往下滑不往上，還是吊球。',
     hint: '先往下滑蹲低，再往上滑＝跳殺' },
-  { t: '進階：撲球', feed: 'pop', need: 3, slow: true, ok: k => k === 'kill',
+  { t: '進階：撲球', feed: 'pop', need: 3, ok: k => k === 'kill',
     intro: '教練的放網沒放好，球<b>冒得比網高</b>。這時不要等球掉下來，衝上去在<b>比網高的時候往上滑</b>＝撲球，把球往下壓死。角色會自己衝上網、先把拍子舉高；畫面出現「撲球機會」時就可以滑，早一點滑也沒關係，角色會等球到最好的位置再撲。等球掉到網下才滑，就只能挑或放網了。',
     hint: '球比網高時往上滑＝撲球（早一點滑沒關係）' },
   { t: '畢業賽', match: true, need: 0, ok: () => false,
@@ -2890,7 +2891,7 @@ const LESSONS = [
 const FEEDS = {
   lift:  { cz: -1.9, y: 0.85, key: 'lift',  tx: 0.5, d: 0.35 },
   net:   { cz: -1.9, y: 0.85, key: 'net',   tx: 0.3, d: 0.7 },
-  smash: { cz: -4.6, y: 2.7,  key: 'smash', tx: 0.5, d: 0.2, power: 0 },
+  smash: { cz: -4.6, y: 2.7,  key: 'smash', tx: 0.5, d: 1, power: 0 },
   pop:   { cz: -1.0, y: 1.1,  key: 'net',   tx: 0, spread: 1.0, d: 1.0, q: 'poor', mz: 2.2 }, // 撲球練習：放網沒放好、冒高
 };
 let lesson = null;
@@ -4595,11 +4596,11 @@ gHand.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.6 1.6 0 0 1 3.2
   #dcard:empty { display:none; } body:has(#pause:not(.hidden)) :is(#gtalk, #ghand) { display:none; }
   .nbrow + .nboff { border-top:1px solid var(--line); } .nboff { width:100%; min-height:42px; font:inherit; font-size:13px; color:var(--dim); background:none; border:0; }`; document.head.appendChild(st); }
 const GS = { // 邊打邊學的五關。dir＝要怎麼滑、y＝球掉到多高時停住、ok＝打對了沒
-  up: { t: '往上滑', say: '球停住等你了。<b>手指往上滑</b>，把球打到對面後場。', live: '這次球不停。圈亮起來就<b>往上滑</b>。', dir: 'up', feed: 'lift', y: 3.25, n: 2, slow: true },
-  down: { t: '往下滑', say: '換<b>往下滑</b>：輕輕放到對面網前，讓對手跑。', live: '再一次。圈亮起來就<b>往下滑</b>。', dir: 'down', feed: 'lift', y: 3.0, n: 2, slow: true },
-  tap: { t: '點一下', say: '這球又快又低，來不及滑。<b>點一下</b>就擋回去。', live: '再一次，球到身邊就<b>點一下</b>。', dir: 'tap', feed: 'smash', y: 1.7, n: 2, slow: true },
-  side: { t: '打左右', say: ['往哪邊滑，球就飛哪邊。<b>往右上滑</b>。', '換<b>往左上滑</b>。'], dir: 'up', side: [1, -1], feed: 'lift', y: 3.0, n: 2, slow: true },
-  smash: { t: '殺球', say: '圈變<b>紅色</b>就是殺球點。<b>往上快快滑</b>！', live: '自己抓時機：等圈變<b>紅色</b>，再往上快快滑。', dir: 'up', feed: 'lift', y: 2.62, n: 2, slow: true, smash: 1 },
+  up: { t: '往上滑', say: '球停住等你了。<b>手指往上滑</b>，把球打到對面後場。', live: '這次球不停。圈亮起來就<b>往上滑</b>。', dir: 'up', feed: 'lift', y: 3.25, n: 2 },
+  down: { t: '往下滑', say: '換<b>往下滑</b>：輕輕放到對面網前，讓對手跑。', live: '再一次。圈亮起來就<b>往下滑</b>。', dir: 'down', feed: 'lift', y: 3.0, n: 2 },
+  tap: { t: '點一下', say: '這球又快又低，來不及滑。<b>點一下</b>就擋回去。', live: '再一次，球到身邊就<b>點一下</b>。', dir: 'tap', feed: 'smash', y: 1.7, n: 2 },
+  side: { t: '打左右', say: ['往哪邊滑，球就飛哪邊。<b>往右上滑</b>。', '換<b>往左上滑</b>。'], dir: 'up', side: [1, -1], feed: 'lift', y: 3.0, n: 2 },
+  smash: { t: '殺球', say: '圈變<b>紅色</b>就是殺球點。<b>往上快快滑</b>！', live: '自己抓時機：等圈變<b>紅色</b>，再往上快快滑。', dir: 'up', feed: 'lift', y: 2.62, n: 2, smash: 1 },
 };
 const ONB = ['hi', 'up', 'down', 'tap', 'side', 'smash', 'cal', 'view', 'match', 'end'], ONB_T = ['打個招呼', '往上滑', '往下滑', '點一下', '打左右', '殺球', '照你的手', '視角聲音', '小比賽', '完成'];
 let onbStep = 0, gOn = false, gTouched = false, gWaitAt = 0, gMini = null, gHold = false, gTimer = 0;
@@ -5201,7 +5202,7 @@ function loop(now) {
   const fastBall = Math.hypot(shuttle.v.x, shuttle.v.y, shuttle.v.z) > 14;
   const assistTgt = rr && rr.ok && !fastBall ? 0.5 : 1;
   assistS += (assistTgt - assistS) * Math.min(1, realDt * 7);
-  acc += NETM && NETM.playing ? rdt + Math.max(0, netLost) : rdt * (lesson && curL().slow ? 0.6 : settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1) * (skPrev ? skPrev.speed : 1);
+  acc += NETM && NETM.playing ? rdt + Math.max(0, netLost) : rdt * (settings.slow ? 0.5 : 1) * assistS * (performance.now() < fancySlowUntil ? 0.3 : 1) * (skPrev ? skPrev.speed : 1);
   fxTick(realDt);
   let guard = 0;
   requestAnimationFrame(loop);
