@@ -291,7 +291,19 @@ function schedule(moves, P, tStart, tHit, contact, side = 1, lateStart = false, 
     }
   });
   if (!RO()) spreadLunge(moves, P);
+  if (tHit != null && !globalThis.__v14837) footFirst(moves, tHit, a);
   return { moves, end: cur };
+}
+// 趕的時候（2027-01-02）：前腳先踩到地再擊球。以前 36% 的跨步是球打出去了腳才落地（中位晚 0.11 秒）。
+// 只有腳提早落地，身體照原來的時間走（踩到之後重心再跟上去），所以人到的位置、打不打得到球都不變
+function footFirst(moves, tHit, a) {
+  const m = moves[moves.length - 1]; if (!m.lunge || m.air) return;
+  const end = m.t0 + m.dur, want = tHit - 0.015; if (end <= want + 0.005) return;
+  const prev = moves[moves.length - 2], t0 = Math.max(prev ? prev.t0 + prev.dur * 0.6 : m.t0 - 0.06, Math.min(m.t0, want - 0.15)), d = Math.max(0.11, want - t0);
+  m.ft0 = t0; m.fd = Math.min(d, end - t0);
+  const u = clamp((t0 + m.fd - m.t0) / m.dur, 0, 1), F = m.bodyFrom || m.body, bx = F.x + (m.body.x - F.x) * u, bz = F.z + (m.body.z - F.z) * u; // 踩下去那一刻身體在哪：腳不能超過腿搆得到的地方
+  const leg = (a.rig && a.rig.L1 ? a.rig.L1 + a.rig.L2 : LUNGE_LEG / 0.71) * 0.95, dx = m.to.x - bx, dz = m.to.z - bz, q = Math.hypot(dx, dz);
+  if (q > leg) m.to = { x: bx + dx / q * leg, z: bz + dz / q * leg };
 }
 // 最後一步跨步不要自己滑一大段（以前前兩步原地踏、最後 0.29 秒移 1.37 m，看起來像順移）：多的距離分給前面幾步，時間都不變
 function spreadLunge(moves, P) {

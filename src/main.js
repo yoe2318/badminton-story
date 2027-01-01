@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14837';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14837';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14837';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14837';
-import * as DYE from './dye.js?v=14837';
-import * as ACCS from './acc.js?v=14837';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14837';
-import { buildArena } from './arena.js?v=14837';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14837';
-import * as TN from './tourney.js?v=14837';
-import { drawBracket, matchAt } from './bracket.js?v=14837';
-import * as GR from './growth.js?v=14837';
-import * as CR from './career.js?v=14837';
-import * as AC from './achieve.js?v=14837';
-import * as SH from './shop.js?v=14837';
-import * as SK from './skill.js?v=14837';
-import * as DY from './daily.js?v=14837';
-import * as N from './net.js?v=14837';
-import * as NL from './netload.js?v=14837';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14837';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14838';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14838';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14838';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14838';
+import * as DYE from './dye.js?v=14838';
+import * as ACCS from './acc.js?v=14838';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14838';
+import { buildArena } from './arena.js?v=14838';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14838';
+import * as TN from './tourney.js?v=14838';
+import { drawBracket, matchAt } from './bracket.js?v=14838';
+import * as GR from './growth.js?v=14838';
+import * as CR from './career.js?v=14838';
+import * as AC from './achieve.js?v=14838';
+import * as SH from './shop.js?v=14838';
+import * as SK from './skill.js?v=14838';
+import * as DY from './daily.js?v=14838';
+import * as N from './net.js?v=14838';
+import * as NL from './netload.js?v=14838';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14838';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -31,7 +31,8 @@ const DEFAULTS = JSON.parse(JSON.stringify(settings));
 try { Object.assign(settings, JSON.parse(localStorage.getItem('bm-proto') || '{}')); } catch (e) {} normMe();
 let carNow = null; // 正在打的生涯比賽 { m: 那一場, c: 任務計數, st: 連得幾分 }；這時 tourKeep 也有值（設定一樣先收著）
 let tourKeep = null; // 打錦標賽時，比賽設定暫時換成這一場的；原本的先收在這裡，存檔和同步都用原本的
-const ownSettings = () => (tourKeep ? { ...settings, ...tourKeep } : settings);
+let gKeep = null; // 新手引導的小比賽：設定暫時換掉，原本的收在這裡（var 順序：存檔會先用到）
+const ownSettings = () => (tourKeep ? { ...settings, ...tourKeep } : gKeep ? { ...settings, ...gKeep } : settings);
 // 試用模式（2026-12-02 使用者要求）：全部解鎖、錢無限，不存檔、不連雲端；只在這個分頁有效，結束就重新載入回到真的進度
 const SBX = (() => { try { return sessionStorage.getItem('bm-sbx') === '1'; } catch (e) { return false; } })();
 const acctTouch = f => { if (!SBX) acctTouch0(f); };
@@ -1197,6 +1198,7 @@ function aiPreChoose(a) {
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
 }
 // 電腦也照「長短＝距離、快慢＝速度」打（2027-01-01 使用者同意）：對手退在後場就短殺、站前面就殺深；對手在前面就打又平又快的高遠，自己被拉開就打又高又慢的爭取回位。會不會看情況照級數
+const O37 = () => !!globalThis.__v14837; // 測試用：1.48.38 之前
 const O36 = () => !!globalThis.__v14836; // 測試用：1.48.37 之前
 const O35 = a => O34() || !!globalThis.__v14835 || globalThis.__ai35old === a.side; // 測試用：1.48.36 之前（__ai35old＝只有那一邊用舊的）
 function aiSwipe(a, t, D, far) {
@@ -1320,7 +1322,7 @@ function humanSwing(g, early) {
   if (k0 === 'jumpsmash' && fireCombo(me, 'jump') === 'pow+jmp') { me.jumpH += 0.3; st(me).tenrai = 1; } // 天雷
   const rise = killJump ? Math.max(0.15, waitKill) : me.jumpH > 0 ? (k0 === 'jumpsmash' ? 0.18 : 0.1) : lead;
   me.jumpRise = Math.max(0.05, rise); me.jumpT = simT + rise; me.swingT = simT + Math.max(rise, waitKill);
-  pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0 };
+  pending = { t: simT + Math.max(0.05, rise, waitKill), g, k0, st: mvS && mvS.over ? 1 : 0 };
   if (!hiOld() && !waitKill && k0 !== 'jumpsmash' && k0 !== 'kill' && ['over', 'rth', 'bover'].includes(me.swingKind)) {
     const pts = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.6).pts, q0 = pts.find(q => simT + q.t >= pending.t), q1 = q0 && q0.y > HIT_Y && q0.y <= TOP + me.jumpH + (st(me).hang ? 0.1 : 0) && pts.find(q => q.t >= q0.t && q.y <= HIT_Y);
     if (q1 && q1.t <= 0.32 && reachOf(me, q1).ok) { pending.y0 = q0.y; pending.t = simT + q1.t; me.swingT = pending.t; }
@@ -1365,22 +1367,42 @@ function planOver(k0, early) {
   const min = j ? 0.18 : early ? 0.1 : Math.min(0.1, pending.t - simT), y0 = ptAt(pts, 0.08).y;
   pending.over = shuttle.p.y >= 2.2; pending.y0 = Math.max(y0, 2.2);
   if (!early && y0 > top) { pending.y0 = undefined; return; } // 球還太高就滑：照舊揮空
-  const q = pts.find(q => q.t >= min && (q.vy >= 0 ? false : q.y <= (j ? HIT_J : HIT_Y))) || ptAt(pts, min), w = q.t;
+  const q = pts.find(q => q.t >= min && (q.vy >= 0 ? false : q.y <= (j ? HIT_J : HIT_Y))) || ptAt(pts, min), w0 = j && pending.st && q.t <= min && q.y < 2.3 ? [...pts].reverse().find(p => p.t <= min && p.y >= 2.3) || ptAt(pts, min * 0.45) : null, w = w0 ? Math.max(min * 0.45, w0.t) : q.t; // 跳殺起跳要 0.18 秒：開始滑的時候球還在頭上，就讓球掉慢一點（最慢約一半）等人跳到，不會變成平抽
   if (!reachOf(me, q).ok) { if (!pending.over || !reachOf(me, ptAt(pts, min)).ok) return; }
   const cap = early ? 0.2 : 0.1, R = Math.max(min, w <= cap ? w : cap + (w - cap) * (early ? 0.5 : 0.25));
   if (early) { pending.early = 1; pending.pts = pts; pending.t0 = simT; }
   if (!j) me.jumpH = 0;
   if (!j && !early && !globalThis.__v14810 && pending.g && pending.g.dir === 'up') me.swKey = bhUp(classify(pending.g, zoneOf(pending.y0), Math.abs(shuttle.p.z) < 2.6, pending.y0), me.swingKind === 'bover'); // 身體照最後真的會打出去的球種擺（以前打到那一刻才從高遠換成殺球）
-  setContact(w, R, q); pending.wT = w; me.jumpRise = Math.max(0.05, j ? 0.18 : R);
+  setContact(w, R, w0 ? ptAt(pts, w) : q); pending.wT = w; me.jumpRise = Math.max(0.05, j ? 0.18 : R);
+}
+// 手指「開始動」那一刻的球（2027-01-02）：滑得慢的時候，滑完球已經掉低了，殺球會變挑球、跳殺會變平抽。球種改看開始滑的時候
+let mvS = null; // { t, y, over }
+function mvTrack(pts) {
+  if (!pts || O37()) { mvS = null; return; }
+  const a = pts[0], b = pts[pts.length - 1]; if (mvS || Math.hypot(b.x - a.x, b.y - a.y) < 10) return;
+  const on = phase === 'rally' && !shuttle.held && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && shuttle.p.z > 0.02 && !shuttle.netFault;
+  mvS = { t: simT, y: shuttle.p.y, over: on && shuttle.p.y >= 2.2 };
+}
+// 球到了、手指還沒滑完：照手指的速度（先加快、再慢下來）推算本來會滑多長、多久
+function restOf(pts) {
+  const n = pts.length - 1; let i0 = 0; for (let i = 0; i <= n; i++) if (pts[i].y >= pts[i0].y) i0 = i;
+  const L = pts[i0].y - pts[n].y, T = pts[n].t - pts[i0].t; if (L <= 0 || T < 24) return null;
+  const vAt = i => { let j = i; while (j > i0 && pts[i].t - pts[j].t < 24) j--; const dt = pts[i].t - pts[j].t; return dt > 0 ? (pts[j].y - pts[i].y) / dt : 0; };
+  let vp = 0; for (let i = i0 + 1; i <= n; i++) vp = Math.max(vp, vAt(i)); const r = clamp(vAt(n) / (vp || 1), 0, 1);
+  const u = r > 0.96 ? 0.5 : 0.5 + 0.5 * Math.sqrt(1 - Math.sqrt(r)), s = u * u * u * (10 - 15 * u + 6 * u * u); return { k: Math.min(2, 1 / s), t: Math.min(2, 1 / u) };
 }
 // 手指還在滑：已經看得出是往上、球也快到了，就先開始揮
 function tryEarly(pts) {
   if (v87() || hiOld() || settings.demo || drill || phase !== 'rally' || pending || simT < me.coolUntil || pts.length < 3) return;
-  const H = swipeCv.clientHeight, g = analyze(pts, swipeCv.getBoundingClientRect()), last = pts[pts.length - 1], p2 = pts[pts.length - 3];
-  if (g.type !== 'swipe' || g.dir !== 'up' || (g.rawL ?? g.lenN) < 0.07 || last.y > p2.y || !H) return;
-  if (shuttle.held || shuttle.lastHitter === me || !shuttle.lastHitter || shuttle.lastHitter.side === me.side || shuttle.p.z <= 0.02 || shuttle.netFault || shuttle.p.y < 2.2) return;
+  const H = swipeCv.clientHeight; let g = analyze(pts, swipeCv.getBoundingClientRect()); const last = pts[pts.length - 1], p2 = pts[pts.length - 3];
+  if (mvS && mvS.over && H && !(g.dir === 'up' && g.crouch)) { // 先往下拉、手指一往回滑就起跳（不用等滑出一段），跳起來要時間
+    let q = pts[0]; for (const p of pts) if (p.y >= q.y) q = p; const lo = q.y; if (lo - pts[0].y >= 0.08 * H && lo - last.y >= 0.03 * H && Math.abs(last.x - q.x) < lo - last.y /* 吊球結尾的小回彈、往旁邊勾都不算 */) g = { ...g, type: 'swipe', dir: 'up', crouch: true, hook: false, curve: 0, lenN: 0.15, rawL: 0.15, power: 0.75, depthFrac: 0.6 };
+  }
+  if (g.type !== 'swipe' || g.dir !== 'up' || (g.rawL ?? g.lenN) < (mvS && mvS.over ? 0.035 : 0.07) || last.y > p2.y || !H) return;
+  const lo = mvS && mvS.over ? (g.crouch ? 1.45 : 1.75) : 2.2; // 開始滑的時候球還在頭上：現在掉到胸口以上都還算頭上的球
+  if (shuttle.held || shuttle.lastHitter === me || !shuttle.lastHitter || shuttle.lastHitter.side === me.side || shuttle.p.z <= 0.02 || shuttle.netFault || shuttle.p.y < lo) return;
   const f = simulate({ ...shuttle.p }, { ...shuttle.v }, 0.7).pts, a = ptAt(f, 0.1), b = ptAt(f, 0.2), c = ptAt(f, g.crouch ? 0.18 : 0.1);
-  if (a.y < 2.2 || a.vy >= 0 || b.y > TOP + (g.crouch ? 0.4 : 0) || !['over', 'rth', 'bover'].includes(strokeOf(me, a))) return; // 太低的、還太高的：等手指放開照原本的方式判斷
+  if (a.y < lo || a.vy >= 0 || b.y > TOP + (g.crouch ? 0.4 : 0) || !['over', 'rth', 'bover'].includes(strokeOf(me, { ...a, y: Math.max(a.y, lo < 2.2 ? 2.2 : 0) }))) return; // 太低的、還太高的：等手指放開照原本的方式判斷
   if (Math.abs(a.z) < 2.6 && !g.crouch) return; // 網前撲球照原本的
   if (!reachOf(me, { ...c, y: Math.min(c.y, TOP) }).ok) return;
   humanSwing(g, 1); if (pending && pending.early) earlyUsed = true;
@@ -1388,11 +1410,11 @@ function tryEarly(pts) {
 // 手指放開（g）或球已經到了（g＝null，用滑到現在的軌跡）：定下方向、力道、球種
 function endEarly(g) {
   const P = pending, at = simT - P.t0, R0 = P.t - simT;
-  if (!g && swipePts && swipePts.length > 1) { g = analyze(swipePts, swipeCv.getBoundingClientRect(), 60); if (g.type !== 'swipe') g = P.g; else if (g.dir === 'up') g = { ...g, depthFrac: clamp(g.depthFrac + Math.min(0.15, g.speedN * 0.05), 0.35, 1), lenN: g.lenN + Math.min(0.08, g.speedN * 0.03) }; } // 還在滑：把還沒滑完的那一點補上
+  if (!g && swipePts && swipePts.length > 1) { g = analyze(swipePts, swipeCv.getBoundingClientRect(), 60); const R = O37() || g.type !== 'swipe' || g.dir !== 'up' ? null : restOf(swipePts); if (g.type !== 'swipe') g = P.g; else if (R) { const L = calLen((g.rawL ?? g.lenN) * R.k), V = calSpd((g.rawV ?? g.speedN) * R.k / R.t); g = { ...g, lenN: L, speedN: V, power: clamp(0.55 + 0.45 * V / 4, 0.55, 1), depthFrac: clamp(0.55 + (L - 0.15), 0.35, 1) }; } else if (g.dir === 'up') g = { ...g, depthFrac: clamp(g.depthFrac + Math.min(0.15, g.speedN * 0.05), 0.35, 1), lenN: g.lenN + Math.min(0.08, g.speedN * 0.03) }; } // 還在滑：把還沒滑完的那一點補上
   if (g) P.g = P.k0 === 'jumpsmash' ? { ...g, crouch: true } : { ...g, crouch: false };
   P.early = 0;
   if (P.k0 === 'jumpsmash') return;
-  P.y0 = Math.max(2.2, Math.min(3.39, ptAt(P.pts, at + 0.08).y)); P.k0 = me.swKey = bhUp(classify(P.g, zoneOf(P.y0), Math.abs(shuttle.p.z) < 2.6, P.y0), me.swingKind === 'bover');
+  P.y0 = Math.max(2.2, Math.min(3.39, ptAt(P.pts, (mvS ? Math.max(0, Math.min(at, mvS.t + 0.12 - P.t0)) : at) + 0.08).y)); P.k0 = me.swKey = bhUp(classify(P.g, zoneOf(P.y0), Math.abs(shuttle.p.z) < 2.6, P.y0), me.swingKind === 'bover');
   const w = R0 * P.warp, R = Math.min(R0, w <= 0.1 ? w : 0.1 + (w - 0.1) * 0.25);
   if (R0 - R > 0.008) setContact(w, Math.max(0.02, R), me.contactP);
 }
@@ -1473,8 +1495,8 @@ function humanTryHit(sw) {
   const yK = sw.y0 ?? r.y, zoneK = yK >= TOP_Y ? 'top' : yK >= 2.2 ? 'high' : yK >= 1.0 ? 'mid' : 'low'; // 等球掉下來才打的：照滑的那一刻的高度決定球路（手感跟以前一樣）
   let key = classify(sw.g, zoneK, Math.abs(shuttle.p.z) < 2.6, yK); // 網前與否看球的位置（人可能還在跑）
   if (!fancy && ATTACK_KEYS.has(sw.k0) && me.jumpH > 0.05 && r.y >= 1.8) key = sw.k0; // 人在空中：照起跳時的殺球打
-  if (sw.over && !fancy && key === 'lift' && r.y >= 1.5) key = 'smash'; if (!fancy) key = bhUp(key, stroke === 'bover' || me.swingKind === 'bover'); // 滑的時候球還在頭上：打出去就是殺球，不會因為晚了一點變成挑球
-  if (jumped) key = r.y >= 1.5 ? 'jumpsmash' : 'drive'; // 起跳＝殺：球夠高就跳殺，太低就平快抽過去（絕不變挑球）
+  if ((sw.over || sw.st) && !fancy && key === 'lift' && r.y >= (sw.st ? 1.35 : 1.5)) key = 'smash'; if (!fancy) key = bhUp(key, stroke === 'bover' || me.swingKind === 'bover'); // 滑的時候球還在頭上：打出去就是殺球，不會因為晚了一點變成挑球
+  if (jumped) key = r.y >= (sw.st ? 1.35 : 1.5) ? 'jumpsmash' : 'drive'; // 起跳＝殺：球夠高就跳殺，太低就平快抽過去（絕不變挑球）
   if (!fancy && sw.k0 === 'kill' && r.y >= 1.3 && sw.g.dir === 'up') key = 'kill'; // 滑的那一刻球比網高＝撲球（不因為晚 0.05 秒變挑球）
   if (!fancy && key === 'kill' && r.y < 1.56 && !v88()) key = r.y < 1.42 ? 'lift' : 'push'; // 已經掉到網帶以下：壓不下去（以前會變成不高不低的怪球），改成推後場；再低就挑
   if (fancy) key = sw.g.dir === 'down' || sw.g.type === 'tap' ? (r.y < 1.0 ? 'net' : 'block') : 'lift'; // 花式只能救回去：放小球或挑高
@@ -1709,6 +1731,7 @@ function point(w, reason) {
   for (const a of actors) { a.plan = null; a.letGo = false; }
   pending = null;
   updateScore();
+  if (gKeep && guidePoint(i)) return;
   if (carNow) carPoint(i, w, reason); else if (tourKeep && !NETM) tourLive();
   const T = settings.target, cap = T === 21 ? 30 : T + 9;
   const gameWon = (scores[i] >= T && scores[i] - scores[1 - i] >= 2) || scores[i] >= cap;
@@ -1742,7 +1765,7 @@ function point(w, reason) {
   crowdReact(w, reason, gameWon, won);
   umpireCall(i, prevServer, gameWon, won, T, cap);
   if (won) {
-    phase = 'over'; reactEnd(i);
+    phase = 'over'; reactEnd(i); if (!settings.demo) nbMark('match');
     if (i === 0 && !achOff()) dailyAdd('win');
     achMatch(i === 0);
     const gain = NETM ? '<p class="dim">連線對打：不算經驗和遊戲幣</p>' : xpFinish(i === 0, carNow ? carFinish(i === 0) : tourKeep ? tourFinish(i === 0) : 0);
@@ -2121,7 +2144,7 @@ function fixed() {
   }
   if (phase === 'netwait') { floorTick(); moveActors(); if (!NETM) phase = 'point'; else if (simT >= phaseT && N.NET.host) { NETM.fallbacks = (NETM.fallbacks || 0) + 1; NETM.force = true; try { resolveLanding(); } finally { NETM.force = false; } } return; } // 連線：等對手判分（房主等 1.5 秒就自己判）
   const pPrev = { ...shuttle.p };
-  if (!netHold()) { ballStep(); if (pending && pending.warp > 1) for (pending.acc = (pending.acc || 0) + pending.warp - 1; pending.acc >= 1; pending.acc--) ballStep(); }
+  if (!netHold()) { let go = true; if (pending && pending.warp > 0 && pending.warp < 1) { pending.acc = (pending.acc || 0) + pending.warp; if (pending.acc >= 1) pending.acc--; else go = false; } if (go) ballStep(); if (pending && pending.warp > 1) for (pending.acc = (pending.acc || 0) + pending.warp - 1; pending.acc >= 1; pending.acc--) ballStep(); }
   moveActors();
   if (simT >= (replanAt || 0)) { replanAt = simT + 0.08; for (const a of actors) replanKill(a); chaseMissed(me); }
   for (const a of actors) if (auto(a) && a.plan && simT >= a.plan.t) aiTryHit(a);
@@ -2506,18 +2529,18 @@ let swipePts = null, swipeFade = 0;
 attachGesture(swipeCv, {
   onStart: () => {
     ensureAudio();
-    me.touching = true; earlyUsed = false;
+    me.touching = true; earlyUsed = false; mvS = null;
     const r = reachInfo();
     me.prepKind = strokeOf(me, r ? shuttle.p : me.plan ? me.plan : { x: me.pos.x, y: 2.5, z: me.pos.z });
   },
   onMove: pts => {
     if (!pts) { me.charge = 0; me.touching = false; if (pending && pending.early) endEarly(null); earlyUsed = false; return; } // 手勢被取消
-    swipePts = pts.slice(); swipeFade = 1; me.charge = chargeOf(pts, swipeCv.clientHeight); if (!earlyUsed) tryEarly(pts);
+    swipePts = pts.slice(); swipeFade = 1; me.charge = chargeOf(pts, swipeCv.clientHeight); mvTrack(pts); guideTouch(); if (!earlyUsed && !guideFreeze()) tryEarly(pts);
     if (!O18() && phase === 'serve' && serverActor === me && !settings.demo && !me.sv) { // 還在滑就先告訴你現在放開會發什麼球
       const g = analyze(pts, swipeCv.getBoundingClientRect()); $('#hint').textContent = g.type === 'tap' || g.dir === 'down' ? '現在放開：發短球' : `現在放開：發${svName(svAng(g))}（滑越長越高）`;
     }
   },
-  onEnd: g => { me.charge = 0; me.touching = false; if (drill) { openHome('practice'); return; } if (earlyUsed) { earlyUsed = false; if (pending && pending.early) endEarly(g); swipeFade = 1; return; } if (!settings.demo && phase !== 'over') humanSwing(g); swipeFade = 1; },
+  onEnd: g => { me.charge = 0; me.touching = false; if (guideSwipe(g)) { earlyUsed = false; swipeFade = 1; return; } if (drill) { openHome('practice'); return; } if (earlyUsed) { earlyUsed = false; if (pending && pending.early) endEarly(g); swipeFade = 1; return; } if (!settings.demo && phase !== 'over') humanSwing(g); swipeFade = 1; },
 });
 function drawSwipe(rdt) {
   const w = swipeCv.clientWidth, h = swipeCv.clientHeight;
@@ -2546,7 +2569,7 @@ const SET_GROUPS = `
   <div class="row"><span>慢動作<small>整場都放慢一半，練習用</small></span><div class="seg" data-k="slow"><button data-v="0">關</button><button data-v="1">開</button></div></div>
   <div class="row"><span>絕招發動<small>能力練到 20 點覺醒；手按＝按右邊的圓鈕</small></span><div class="seg" data-k="skMode"><button data-v="0">自動</button><button data-v="1">手按</button></div></div>
   <div class="row"><span>滑動校正<small>照你的手調整：短滑、長滑、慢滑、快滑</small></span><button class="onbre" data-cal="1">校正</button></div>
-  <div class="row"><span>新手引導<small>重新設定一次操作、試滑手勢</small></span><button class="onbre" data-onb="1">重新跑一次</button></div>
+  <div class="row"><span>新手引導<small>邊打邊學三種滑法，約 3 分鐘</small></span><button class="onbre" data-onb="1">重新跑一次</button></div>
 </details>
 <details><summary><span>畫面</span><span class="val v-view"></span></summary>
   <div class="row"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div>
@@ -2608,7 +2631,7 @@ function calSwipe(pts) {
   calEl.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const L = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const c of L.length ? L : [e]) pts.push({ x: c.clientX, y: c.clientY, t: c.timeStamp || e.timeStamp }); draw(); });
   calEl.addEventListener('pointerup', e => { if (e.pointerId !== id) return; pts.push(P(e)); const q = pts; id = pts = null; calSwipe(q); });
   calEl.addEventListener('pointercancel', e => { if (e.pointerId === id) id = pts = null; });
-  calEl.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === 'x') { calEl.classList.add('hidden'); return; } if (c === 'off') { calSave(null); calEl.classList.add('hidden'); return; } Object.assign(calS, { step: 0, got: [], v: {}, msg: '', last: null }); calShow(); });
+  calEl.addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; const c = b.dataset.c; if (c === 'x' || c === 'off') { if (c === 'off') calSave(null); calEl.classList.add('hidden'); if (calS.back) { const f = calS.back; calS.back = null; f(); } else if (window.__onb) nbBuild(); return; } Object.assign(calS, { step: 0, got: [], v: {}, msg: '', last: null }); calShow(); });
 }
 document.querySelector('.tab[data-tab="practice"] .ptwo').insertAdjacentHTML('afterend', '<div class="list" style="margin-top:10px"><button class="item" data-cal="1"><span>滑動校正<small>怎麼滑都差不多？照你的手調整長短和快慢</small></span><span class="val"></span></button></div>');
 document.addEventListener('click', e => { if (e.target.closest('[data-cal]')) calOpen(); }); calRow();
@@ -2669,7 +2692,7 @@ function restart() { rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false;
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   const wasTour = tourKeep; leaveTourMatch(); closeDlg();
-  hideOverlays(); stopDrill(); endLesson(); hideBreak();
+  hideOverlays(); stopDrill(); guideOff(); endLesson(); hideBreak();
   if (wasTour) { loadOpponent(); restart(); }
   if (settings.demo) { settings.demo = 0; saveSettings(); updateScore(); setHint(); }
   buildPracticeLists(); syncSettingsUI();
@@ -2683,6 +2706,7 @@ function showTab(tab) {
   if (tab === 'machine') buildMachineUI();
   if (tab === 'online' && window.__net) buildOnline();
   if (tab === 'match' && window.__daily) buildDaily(); // 開場時每日練習那一段還沒跑到就先跳過
+  if (window.__onb) { if (tab === 'career') nbMark('career'); nbBuild(tab); }
   if (tab === 'tour') buildTour();
   if (tab === 'career') buildCareer();
   if (tab === 'ach') buildAch();
@@ -2813,7 +2837,7 @@ function endLesson() {
 function doFeed() {
   if (!lesson) { setupServe(); return; }
   if (lesson.L) return; // 發球機自己排時間（machineTick）
-  const L = LESSONS[lesson.i];
+  const L = curL();
   if (L.serve) { server = 0; setupServe(); return; }
   const F = FEEDS[L.feed];
   me.pos = { x: 0.3, z: F.mz ?? 3.6 }; me.base = { ...me.pos }; me.plan = null; me.fw = null; cpu.fw = null;
@@ -2823,6 +2847,7 @@ function doFeed() {
   hit(cpu, F.key, { tx: F.tx + rand(-(F.spread ?? 0.3), F.spread ?? 0.3), depthFrac: F.d, quality: F.q || 'perfect', power: F.power ?? 0.5, errK: F.q ? 0.3 : 1 });
 }
 function lessonCheck(key, o, land) {
+  if (lesson.G) { guideHit(key, o, land); return; }
   const L = LESSONS[lesson.i];
   if (L.ok(key, o, land)) {
     lesson.count++;
@@ -2835,6 +2860,7 @@ function lessonCheck(key, o, land) {
   lessonBar();
 }
 function lessonLanded() {
+  if (lesson.G) { guideLanded(); return; }
   const L = LESSONS[lesson.i];
   if (lesson.count >= L.need) {
     phase = 'lessonwait';
@@ -4366,64 +4392,160 @@ let pumpT = 0;
 window.__net = { N, NL, cfg, get cfgEdit() { return cfgEdit; }, get sk() { return { mine: mSk, foe: cSk, gv: k => [gv(me, k), gv(cpu, k)], boss: bossSk, own: netOwn() }; }, get m() { return NETM; }, get who() { return actors.map(a => ({ slot: a.slot, name: netNameOf(a), side: a.side, remote: !!a.remote, cpu: !!a.netCpu, auto: auto(a) })); }, build: buildOnline, start: netStart, leave: netLeave, pump: on => { pumpT = on ? 1 : 0; window.__recording = !!on; if (!on) return; let lastP = performance.now(), acc2 = 0; const ch = new MessageChannel(); ch.port1.onmessage = () => { if (!pumpT) return; const t = performance.now(); if (t - lastP >= 8) { const dt = Math.min(0.25, (t - lastP) / 1000); lastP = t; if (!(NETM && NETM.frozen)) { acc2 += dt; let g = 0; while (acc2 >= DT && g++ < 240) { fixed(); acc2 -= DT; } jumpSample(dt); } } ch.port2.postMessage(0); }; ch.port2.postMessage(0); } }; // 測試用（pump：背景分頁的 requestAnimationFrame 和計時器都會被壓慢，測試改用 MessageChannel 推）
 
 // ---------------- 新手引導（企劃 §13.11，2026-12-04）：第一次開遊戲時，從下方一步一步把操作設好，最後接到新手訓練第 1 課 ----------------
+// 第二版（2027-01-02 使用者：希望新手引導做得完善一點）：一開始就打球。球飛到打得到的地方會停住等你，旁邊的手指示範怎麼滑，滑對了才飛出去；
+// 然後照你的手校正、選視角，跟教練打一場先拿 3 分的小比賽。回主選單後還有「新手任務」接著帶。
 const onbEl = document.createElement('div'); onbEl.id = 'onb'; onbEl.className = 'hidden'; frame.appendChild(onbEl);
-let onbStep = 0, onbTry = {};
-const ONB_N = 5;
+const gTalk = document.createElement('div'); gTalk.id = 'gtalk'; gTalk.className = 'hidden'; frame.appendChild(gTalk);
+const gHand = document.createElement('div'); gHand.id = 'ghand'; gHand.className = 'hidden'; frame.appendChild(gHand);
+gHand.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 11V5.5a1.6 1.6 0 0 1 3.2 0V10l5.6 1.1c1.2.3 2 1.3 1.9 2.5l-.5 4.6c-.2 1.7-1.6 2.9-3.3 2.9h-3.4c-1 0-2-.5-2.6-1.3L5.6 14.700c-.5-.7-.3-1.700.4-2.1.6-.400 1.300-.3 1.800.200z"/></svg>';
+{ const st = document.createElement('style'); st.textContent = `
+  #gtalk { position:absolute; z-index:9; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); background:var(--panel); color:var(--ink); border-radius:16px; padding:12px 14px; box-shadow:0 6px 24px #0004; pointer-events:none; } #gtalk.hidden, #ghand.hidden { display:none; }
+  #gtalk .gt { display:flex; align-items:center; justify-content:space-between; font-size:13px; color:var(--dim); } #gtalk .gt button { font:inherit; font-size:13px; color:var(--dim); background:transparent; border:0; padding:6px 0 6px 16px; pointer-events:auto; }
+  #gtalk p { margin:2px 0 0; font-size:18px; line-height:1.5; font-weight:700; } #gtalk p b { color:var(--accent); } #gtalk.ok { background:#eefaf3; } #gtalk.ok p { color:var(--good); } #gtalk.no p { color:var(--hl); }
+  #gtalk .gd { display:flex; gap:8px; margin-top:8px; } #gtalk .gd i { width:22px; height:6px; border-radius:3px; background:#dfe5ec; } #gtalk .gd i.on { background:var(--good); }
+  #ghand { position:absolute; z-index:8; left:50%; top:80%; width:66px; height:66px; margin:-10px 0 0 -26px; pointer-events:none; } #ghand svg { width:100%; height:100%; fill:#fff; stroke:#1b2430; stroke-width:1.1; stroke-linejoin:round; filter:drop-shadow(0 3px 5px #0006); }
+  #ghand::before { content:""; position:absolute; left:14px; top:4px; width:22px; height:22px; margin:-4px; border-radius:50%; background:#fff9; }
+  @keyframes gup { 0% { transform:translateY(40px); opacity:0; } 15% { opacity:1; } 60% { transform:translate(var(--gx,0),-110px); opacity:1; } 80%,100% { transform:translate(var(--gx,0),-120px); opacity:0; } }
+  @keyframes gdown { 0% { transform:translateY(-110px); opacity:0; } 15% { opacity:1; } 60% { transform:translateY(40px); opacity:1; } 80%,100% { transform:translateY(46px); opacity:0; } }
+  @keyframes gtap { 0%,100% { transform:translateY(-20px) scale(1); opacity:1; } 45% { transform:translateY(-20px) scale(.78); } 60% { transform:translateY(-20px) scale(1); } }
+  #ghand.up { animation:gup 1.3s ease-in-out infinite; } #ghand.fast { animation-duration:.9s; } #ghand.down { animation:gdown 1.3s ease-in-out infinite; } #ghand.tap { animation:gtap .9s ease-in-out infinite; }
+  @media (prefers-reduced-motion:reduce) { #ghand { animation-duration:3s !important; } }
+  .nbcard { border:1px solid var(--line); border-radius:14px; background:var(--panel); padding:12px 14px 6px; margin-bottom:10px; } .nbhead { display:flex; align-items:center; gap:10px; } .nbhead b { flex:1; font-size:16px; } .nbhead span { font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; } .nbhead button { font:inherit; font-size:13px; color:var(--dim); background:transparent; border:0; padding:6px 0 6px 8px; }
+  .nbbar { height:5px; border-radius:3px; background:var(--line); margin:8px 0 4px; overflow:hidden; } .nbbar i { display:block; height:100%; background:var(--good); }
+  .nbrow { display:flex; align-items:center; gap:10px; width:100%; min-height:44px; font:inherit; font-size:15px; text-align:left; color:var(--ink); background:transparent; border:0; border-top:1px solid var(--line); padding:8px 0; } .nbrow:first-of-type { border-top:0; } .nbrow .k { flex:none; width:20px; height:20px; border-radius:50%; border:2px solid var(--line); display:grid; place-items:center; font-size:12px; color:#fff; } .nbrow.ok .k { background:var(--good); border-color:var(--good); } .nbrow.ok { color:var(--dim); } .nbrow .g { flex:1; } .nbrow small { display:block; font-size:12px; color:var(--dim); }
+  #dcard:empty { display:none; } body:has(#pause:not(.hidden)) :is(#gtalk, #ghand) { display:none; }
+  .nbtip { display:flex; align-items:flex-start; gap:10px; border-radius:12px; background:#e9f3fd; color:var(--ink); padding:10px 12px; margin-bottom:10px; font-size:14px; line-height:1.6; } .nbtip span { flex:1; } .nbtip button { font:inherit; font-size:13px; font-weight:700; color:var(--accent); background:transparent; border:0; padding:2px 0 2px 8px; white-space:nowrap; }`; document.head.appendChild(st); }
+const GS = { // 邊打邊學的五關。dir＝要怎麼滑、y＝球掉到多高時停住、ok＝打對了沒
+  up: { t: '往上滑', say: '球停住等你了。<b>手指往上滑</b>，把球打到對面後場。', live: '這次球不停。圈亮起來就<b>往上滑</b>。', dir: 'up', feed: 'lift', y: 3.25, n: 2, slow: true },
+  down: { t: '往下滑', say: '換<b>往下滑</b>：輕輕放到對面網前，讓對手跑。', live: '再一次。圈亮起來就<b>往下滑</b>。', dir: 'down', feed: 'lift', y: 3.0, n: 2, slow: true },
+  tap: { t: '點一下', say: '這球又快又低，來不及滑。<b>點一下</b>就擋回去。', live: '再一次，球到身邊就<b>點一下</b>。', dir: 'tap', feed: 'smash', y: 1.7, n: 2, slow: true },
+  side: { t: '打左右', say: ['往哪邊滑，球就飛哪邊。<b>往右上滑</b>。', '換<b>往左上滑</b>。'], dir: 'up', side: [1, -1], feed: 'lift', y: 3.0, n: 2, slow: true },
+  smash: { t: '殺球', say: '圈變<b>紅色</b>就是殺球點。<b>往上快快滑</b>！', live: '自己抓時機：等圈變<b>紅色</b>，再往上快快滑。', dir: 'up', feed: 'lift', y: 2.62, n: 2, slow: true, smash: 1 },
+};
+const ONB = ['hi', 'up', 'down', 'tap', 'side', 'smash', 'cal', 'view', 'match', 'end'], ONB_T = ['打個招呼', '往上滑', '往下滑', '點一下', '打左右', '殺球', '照你的手', '視角聲音', '小比賽', '完成'];
+let onbStep = 0, gOn = false, gTouched = false, gWaitAt = 0, gMini = null, gHold = false, gTimer = 0;
+const onbGet = () => { try { return JSON.parse(localStorage.getItem('bm-guide') || 'null') || {}; } catch (e) { return {}; } };
+const onbPut = o => { nb = { ...nb, ...o }; if (!SBX) try { localStorage.setItem('bm-guide', JSON.stringify(nb)); } catch (e) {} };
+let nb = onbGet(); // { step：引導做到哪、on：要不要顯示新手任務、done：{…}、tips：{…} }
 const onbNeed = () => { try { if (localStorage.getItem('bm-onb')) return false; } catch (e) {} return !SBX && doneSet.size === 0 && GR.total(grow) === 0; };
+const inG = () => !!(lesson && lesson.G);
 function onbStart() {
   openHome('match'); homeEl.classList.add('hidden');
-  settings.demo = 1; restart(); updateScore(); setHint(); // 後面放電腦示範：換視角時看得到
-  onbStep = 0; onbTry = {}; onbEl.classList.remove('hidden'); onbShow();
+  gOn = true; onbGo(0);
 }
-function onbEnd(lessonNext) {
+function guideOff() { clearTimeout(gTimer); gHold = false; gMini = null; gTalk.classList.add('hidden'); gHand.classList.add('hidden'); onbEl.classList.add('hidden'); gOn = false; if (gKeep) { Object.assign(settings, gKeep); gKeep = null; diffCache.clear(); applyMode(); syncSettingsUI(); setTimeout(() => { if (!gOn) restart(); }, 0); } }
+function onbEnd(to) {
   try { if (!SBX) localStorage.setItem('bm-onb', String(Date.now())); } catch (e) {}
-  onbEl.classList.add('hidden'); openHome(lessonNext ? 'practice' : 'match');
-  if (lessonNext) openLessonIntro(0);
+  onbPut({ step: 0, on: nb.off ? 0 : 1 }); openHome(to || 'match'); nbBuild();
 }
-const ARROW = { up: '<svg class="i" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6"/></svg>', down: '<svg class="i" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></svg>', tap: '<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><circle cx="12" cy="12" r="8"/></svg>' };
-const TRY = [['up', '往上滑', '高遠球、殺球、挑球'], ['down', '往下滑', '吊球、放網、擋網'], ['tap', '點一下', '平抽（腰部的快球）']];
+function onbGo(k) { // 換到第幾步
+  clearTimeout(gTimer); onbStep = clamp(k, 0, ONB.length - 1); const id = ONB[onbStep]; gHold = false; gHand.classList.add('hidden'); gTalk.classList.add('hidden');
+  if (onbStep) onbPut({ step: onbStep });
+  if (GS[id]) { onbEl.classList.add('hidden'); guidePlay(id); return; }
+  if (id === 'match' && gMini && gMini.on) return;
+  endLesson(); if (gKeep && id === 'end') { Object.assign(settings, gKeep); gKeep = null; diffCache.clear(); applyMode(); syncSettingsUI(); }
+  settings.demo = 1; restart(); updateScore(); setHint(); // 卡片後面放電腦示範：換視角時看得到
+  onbEl.classList.remove('hidden'); onbShow();
+}
+function guidePlay(id) { // 開始一關
+  settings.demo = 0; if (!lesson) dropBreak(); lesson = { i: -2, count: 0, miss: 0, G: { ...GS[id], id, hint: '' } }; applyMode();
+  $('#score').style.display = 'none'; $('#lessonbar').style.display = 'none'; $('#banner').textContent = ''; $('#ailabel').textContent = ''; $('#lessonmsg').textContent = ''; setHint();
+  phase = 'feed'; phaseT = simT + 0.9; me.plan = cpu.plan = null; pending = null; me.coolUntil = 0; gTouched = false; guideSay();
+}
+const gCold = () => inG() && (lesson.count === 0 || lesson.miss >= 2 || !!lesson.G.side); // 這一球要不要停住等：第一球、打左右、連兩球沒打好時
+function guideSay(msg, cls) {
+  const G = lesson.G, t = msg || (Array.isArray(G.say) ? G.say[Math.min(lesson.count, G.say.length - 1)] : gCold() ? G.say : G.live);
+  gTalk.className = cls || ''; gTalk.innerHTML = `<div class="gt"><span>${onbStep} / ${ONB.length - 1}・${G.t}</span><button data-o="skip">跳過引導</button></div><p>${t}</p><div class="gd">${Array.from({ length: G.n }, (_, i) => `<i class="${i < lesson.count ? 'on' : ''}"></i>`).join('')}</div>`;
+}
+function guideFreeze() { // 球停住：進到打得到的範圍、掉到剛好的高度，還沒滑
+  if (gHold) return true;
+  if (!inG() || phase !== 'rally' || pending || simT < me.coolUntil) return false;
+  if (!gCold()) return false; const r = reachInfo(); if (!r || !r.ok || r.y > lesson.G.y || r.y < 0.35) return false;
+  if (!gWaitAt) { gWaitAt = performance.now(); guideHand(true); } return true;
+}
+function guideHand(on) {
+  const G = lesson && lesson.G; if (!on || !G) { gHand.classList.add('hidden'); return; }
+  const s = G.side ? G.side[Math.min(lesson.count, 1)] : 0; gHand.style.setProperty('--gx', `${s * 80}px`); gHand.className = `${G.dir}${G.smash ? ' fast' : ''}`;
+}
+function guideTouch() { if (gOn) gHand.classList.add('hidden'); }
+function guideSwipe(g) { // 手指放開：停住的時候滑錯方向不算，直接告訴他；回傳 true＝這一下吃掉
+  if (!gOn || !inG()) return false; if (!guideFreeze()) return false;
+  const G = lesson.G, d = g.type === 'tap' ? 'tap' : g.dir, s = G.side ? G.side[Math.min(lesson.count, 1)] : 0;
+  const no = d !== G.dir ? { up: '要<b>往上</b>滑喔，再試一次。', down: '要<b>往下</b>滑喔，再試一次。', tap: '不用滑，<b>點一下</b>就好。' }[G.dir] : s && g.aimX * s < 0.3 ? `再往<b>${s > 0 ? '右' : '左'}</b>斜一點。` : '';
+  if (no) { guideSay(no, 'no'); guideHand(true); return true; }
+  gWaitAt = 0; return false;
+}
+function guideHit(key, o, land) { // 打到了：對不對
+  const G = lesson.G; gWaitAt = 0; gHand.classList.add('hidden');
+  const up = ['clear', 'aclear', 'smash', 'jumpsmash', 'slicesmash', 'lift', 'kill', 'push', 'drive'].includes(key) && !o.tap, dn = ['slowdrop', 'fastdrop', 'slicedrop', 'net', 'spin', 'cross', 'block'].includes(key), s = G.side ? G.side[Math.min(lesson.count, 1)] : 0;
+  const ok = G.smash ? CR.KEYS.smash.has(key) : G.dir === 'tap' ? !!o.tap : G.dir === 'down' ? dn : up && (!s || land.x * s > 0.3);
+  lesson.hit = true;
+  if (ok) { lesson.count++; lesson.miss = 0; guideSay({ up: '漂亮！這樣打又高又遠。', down: '很好，球輕輕落在網前。', tap: '擋回去了，就是這麼快。', side: '對，球跟著你的手走。', smash: '殺得好！' }[G.id], 'ok'); if (settings.vib && navigator.vibrate) navigator.vibrate(15); }
+  else { lesson.miss++; guideSay(G.smash ? (key === 'clear' ? '太早了，那是高遠球。<b>等圈變紅</b>再滑。' : '慢了一點。圈<b>一變紅</b>就滑。') : `這球打成「${SHOTS[key].name}」，再來一球。`, 'no'); }
+}
+function guideLanded() { // 球落地：夠了就下一關，不夠再餵一球
+  const L = lesson, G = L.G; if (!L.hit) { L.miss++; guideSay('沒打到沒關係，<b>再來一球</b>。', 'no'); } L.hit = false; gWaitAt = 0;
+  if (L.count >= G.n) { phase = 'lessonwait'; gTimer = setTimeout(() => { if (gOn && lesson === L) onbGo(onbStep + 1); }, 700); return; }
+  phase = 'feed'; phaseT = simT + 1.0; gTimer = setTimeout(() => { if (gOn && lesson === L && phase !== 'lessonwait') guideSay(); }, 900);
+}
+function guideMatch() { // 跟教練的小比賽：先拿 3 分
+  onbEl.classList.add('hidden'); const ov = { ring: 1, mode: 1, target: 11, games: 1, oppLv: 1, pers: 1, stamina: 0, growQ: 0, hawk: 0, oSpd: 0, oRea: 0, oSta: 0, oAcc: 0, oAtk: 0 };
+  settings.demo = 0; if (!gKeep) { gKeep = {}; for (const k in ov) gKeep[k] = settings[k]; } Object.assign(settings, ov); diffCache.clear(); applyMode(); gMini = { on: 1 }; restart(); updateScore(); setHint();
+  guideMini('輪到你發球：<b>往下滑</b>發短球，往上滑發遠球。'); gHand.style.setProperty('--gx', '0px'); gHand.className = 'down';
+}
+function guideMini(t) { gTalk.className = ''; gTalk.innerHTML = `<div class="gt"><span>小比賽・先拿 3 分</span><button data-o="skip">跳過引導</button></div><p>${t}</p>`; clearTimeout(gTimer); gTimer = setTimeout(() => gTalk.classList.add('hidden'), 6000); }
+function guidePoint(i) { // 小比賽每一分；回傳 true＝打完了
+  if (!gMini) return false; const [a, b] = scores; gHand.classList.add('hidden');
+  if (a >= 3 || b >= 3) { gMini = { a, b }; phase = 'lessonwait'; $('#banner').textContent = a > b ? '你贏了！' : '教練贏了這一場'; gTimer = setTimeout(() => { if (gOn) onbGo(ONB.length - 1); }, 1400); return true; }
+  guideMini(i === 0 ? ['拿到第一分了！下面會寫這顆球<b>可以怎麼滑</b>。', '再一分就贏了。'][a - 1] || '好球！' : '沒關係。球旁邊的<b>圈亮起來</b>再滑，不用急。'); return false;
+}
+const onbDots = () => `<div class="odots" aria-label="第 ${onbStep + 1} 步，共 ${ONB.length} 步">${ONB.map((_, i) => `<i class="${i === onbStep ? 'on' : i < onbStep ? 'done' : ''}"></i>`).join('')}</div>`;
 function onbShow() {
-  const dots = `<div class="odots">${Array.from({ length: ONB_N }, (_, i) => `<i class="${i === onbStep ? 'on' : i < onbStep ? 'done' : ''}"></i>`).join('')}</div>`;
-  const skip = onbStep > 0 && onbStep < ONB_N - 1 ? '<button class="oskip" data-o="skip">跳過引導</button>' : '';
-  let body = '';
-  if (onbStep === 0) body = `<h3>歡迎來到羽球物語</h3><p>這個遊戲用<b>一根手指滑動</b>來打球：角色會自己跑到球的位置，你只要決定什麼時候打、打哪一種球。</p><p>接下來大約 1 分鐘，幫你把操作設好、試滑幾下。</p><button class="btn main" data-o="next">開始</button><button class="btn" data-o="skip">我玩過了，跳過</button><p class="osm">已經有帳號：之後到「球員」分頁登入，進度會合併過來。</p>`;
-  if (onbStep === 1) body = `<h3>打球輔助</h3><p>第一次玩建議兩個都開，熟了再到設定關掉。</p><div class="orow"><span>擊球提示圈<small>球進到打得到的範圍時，球旁邊亮一個圈</small></span><div class="seg" data-k="ring"><button data-v="0">關</button><button data-v="1">開</button></div></div><div class="orow"><span>擊球慢動作輔助<small>球快到時稍微放慢，比較好抓時機</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div><button class="btn main" data-o="next">下一步</button>`;
-  if (onbStep === 2) body = `<h3>視角和聲音</h3><p>上面是電腦在示範，換視角馬上看得到。不確定就用「標準」。</p><div class="orow col"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div><div class="orow col"><span>音量</span><div class="seg" data-k="vol"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div><button class="btn main" data-o="next">下一步</button>`;
-  if (onbStep === 3) {
-    const n = TRY.filter(([k]) => onbTry[k]).length;
-    body = `<h3>試滑三種手勢</h3><p>在下面的灰色區域試試看。滑得越長、越快，力道越大；滑的方向斜一點，球就往那邊飛。</p><div class="otry">${TRY.map(([k, t, d]) => `<div class="${onbTry[k] ? 'ok' : ''}">${ARROW[k]}<b>${t}</b><small>${onbTry[k] ? onbTry[k] : d}</small></div>`).join('')}</div><div class="opad" id="opad"><span id="opadmsg">在這裡滑一下</span></div><button class="btn main" data-o="next" ${n >= 3 ? '' : 'disabled'}>${n >= 3 ? '下一步' : `還差 ${3 - n} 種`}</button>`;
-  }
-  if (onbStep === 4) body = `<h3>設好了！</h3><p>建議接著上<b>新手訓練</b>：18 堂短短的課，一堂只要打幾球，教你每一種球怎麼滑。</p><p class="osm">剛剛的設定之後都可以在「球員」分頁 → 設定裡改，也可以從那裡重新跑一次引導。</p><button class="btn main" data-o="lesson">去上第 1 課：擊球範圍</button><button class="btn" data-o="home">先回主選單</button>`;
-  onbEl.innerHTML = `<div class="obox">${dots}${skip}${body}</div>`;
-  syncSettingsUI();
-  if (onbStep === 3) onbPad();
-}
-function onbPad() { // 自己判斷這一下是哪種手勢（跟遊戲的方向規則一樣：往上、往下、點一下）
-  const pad = $('#opad'); let p0 = null, path = [];
-  pad.addEventListener('pointerdown', e => { p0 = { x: e.clientX, y: e.clientY, t: performance.now() }; path = [p0]; pad.setPointerCapture(e.pointerId); });
-  pad.addEventListener('pointermove', e => { if (p0) path.push({ x: e.clientX, y: e.clientY }); });
-  pad.addEventListener('pointerup', e => {
-    if (!p0) return; const dx = e.clientX - p0.x, dy = e.clientY - p0.y, dist = Math.hypot(dx, dy), dt = performance.now() - p0.t; p0 = null;
-    const k = dist < 18 ? (dt < 350 ? 'tap' : null) : Math.abs(dy) >= Math.abs(dx) * 0.6 ? (dy < 0 ? 'up' : 'down') : null;
-    const msg = $('#opadmsg');
-    if (!k) { msg.textContent = dist < 18 ? '按太久了，點一下就放開' : '太橫了：往上或往下滑'; return; }
-    const pow = Math.min(100, Math.round((dist / Math.max(1, pad.clientHeight) * 0.7 + Math.min(1, dist / Math.max(60, dt) / 2.2) * 0.3) * 100));
-    const r = dx / Math.max(1, Math.abs(dy)), side = k === 'tap' ? '' : Math.abs(r) < 0.2 ? '・直直過去' : r > 0 ? '・往右斜' : '・往左斜';
-    const txt = k === 'tap' ? '收到：點一下' : `收到：${k === 'up' ? '往上滑' : '往下滑'}・力道 ${pow}%${side}`;
-    onbTry[k] = k === 'tap' ? '收到' : `力道 ${pow}%${side}`; if (settings.vib && navigator.vibrate) navigator.vibrate(15); onbShow(); $('#opadmsg').textContent = txt;
-  });
-  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart', 'touchmove']) pad.addEventListener(ev, e => e.stopPropagation());
+  const id = ONB[onbStep], skip = onbStep > 0 && id !== 'end' ? '<button class="oskip" data-o="skip">跳過引導</button>' : ''; let b = '';
+  if (id === 'hi') { const ready = !!(me.rig && cpu.rig), r = nb.step > 0 && nb.step < ONB.length - 1;
+    b = `<h3>歡迎來到羽球物語</h3><p>用<b>一根手指滑動</b>就能打羽球，跑步交給角色。先打幾球試試看，大約 3 分鐘。</p>${r ? `<button class="btn main" data-o="resume" ${ready ? '' : 'disabled'}>${ready ? `接著上次：${ONB_T[nb.step]}` : '角色準備中…'}</button><button class="btn" data-o="next" ${ready ? '' : 'disabled'}>從頭開始</button>` : `<button class="btn main" data-o="next" ${ready ? '' : 'disabled'}>${ready ? '開始打第一球' : '角色準備中…'}</button>`}<button class="btn" data-o="skip">我玩過了，跳過</button><p class="osm">已經有帳號：之後到「球員」分頁登入，進度會合併過來。</p>`;
+    if (!ready) gTimer = setTimeout(() => { if (gOn && ONB[onbStep] === 'hi') onbShow(); }, 400); }
+  if (id === 'cal') b = swCal ? `<h3>已經照你的手校正好了</h3><p>滑的<b>長短</b>決定打多遠，<b>快慢</b>決定球多快。</p><button class="btn main" data-o="next">下一步</button><button class="btn" data-o="cal">重新校正</button>` : `<h3>照你的手調整</h3><p>滑的<b>長短</b>決定打多遠，<b>快慢</b>決定球多快。每個人滑的都不一樣，量一下會準很多，大約 30 秒。</p><button class="btn main" data-o="cal">開始量</button><button class="btn" data-o="next">之後再說</button>`;
+  if (id === 'view') b = `<h3>選你喜歡的看法</h3><p>上面是電腦在示範，按了馬上看得到。不確定就用「標準」。</p><div class="orow col"><span>視角</span><div class="seg" data-k="cam"><button data-v="0">標準</button><button data-v="1">近距離</button><button data-v="2">肩後</button><button data-v="3">球員</button></div></div><div class="orow"><span>擊球慢動作輔助<small>球快到時稍微放慢，新手建議開</small></span><div class="seg" data-k="assist"><button data-v="0">關</button><button data-v="1">開</button></div></div><div class="orow"><span>音量</span><div class="seg" data-k="vol"><button data-v="0">關</button><button data-v="1">小</button><button data-v="2">中</button><button data-v="3">大</button></div></div><button class="btn main" data-o="next">下一步</button>`;
+  if (id === 'match') b = `<h3>來一場小比賽</h3><p>對手是 1 級的電腦，<b>先拿 3 分</b>就贏。忘記怎麼打的話，畫面下面會寫這顆球可以怎麼滑。</p><button class="btn main" data-o="mini">開始</button><button class="btn" data-o="next">先不比</button>`;
+  if (id === 'end') { const w = gMini && gMini.a != null ? (gMini.a > gMini.b ? `你 ${gMini.a}：${gMini.b} 贏了第一場。` : `第一場 ${gMini.a}：${gMini.b}，已經打得有模有樣了。`) : '基本動作你都會了。';
+    b = `<h3>準備好了！</h3><p>${w}接下來想做什麼？</p><button class="btn main" data-o="lesson">學更多球路（新手訓練）</button><button class="btn" data-o="home">自己打一場</button><button class="btn" data-o="career">從生涯故事開始</button><p class="osm">主選單會有「新手任務」接著帶你。這個引導可以在「球員」分頁 → 設定 → 操作 重新跑。</p>`; }
+  onbEl.innerHTML = `<div class="obox">${onbDots()}${skip}${b}</div>`; syncSettingsUI();
 }
 for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'touchstart']) onbEl.addEventListener(ev, e => e.stopPropagation());
-onbEl.addEventListener('click', e => {
-  const b = e.target.closest('[data-o]'); if (!b) return; // 不擋 click：裡面的 .seg 要靠全域的設定按鈕處理
+function onbClick(e) {
+  const b = e.target.closest('[data-o]'); if (!b || b.disabled) return; // 不擋 click：裡面的 .seg 要靠全域的設定按鈕處理
   const o = b.dataset.o; ensureAudio();
-  if (o === 'next') { onbStep = Math.min(ONB_N - 1, onbStep + 1); onbShow(); }
-  else if (o === 'skip' || o === 'home') onbEnd(false);
-  else if (o === 'lesson') onbEnd(true);
-});
+  if (o === 'next') onbGo(onbStep + 1); else if (o === 'resume') onbGo(nb.step);
+  else if (o === 'cal') { onbEl.classList.add('hidden'); calOpen(); calS.back = () => { if (!gOn) return; if (swCal) onbGo(onbStep + 1); else { onbEl.classList.remove('hidden'); onbShow(); } }; }
+  else if (o === 'mini') guideMatch();
+  else if (o === 'skip' || o === 'home') { if (o === 'home') nbMark('guide'); onbEnd('match'); }
+  else if (o === 'lesson') { nbMark('guide'); onbEnd('practice'); openLessonIntro(Math.max(0, LESSONS.findIndex((L, i) => !doneSet.has(i)))); }
+  else if (o === 'career') { nbMark('guide'); onbEnd('career'); }
+}
+onbEl.addEventListener('click', onbClick); gTalk.addEventListener('click', onbClick);
 document.addEventListener('click', e => { if (e.target.closest('[data-onb]')) { hideOverlays(); onbStart(); } });
-window.__onb = { start: onbStart, end: onbEnd, need: onbNeed, get step() { return onbStep; }, set step(v) { onbStep = v; onbShow(); }, get tried() { return onbTry; } }; // 測試用
+// ---------- 新手任務（主選單「比賽」分頁最上面）：跑過引導的人才有，六件都做完、或按「收起來」就不見 ----------
+const NB = [['guide', '跑完新手引導', '認識三種滑法'], ['cal', '做滑動校正', '照你的手調整長短和快慢'], ['lesson', '上 3 堂新手訓練', '學高遠、殺球、吊球'], ['match', '打完一場比賽', '輸贏都算'], ['look', '幫角色換個造型', '「球員」分頁點一格就能換'], ['career', '看看生涯故事', '一關一關往上打']];
+const NB_TIP = { practice: '<b>練習</b>：一種球一堂課，或用發球機一直練同一種球。', events: '<b>賽事</b>：生涯是有劇情的一關一關；錦標賽要連贏好幾場。', shop: '<b>商店</b>：打完比賽會拿到遊戲幣，可以買球拍和造型。', mine: '<b>球員</b>：換角色、換衣服、加能力值，設定也在這裡。' };
+const nbHas = k => (k === 'cal' ? !!swCal : k === 'lesson' ? doneSet.size >= 3 : !!(nb.done && nb.done[k]));
+function nbMark(k) { if (nb.done && nb.done[k]) return; onbPut({ done: { ...(nb.done || {}), [k]: 1 } }); if (!homeEl.classList.contains('hidden')) nbBuild(); }
+function nbBuild(tab) {
+  const on = !!nb.on, n = NB.filter(q => nbHas(q[0])).length; homeEl.querySelectorAll('.nbcard, .nbtip').forEach(e => e.remove());
+  if (!on) return; if (n === NB.length) { onbPut({ on: 0, off: 1 }); popup('新手任務完成', '接下來照自己的步調玩', '#24a46b'); return; }
+  const T = homeEl.querySelector('.tab[data-tab="match"] .tabtitle'); $('#firsttip').style.display = 'none';
+  T.insertAdjacentHTML('afterend', `<div class="nbcard"><div class="nbhead"><b>新手任務</b><span>${n} / ${NB.length}</span><button data-nb="off">收起來</button></div><div class="nbbar"><i style="width:${n / NB.length * 100}%"></i></div>${NB.filter(q => !nbHas(q[0])).slice(0, 3).map(([k, t, d]) => `<button class="nbrow" data-nb="${k}"><span class="k"></span><span class="g">${t}<small>${d}</small></span><span class="chev">›</span></button>`).join('')}</div>`);
+  const cur = tab || (homeEl.querySelector('#nav button.on') || { dataset: {} }).dataset.tab;
+  if (NB_TIP[cur] && !(nb.tips && nb.tips[cur])) homeEl.querySelector(`.tab[data-tab="${cur}"] .tabtitle`).insertAdjacentHTML('afterend', `<div class="nbtip"><span>${NB_TIP[cur]}</span><button data-nbt="${cur}">知道了</button></div>`);
+}
+homeEl.addEventListener('click', e => {
+  const t = e.target.closest('[data-nbt]'); if (t) { onbPut({ tips: { ...(nb.tips || {}), [t.dataset.nbt]: 1 } }); nbBuild(); return; }
+  if (e.target.closest('[data-hme],[data-hof],[data-hit],[data-hstep]')) nbMark('look');
+  const b = e.target.closest('[data-nb]'); if (!b) return; const k = b.dataset.nb;
+  if (k === 'off') { onbPut({ on: 0, off: 1 }); nbBuild(); $('#firsttip').style.display = doneSet.size ? 'none' : ''; }
+  else if (k === 'guide') onbStart(); else if (k === 'cal') calOpen(); else if (k === 'lesson') showTab('practice'); else if (k === 'match') $('#play').click(); else if (k === 'look') showTab('mine'); else if (k === 'career') showTab('career');
+});
+window.__onb = { start: onbStart, end: onbEnd, need: onbNeed, go: onbGo, get step() { return onbStep; }, get id() { return ONB[onbStep]; }, get nb() { return nb; }, frozen: () => inG() && guideFreeze(), get on() { return gOn; }, get L() { return lesson; } }; // 測試用
 
 // ---------------- 每日練習（企劃 §13.17，規則在 daily.js） ----------------
 try { daily.days = JSON.parse(localStorage.getItem('bm-daily') || '{}') || {}; } catch (e) {}
@@ -4575,7 +4697,7 @@ $('#career-tab').addEventListener('click', e => {
 $('#copen').onclick = () => { carPick = null; carCh = null; showTab('career'); };
 $('#cback').onclick = () => showTab('events');
 window.__career = { CR, get data() { return career; }, set data(v) { career = v; }, start: id => startCareer(CR.ALL.find(m => m.id === id)), get now() { return carNow; }, carCount, carPoint, carFinish, point: (w, r) => point(w, r) }; // 測試用
-const curL = () => lesson.L || LESSONS[lesson.i]; // 新手訓練的課，或發球機（lesson.L）
+const curL = () => lesson.G || lesson.L || LESSONS[lesson.i]; // 新手訓練的課，或發球機（lesson.L）
 
 // ---------------- 練習模式・發球機（企劃 §13.3） ----------------
 // 對面的電腦當發球機：照選的球路和落點打過來；你回的球落在對面場內＝成功。
@@ -4823,7 +4945,7 @@ function render(rdt) {
   trailGeo.attributes.position.needsUpdate = true;
 
   // 提示：地上標出球會落到哪裡；球進到打得到的範圍時，球旁邊亮一個圈（顏色＝高／腰／低）
-  const showAid = settings.ring && !settings.demo && phase === 'rally' && me.plan && shuttle.lastHitter !== me;
+  const showAid = (settings.ring || inG()) && !settings.demo && phase === 'rally' && me.plan && shuttle.lastHitter !== me;
   groundMark.visible = !!showAid;
   if (showAid) groundMark.position.set(me.plan.x, 0.02, me.plan.z);
   if (skPrev) { groundMark.visible = !!skPrev.mark; if (skPrev.mark) groundMark.position.set(skPrev.mark.x, 0.02, skPrev.mark.z); }
@@ -4831,7 +4953,7 @@ function render(rdt) {
   groundMark.scale.setScalar(1 + eyeT * 0.9);
   innerRing.visible = false;
   const reach = settings.demo ? null : reachInfo();
-  outerRing.visible = !!(settings.ring && reach && reach.ok && !skPrev);
+  outerRing.visible = !!((settings.ring || inG()) && reach && reach.ok && !skPrev);
   if (outerRing.visible) {
     outerRing.position.set(p.x, p.y, p.z);
     outerRing.quaternion.copy(camera.quaternion);
@@ -4839,7 +4961,7 @@ function render(rdt) {
     outerRing.material.color.set({ top: 0xff9a3d, high: 0xff3b3b, mid: 0xffd84d, low: 0x6fc3ff }[reach.zone]);
   }
   const killPlan = !settings.demo && phase === 'rally' && me.plan && me.plan.kind === 'mid' && me.plan.y > 1.55 && Math.abs(me.plan.z) < 2.3 && shuttle.lastHitter !== me;
-  if (settings.ring && killPlan && !outerRing.visible) { // 還搆不到：在撲球點先亮紫色預告圈
+  if ((settings.ring || inG()) && killPlan && !outerRing.visible) { // 還搆不到：在撲球點先亮紫色預告圈
     outerRing.visible = true;
     outerRing.position.set(me.plan.x, me.plan.y, me.plan.z); outerRing.quaternion.copy(camera.quaternion);
     outerRing.scale.setScalar(1.25 + 0.15 * Math.sin(performance.now() / 120));
@@ -4869,6 +4991,7 @@ function loop(now) {
   if (NETM && NETM.playing) { hitStop = 0; if (NETM.frozen) rdt = 0; } // 連線：兩邊的時間要一樣快（不放慢、不停頓）；斷線等待時停住
   if (hitStop > 0) { hitStop -= rdt; rdt = 0; }
   if (window.__freeze) rdt = 0; // 測試用：暫停
+  if (guideFreeze()) rdt = 0; // 新手引導：球停住等你滑
   if (!homeEl.classList.contains('hidden') || !pauseEl.classList.contains('hidden') || !$('#mstats').classList.contains('hidden')) rdt = 0; // 主選單、暫停中、看練習結果
   const rr = settings.assist && !settings.demo ? reachInfo() : null;
   // 慢動作輔助：球進到打得到的範圍才慢慢變慢；很快的球（殺球、平抽）不放慢

@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14837';
-import { walkPos, walkYaw } from './footwork.js?v=14837';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14838';
+import { walkPos, walkYaw } from './footwork.js?v=14838';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -1073,10 +1073,10 @@ export class Rig {
     if (this.lungeHold && t < this.lungeHold && (a.swingKind === 'behind' || a.swingKind === 'tweener')) return;
     // 有排好的步法：照著踩（真實羽球步法），不自己補步
     if (a.fw && t <= a.fw.end + 0.12) {
-      for (const m of a.fw.moves) if (!m.started && t >= m.t0) {
+      for (const m of a.fw.moves) if (!m.started && t >= (m.ft0 ?? m.t0)) {
         m.started = true; const LS = !O32 && !m.air && !m.lunge ? this.legSide(a, m, th) : null; if (m.lunge || m.air) this.pvT = null;
-        if (LS) this.step(m.foot, LS.x, LS.z, m.t0, m.dur, m.lift, LS.toe); else this.step(m.foot, m.to.x, m.to.z, m.t0, m.dur, m.lift, m.toe ?? th + toeOut(m.foot, 0.6));
-        if (m.lunge && m.foot === 'R') this.dragBack(m.to, m.body, m.t0, m.dur, a.side); // 跨步：後腳往後滑、伸直
+        if (LS) this.step(m.foot, LS.x, LS.z, m.t0, m.dur, m.lift, LS.toe); else this.step(m.foot, m.to.x, m.to.z, m.ft0 ?? m.t0, m.fd ?? m.dur, m.lift, m.toe ?? th + toeOut(m.foot, 0.6));
+        if (m.lunge && m.foot === 'R') this.dragBack(m.to, m.body, m.ft0 ?? m.t0, m.fd ?? m.dur, a.side); // 跨步：後腳往後滑、伸直
       }
       this.lastStep = t;
       return;
