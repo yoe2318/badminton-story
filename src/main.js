@@ -503,6 +503,7 @@ async function loadMe0() {
 let doublesLoading = false, doublesAgain = false;
 async function loadDoublesRigs() {
   if (doublesLoading) { doublesAgain = true; return; } doublesLoading = true;
+  cpu.cid ??= oppChar(settings.opp); // 剛啟動時對手可能還沒開始載，先認定是誰，隊友和第二個對手才配得對
   const ev = evNow(), rin = settings.mateWho && CR.beat(career, '1-6'), picks = [], T = tourKeep && !carNow && tour.cur && TN.isDbl(tour.cur) ? tour.cur : null, tf = T && TN.myFoe(T);
   if (T && tf) { // 錦標賽雙打：隊友、對手第二個人照籤表（撞衫就換一套）
     const mc = oppChar(T.players[0].mate.opp), c2 = oppChar(tf.opp[1]), usedM = [meId(), cpu.mid], mm = npcModel(mc, usedM); usedM.push(mm);
