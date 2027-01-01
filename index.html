@@ -435,7 +435,7 @@
           <div class="row"><span>角色</span><div class="seg" data-k="opp"><button data-v="0">渋</button><button data-v="1">ビビ</button><button data-v="2">ヴィータ</button><button data-v="3">ヴィクトリア</button><button data-v="10">貓耳</button><button data-v="17">青</button><button data-v="18">玄</button><button data-v="16">颯</button><button data-v="19">玲司</button><button data-v="20">琉璃</button><button data-v="21">曜</button></div></div>
           <div class="row lvrow"><span>強度<small>1～10 級</small></span><div class="lvbox"><input type="range" class="lv" id="lv-opp" data-k="oppLv" min="1" max="10" step="1"><output></output></div></div>
           <div class="row lvrow dblonly"><span>對手 2 強度<small>雙打的另一個對手</small></span><div class="lvbox"><input type="range" class="lv" id="lv-opp2" data-k="opp2Lv" min="1" max="10" step="1"><output></output></div></div>
-          <div class="row dblonly"><span>對手的防守值<small>頭上的盾牌條。殺球會扣，扣光就「破防」4 秒：再殺他會殺穿，隊友過來補，另一邊就有空檔</small></span></div>
+          <div class="row dblonly"><span>電腦的防守值<small>對手和隊友頭上的盾牌條，越強的越長。殺球、跳殺、撲球會扣，球飛到他面前越快扣越多；扣光就「破防」4 秒：再殺他會殺穿，旁邊的人過來補，另一邊就有空檔。體力越少，回得越慢</small></span></div>
           <div class="row"><span>個性</span><div class="seg" data-k="pers"><button data-v="0">隨機</button><button data-v="1">全能</button><button data-v="2">進攻</button><button data-v="3">防守</button><button data-v="4">網前</button><button data-v="5">花招</button></div></div>
           <details class="sub"><summary><span>分項細調</span><span class="val" id="v-adj"></span></summary><div class="adjrows"></div></details>
         </details>
@@ -537,7 +537,7 @@
       <div class="list" id="trophies"></div>
       </div>
       <div data-pg="set" hidden>
-      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.55.0</p>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.56.0</p>
       <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
       <button class="btn main acct" id="acctbtn">用 Google 登入</button>
       <div class="glabel">遊戲設定</div>
@@ -596,7 +596,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1550"></script>
+<script type="module" src="src/main.js?v=1560"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
@@ -615,16 +615,8 @@
 })();
 </script>
 <script>
-// 離線也能玩：註冊 service worker；有新版時重新整理一次就換新
-if ('serviceWorker' in navigator) {
-  const hadSW = !!navigator.serviceWorker.controller; // 第一次打開不用重新整理，只有「換新版」才重整
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').then(reg => {
-    reg.addEventListener('updatefound', () => {
-      const w = reg.installing;
-      w && w.addEventListener('statechange', () => { if (w.state === 'activated' && hadSW) location.reload(); });
-    });
-  }).catch(() => {}));
-}
+// 離線也能玩：註冊 service worker。打開時本來就先拿最新版，所以背景換好新版也不重新整理（2027-01-02：以前會馬上重整，比賽打到一半會被打斷）；網路太慢開到舊版的話，下次打開就是新版
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // 寫實一點的體育館（2027-01-01 使用者：場景太假）：看台、牆、屋頂、桁架和燈光在 Blender 做好（blender/arena/build.py），遊戲只貼「光影圖」，手機不用即時算光。
 // 先顯示原本的場館（arena.js），這裡全部載好才換上；載入失敗就一直用原本的。戶外三個場景（build_out.py）選到才下載：看台即時畫、遠景是 Cycles 算好的環景照片。
 import * as THREE from 'three';
-import { makeBoard } from './board.js?v=1550';
+import { makeBoard } from './board.js?v=1560';
 
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 // 光影圖存的是平方根（0～1），乘回去再放大
