@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1490';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1490';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1490';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1490';
-import * as DYE from './dye.js?v=1490';
-import * as ACCS from './acc.js?v=1490';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1490';
-import { buildArena } from './arena.js?v=1490';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1490';
-import * as TN from './tourney.js?v=1490';
-import { drawBracket, matchAt } from './bracket.js?v=1490';
-import * as GR from './growth.js?v=1490';
-import * as CR from './career.js?v=1490';
-import * as AC from './achieve.js?v=1490';
-import * as SH from './shop.js?v=1490';
-import * as SK from './skill.js?v=1490';
-import * as DY from './daily.js?v=1490';
-import * as N from './net.js?v=1490';
-import * as NL from './netload.js?v=1490';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1490';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1491';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1491';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1491';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1491';
+import * as DYE from './dye.js?v=1491';
+import * as ACCS from './acc.js?v=1491';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1491';
+import { buildArena } from './arena.js?v=1491';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1491';
+import * as TN from './tourney.js?v=1491';
+import { drawBracket, matchAt } from './bracket.js?v=1491';
+import * as GR from './growth.js?v=1491';
+import * as CR from './career.js?v=1491';
+import * as AC from './achieve.js?v=1491';
+import * as SH from './shop.js?v=1491';
+import * as SK from './skill.js?v=1491';
+import * as DY from './daily.js?v=1491';
+import * as N from './net.js?v=1491';
+import * as NL from './netload.js?v=1491';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1491';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -633,19 +633,20 @@ function standFor(a, c) {
   return can(dB) || dB < dF ? B : F;
 }
 
+const O490 = () => !!globalThis.__v1490; // 測試用：1.49.1 之前
 // 下一球每個人站哪裡（不改任何狀態，只算位置；單打順便決定誰接發）
 function serveSpots() {
   const s = serverActor, ss = s.side;
   if (!dbl()) {
     const r = other(s), k = scores[server] % 2 === 0 ? 1 : -1;
-    return { r, spots: [[s, { x: k * ss * 1.0, z: ss * 2.5 }], [r, { x: k * r.side * 1.0, z: r.side * 3.0 }]] };
+    return { r, spots: [[s, { x: k * ss * 1.0, z: ss * (O490() ? 2.5 : 2.6) }], [r, { x: k * r.side * 1.0, z: r.side * 3.0 }]] };
   }
   // 發球員一定站在跟分數單雙對應的區：雙數＝右區
   const even = scores[sideIdx(ss)] % 2 === 0, rs = -ss, rc = { ...rightCourt, [ss]: even ? s : mateOf(s) };
   const r = even ? rc[rs] : mateOf(rc[rs]), cx = a => (rc[a.side] === a ? 1 : -1) * a.side; // 右區的 x 方向
-  return { r, rc, spots: [[s, { x: cx(s) * 0.9, z: ss * 2.3 }],   // 發球員：靠前發球線
+  return { r, rc, spots: [[s, { x: cx(s) * 0.9, z: ss * (O490() ? 2.3 : 2.55) }],   // 發球員：靠前發球線（以前站 2.3，腳尖會踩過線；2027-01-01 使用者回報）
     [mateOf(s), { x: cx(mateOf(s)) * 0.6, z: ss * 4.0 }],         // 發球員的隊友：站後面
-    [r, { x: cx(r) * 0.9, z: rs * 2.5 }],                         // 接發球員：對角、靠前
+    [r, { x: cx(r) * 0.9, z: rs * (O490() ? 2.5 : 2.72) }],                         // 接發球員：對角、靠前
     [mateOf(r), { x: cx(mateOf(r)) * 1.0, z: rs * 3.8 }]] };
 }
 // 得分後自己走到下一球的位置（以前是 1.5 秒後直接換位置，看起來像瞬間移動；2026-12-30 使用者回報）
