@@ -1,27 +1,27 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1531';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1531';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1531';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1531';
-import * as DYE from './dye.js?v=1531';
-import * as ACCS from './acc.js?v=1531';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1531';
-import { buildArena } from './arena.js?v=1531';
-import * as GD from './guard.js?v=1531';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1531';
-import * as TN from './tourney.js?v=1531';
-import { drawBracket, matchAt } from './bracket.js?v=1531';
-import * as GR from './growth.js?v=1531';
-import { initGuide } from './uiguide.js?v=1531';
-import * as CR from './career.js?v=1531';
-import * as AC from './achieve.js?v=1531';
-import * as SH from './shop.js?v=1531';
-import * as SK from './skill.js?v=1531';
-import * as DY from './daily.js?v=1531';
-import * as N from './net.js?v=1531';
-import * as NL from './netload.js?v=1531';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1531';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1540';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1540';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1540';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1540';
+import * as DYE from './dye.js?v=1540';
+import * as ACCS from './acc.js?v=1540';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1540';
+import { buildArena } from './arena.js?v=1540';
+import * as GD from './guard.js?v=1540';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1540';
+import * as TN from './tourney.js?v=1540';
+import { drawBracket, matchAt } from './bracket.js?v=1540';
+import * as GR from './growth.js?v=1540';
+import { initGuide } from './uiguide.js?v=1540';
+import * as CR from './career.js?v=1540';
+import * as AC from './achieve.js?v=1540';
+import * as SH from './shop.js?v=1540';
+import * as SK from './skill.js?v=1540';
+import * as DY from './daily.js?v=1540';
+import * as N from './net.js?v=1540';
+import * as NL from './netload.js?v=1540';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1540';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -171,7 +171,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1531').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1540').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -3485,13 +3485,29 @@ function fxTick(dt) {
 function showName(k, foe) { skName.textContent = (foe ? '對手・' : '') + SK.SKILLS[k].t; skName.style.color = SK.SKILLS[k].col; skName.classList.remove('show'); void skName.offsetWidth; skName.classList.add('show'); }
 // 試看：角色真的打一次（鏡頭拉近、放慢），點一下可以提早結束；不算分、不影響比賽
 var skPrev = null;
-const prevCover = document.createElement('div'); prevCover.id = 'prevcover'; prevCover.className = 'hidden'; prevCover.innerHTML = '<span>點一下結束</span><div class="rkbar" hidden><p>左右拖可以轉</p><div class="rkseg"><button data-rk="0">只看球拍</button><button data-rk="1">拿在手上</button></div><button class="rkback">回商店</button></div>'; frame.appendChild(prevCover);
+const prevCover = document.createElement('div'); prevCover.id = 'prevcover'; prevCover.className = 'hidden'; prevCover.innerHTML = '<span>點一下結束</span><div class="rkbar" hidden><p>拖著轉，兩指放大縮小</p><div class="rkseg"><button data-rk="0">只看球拍</button><button data-rk="1">拿在手上</button></div><button class="rkback">回商店</button></div><button class="rkreset" hidden>回正</button>'; frame.appendChild(prevCover); if (matchMedia('(pointer:fine)').matches) prevCover.querySelector('p').textContent = '拖著轉，滾輪放大縮小';
 for (const ev of ['pointerdown', 'pointermove', 'pointerup']) prevCover.addEventListener(ev, e => e.stopPropagation());
-prevCover.addEventListener('click', e => { e.stopPropagation(); if (!showRk) { prevEnd(); return; } const b = e.target.closest('[data-rk]'); if (b) rkMode(+b.dataset.rk); else if (e.target.closest('.rkback')) prevEnd(); }); // 看球拍時可以拖著轉，所以點畫面不會關掉，要按「回商店」
-let rkDrag = null;
-prevCover.addEventListener('pointerdown', e => { if (showRk && !e.target.closest('button')) { rkDrag = { x: e.clientX, y: rkView ? hero.yaw : skPrev.yaw ?? showRk.rotation.y }; prevCover.setPointerCapture(e.pointerId); } });
-prevCover.addEventListener('pointermove', e => { if (!rkDrag || !skPrev) return; const y = rkDrag.y + (e.clientX - rkDrag.x) * 0.012; if (rkView) hero.yaw = y; else skPrev.yaw = y; });
-for (const ev of ['pointerup', 'pointercancel']) prevCover.addEventListener(ev, () => { rkDrag = null; });
+prevCover.addEventListener('click', e => { e.stopPropagation(); if (!showRk) { prevEnd(); return; } const b = e.target.closest('[data-rk]'); if (b) { rkPick = +b.dataset.rk; rkMode(rkPick); } else if (e.target.closest('.rkreset')) rkMode(rkView); else if (e.target.closest('.rkback')) prevEnd(); }); // 看球拍時可以拖著轉，所以點畫面不會關掉，要按「回商店」
+// 360 度看（2027-01-02 使用者：要能放大縮小、轉一圈看）：一指拖＝轉（球拍任何方向都能翻；角色左右轉一圈、上下從平視到頭頂）、兩指＝放大縮小＋移動、滾輪也可以
+const rkPt = new Map(); let rkPick = 0; // rkPick＝上次選「只看球拍」還是「拿在手上」
+const RK_X = new THREE.Vector3(1, 0, 0), RK_Y = new THREE.Vector3(0, 1, 0), rkQ = new THREE.Quaternion();
+function rkTurn(dx, dy) { const V = skPrev.v; V.on = true; if (rkView) { hero.yaw += dx * 0.012; V.pitch = clamp(V.pitch + dy * 0.008, 0, 1.4); } else for (const g of [showRk, showSh.userData.in]) { g.quaternion.premultiply(rkQ.setFromAxisAngle(RK_Y, dx * 0.012)); g.quaternion.premultiply(rkQ.setFromAxisAngle(RK_X, dy * 0.012)); } }
+function rkZoom(k, x0, y0, x1 = x0, y1 = y0) { // 放大 k 倍，手指底下的東西跟著手指走（x0,y0 → x1,y1，畫面座標）
+  const V = skPrev.v, B = skPrev.base, R = frame.getBoundingClientRect(), m = B.h / (R.height || 1), cx = R.left + R.width / 2, cy = R.top + R.height / 2, a = V.z, z = clamp(a * k, 1, 4), f = 1 - 1 / z;
+  V.px = clamp(V.px + (x0 - cx) * m / a - (x1 - cx) * m / z, -B.rx * f, B.rx * f); V.py = clamp(V.py - (y0 - cy) * m / a + (y1 - cy) * m / z, -B.ry * f, B.ry * f); V.z = z; V.on = true;
+}
+const rkMid = () => { const [a, b] = [...rkPt.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)) }; };
+prevCover.addEventListener('pointerdown', e => { if (!showRk || e.target.closest('button') || rkPt.size > 1) return; rkPt.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { prevCover.setPointerCapture(e.pointerId); } catch (x) {} });
+prevCover.addEventListener('pointermove', e => { const q = rkPt.get(e.pointerId); if (!q || !skPrev || !skPrev.v) return;
+  if (rkPt.size > 1) { const a = rkMid(); q.x = e.clientX; q.y = e.clientY; const b = rkMid(); rkZoom(b.d / a.d, a.x, a.y, b.x, b.y); } else { rkTurn(e.clientX - q.x, e.clientY - q.y); q.x = e.clientX; q.y = e.clientY; } });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) prevCover.addEventListener(ev, e => { rkPt.delete(e.pointerId); });
+prevCover.addEventListener('wheel', e => { if (!showRk) return; e.preventDefault(); e.stopPropagation(); rkZoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.0025), e.clientX, e.clientY); }, { passive: false });
+function rkCam() { // 每一格畫之前：照現在的角度和倍率放鏡頭；背板和影子跟著鏡頭走
+  const P = skPrev && skPrev.v ? skPrev : null, zm = P ? P.v.z * P.base.K : 1; if (camera.zoom !== zm) { camera.zoom = zm; camera.updateProjectionMatrix(); } if (!P) return;
+  const V = P.v, B = P.base, c = Math.cos(V.pitch), n = Math.sin(V.pitch), at = [V.px, B.y + V.py * c, B.z - V.py * n];
+  P.cam = { pos: [at[0], at[1] + B.d * n, at[2] + B.d * c], at }; prevCover.querySelector('.rkreset').hidden = !V.on;
+  if (!rkView) { const k = (B.d + 0.95) / B.d, [x, y] = at; showBack.position.set(x, y, B.z - 1); showSh.position.set(x + (0.035 - x) * k, y + (2.37 - y) * k, B.z - 0.95); showSh.scale.set(k, k, 0.001); }
+}
 function preview(k) {
   homeEl.classList.add('hidden'); prevCover.classList.remove('hidden'); frame.classList.add('prev');
   const hitShot = k === 'pow' || k === 'tec' || k === 'jmp', C = hitShot ? { x: 0.36, y: k === 'tec' ? 2.35 : 2.85, z: 3.55 } : { x: 0.3, y: 2.85, z: -4.1 };
@@ -3516,13 +3532,14 @@ function rkPaint(id) {
 rkPaint('iv1'); window.__rkPaint = rkPaint;
 let showRk = null, showSh = null, rkView = 0; // 試看球拍：拿一支在鏡頭前面轉；rkView＝0 只看球拍、1 角色拿在手上（2027-01-02 使用者要求；記住上次選的）
 function rkMode(v) {
-  rkView = v && me.rig ? 1 : 0; rkDrag = null; const P = skPrev; P.heroYaw ??= hero.yaw; if (rkView) hero.yaw = -0.4; // 一開始拍面正對鏡頭；結束時還原「球員」頁的角度
+  rkView = v && me.rig ? 1 : 0; rkPt.clear(); const P = skPrev; P.heroYaw ??= hero.yaw; if (rkView) hero.yaw = -0.4; // 一開始拍面正對鏡頭；結束時還原「球員」頁的角度
   showRk.visible = showSh.visible = showBack.visible = !rkView; if (me.rig) me.rig.root.visible = !!rkView;
-  const H = frame.clientHeight || 800, [lo, tall, z] = rkView ? [0, 2.14, 4.2] : [0.78, 1.24, 5.9], h = tall * H / (H - 206), d = h / (2 * Math.tan(camera.fov * Math.PI / 360)), y = lo + h / 2 - 150 / H * h; // 上面 56、下面 150 像素留給名稱和按鈕，中間剛好放得下整個人／整支拍
-  P.cam = { pos: [0, y, z + d], at: [0, y, z] };
-  { const q = h * (d + 0.6) / d * 1.03; showBack.position.set(0, y, 5.3); showBack.scale.set(q * camera.aspect, q, 1); }
+  const H = frame.clientHeight || 800, [lo, tall, z] = rkView ? [0, 2.14, 4.2] : [1.78, 1.24, 5.9], K = rkView ? 1 : 2.2, h = tall * H / (H - 206), d = K * h / (2 * Math.tan(camera.fov * Math.PI / 360)), y = lo + h / 2 - 150 / H * h; // 上面 56、下面 150 像素留給名稱和按鈕，中間剛好放得下整個人／整支拍
+  P.base = { K, h, d, y, z, rx: rkView ? 0.7 : 0.6, ry: rkView ? 1.05 : 0.75 }; P.v = { z: 1, px: 0, py: 0, pitch: 0, on: false }; if (!rkView) { P.t0 = simT; for (const g of [showRk, showSh.userData.in]) g.rotation.set(0, 0, -0.35); }
+  { const q = h * (d + 1) / d * 1.03; showBack.scale.set(q * camera.aspect, q, 1); }
   prevCover.classList.toggle('lite', !rkView); prevCover.querySelectorAll('[data-rk]').forEach(b => { b.classList.toggle('on', +b.dataset.rk === rkView); b.setAttribute('aria-pressed', String(+b.dataset.rk === rkView)); });
 }
+const RK_C = 0.06; // 球拍中心往下移多少（公尺，放大前）
 const rkHold = () => !!(skPrev && showRk && rkView && me.rig);
 function rkStage() { // 拿在手上：畫之前把別人和球藏起來，畫完放回去
   const keep = [shuttleMesh, trail, groundMark, innerRing, outerRing, ...[cpu, mate, cpu2].map(a => (a.rig ? a.rig.root : a.mesh))].filter(Boolean).map(o => [o, o.visible]);
@@ -3532,21 +3549,27 @@ function tryOn(it) { // 商店試看：場館＝換上看幾秒；落地特效�
   preview('shop'); prevCover.querySelector('span').textContent = `${SH.KINDS.find(k => k[0] === it.kind)[1]}・${it.t}　點一下回商店`;
   if (['racket', 'paint', 'face'].includes(it.kind)) {
     const L = SH.look(shop, career), col = it.kind === 'racket' ? it.col : it.kind === 'paint' ? it.col || SH.equipped(shop, career, 'racket').col : L.col, face = it.kind === 'face' ? it.col : L.face;
-    showRk = new THREE.Group(); const r = makeRacket(col, face); r.position.y = -0.4; r.traverse(o => { if (o.isLine && o.material.color.getHSL({}).l > 0.7) { o.material.color.multiplyScalar(0.42); o.material.opacity = 0.85; } }); showRk.add(r); /* 淺色拍線在米白底上會不見，只在這裡壓深一點 */ showRk.scale.setScalar(1.7); showRk.position.set(0, 1.5, 5.9); showRk.rotation.z = -0.35; scene.add(showRk);
-    showSh = new THREE.Group(); const q = makeRacket(col, face); q.position.y = -0.4; q.traverse(o => { if (o.material) o.material = o.isLine ? new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.1, depthWrite: false }) : noOutline(new THREE.MeshBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false })); }); // 影子：白色的拍框、拍線在米白底上也看得清楚
-    showSh.add(q); showSh.scale.setScalar(1.7); showSh.position.set(0.035, 1.47, 5.78); showSh.rotation.z = -0.35; scene.add(showSh);
+    showRk = new THREE.Group(); const r = makeRacket(col, face); r.position.y = -0.4 + RK_C; r.traverse(o => { if (o.isLine && o.material.color.getHSL({}).l > 0.7) { o.material.color.multiplyScalar(0.42); o.material.opacity = 0.85; } }); showRk.add(r); /* 淺色拍線在米白底上會不見，只在這裡壓深一點 */ showRk.scale.setScalar(1.7); showRk.position.set(0, 2.4, 5.9); showRk.rotation.z = -0.35; scene.add(showRk);
+    showSh = new THREE.Group(); const q = makeRacket(col, face), qi = new THREE.Group(); q.position.y = -0.4 + RK_C; q.traverse(o => { if (o.material) o.material = o.isLine ? new THREE.LineBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.1, depthWrite: false }) : noOutline(new THREE.MeshBasicMaterial({ color: 0x3a3226, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false })); }); // 影子：白色的拍框、拍線在米白底上也看得清楚
+    qi.add(q); qi.scale.setScalar(1.7); qi.rotation.z = -0.35; showSh.userData.in = qi; showSh.add(qi); scene.add(showSh); // 壓扁在背板上，球拍怎麼轉影子都對
     if (me.rig) me.rig.setRacket(makeRacket(col, face));
   }
   prevCover.classList.toggle('rk', !!showRk); prevCover.querySelector('.rkbar').hidden = !showRk; if (showRk) prevCover.querySelector('span').textContent = `${SH.KINDS.find(k => k[0] === it.kind)[1]}・${it.t}`;
   Object.assign(skPrev, { it, cam: it.kind === 'land' ? { pos: [0, 2.6, 2.6], at: [0, 0.7, -3.2] } : it.kind === 'trail' ? { pos: [2.6, 3.4, 9.6], at: [0, 2.2, 0] } : null, speed: 1, n: 0 });
   if (it.kind === 'trail') { skPrev.A = { x: 0.4, y: 2.6, z: 4 }; skPrev.out = planShot({ ...skPrev.A }, -0.6, -5.6, SHOTS.clear, 0.8).sim; skPrev.speed = 0.8; trailHist.length = 0; }
   me.pos = { x: 0.4, z: 4.2 }; shuttle.p = { x: 0, y: 2.4, z: -3.2 }; if (it.kind === 'bg') applyTheme(it.theme);
-  if (showRk) rkMode(rkView);
+  if (showRk) rkMode(rkPick);
 }
+function heroBig() { // 「球員」頁：放大看自己的角色（跟試看用同一個畫面，沒有切換鈕）
+  preview('shop'); showRk = new THREE.Group(); showSh = new THREE.Group(); showSh.userData.in = new THREE.Group(); scene.add(showRk, showSh);
+  prevCover.classList.add('rk', 'solo'); prevCover.querySelector('.rkbar').hidden = false; prevCover.querySelector('.rkback').textContent = '回球員頁'; prevCover.querySelector('span').textContent = $('#heroname').textContent;
+  Object.assign(skPrev, { it: { kind: 'hero' }, speed: 1, n: 0 }); rkMode(1);
+}
+
 function prevStep() { // 在 fixed() 裡跑：球照排好的路線飛
   const P = skPrev; moveActors();
   if (P.k === 'shop') {
-    if (showRk) { showSh.rotation.y = showRk.rotation.y = P.yaw ?? Math.sin((simT - P.t0) * 1.6) * 1.0; return; }
+    if (showRk) { if (!P.v.on && !rkView) showSh.userData.in.rotation.y = showRk.rotation.y = Math.sin((simT - P.t0) * 1.6) * 1.0; return; }
     if (P.it.kind === 'trail') { const T = P.out.pts.length * DT + 0.5, t = (simT - P.t0) % T, n = Math.round(t / DT), a = P.out.pts[Math.min(n, P.out.pts.length - 1)], b = P.out.pts[Math.min(n + 1, P.out.pts.length - 1)]; if (t < DT * 1.5) { trailHist.length = 0; me.swingT = simT; me.swingKind = 'over'; me.contactP = { ...P.A }; } trail.material.color.set(P.it.col); shuttle.p = { x: a.x, y: Math.max(0.02, a.y), z: a.z }; shuttle.v = { x: (b.x - a.x) / DT, y: (b.y - a.y) / DT || -1, z: (b.z - a.z) / DT }; return; }
     if (P.it.kind !== 'land') return;
     const t = simT - P.t0 - 0.4, n = Math.floor(t / 1.35), u = t - n * 1.35, x = [0, -1.1, 1.1][n % 3] || 0, z = -3.2 - 0.5 * (n % 2);
@@ -3571,7 +3594,7 @@ function prevTick(dt) { const P = skPrev; P.t += dt; if (P.k === 'spd' && me.fw 
 function prevEnd() {
   if (!skPrev) return;
   if (skPrev.heroYaw !== undefined) hero.yaw = skPrev.heroYaw;
-  skPrev = null; if (showRk) { scene.remove(showRk, showSh); showRk = showSh = null; showBack.visible = false; rkDrag = null; prevCover.classList.remove('rk'); prevCover.querySelector('.rkbar').hidden = true; if (me.rig) { me.rig.root.visible = true; me.rig.setRacket(rackOf(me)); } } prevCover.querySelector('span').textContent = '點一下結束'; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
+  skPrev = null; if (showRk) { scene.remove(showRk, showSh); showRk = showSh = null; showBack.visible = false; rkPt.clear(); prevCover.querySelector('.rkreset').hidden = true; prevCover.querySelector('.rkback').textContent = '回商店'; prevCover.classList.remove('rk', 'solo'); prevCover.querySelector('.rkbar').hidden = true; if (me.rig) { me.rig.root.visible = true; me.rig.setRacket(rackOf(me)); } } prevCover.querySelector('span').textContent = '點一下結束'; applyBg(); prevCover.classList.add('hidden'); frame.classList.remove('prev'); me.jumpHang = 0; me.jumpH = 0; for (const a of actors) a.st = {}; galeT = tailT = sparkT = 0; eyeEl.classList.remove('show');
   for (const a of actors) a.swingT = -9;
   restart(); homeEl.classList.remove('hidden'); skUI(true);
 }
@@ -3800,6 +3823,7 @@ async function heroWarm() { // 換好之後，在背景把左右兩個角色先�
 $('#ptabs').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; heroUntry(); hero.page = b.dataset.p; hero.kind = null; growEdit = null; buildGrow(); buildHero(); });
 $('#charbox').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const D = b.dataset;
+  if (D.hbig) { if (me.rig && !hero.busy) heroBig(); return; }
   if (D.hstep) { const L = meBtns().filter(x => !x.disabled).map(x => +x.dataset.v), i = L.indexOf(hero.busy ? settings.me : meChar()); heroMe(L[(i + +D.hstep + L.length) % L.length]); return; }
   if (D.hme) { heroMe(+D.hme); return; }
   if (D.hof) { settings[OUT_KEY[meChar()] || 'outfit'] = +D.hof; saveSettings(); syncSettingsUI(); buildHero(); loadMe().then(buildHero); return; } // 換衣服（貓耳：浴衣／運動服）
@@ -5106,7 +5130,7 @@ function arcTick(a) {
 }
 function render(rdt) {
   let hitFrame = null;
-  if (cer) cerPlace(); else if (me.rig) me.rig.stage = window.__hero && (heroOn() || rkHold()) ? { x: 0, z: 4.2, yaw: Math.PI + hero.yaw, pose: rkHold() ? 4 : undefined } : null;
+  if (cer) cerPlace(); else if (me.rig) me.rig.stage = window.__hero && (heroOn() || rkHold()) ? { x: 0, z: 4.2, yaw: Math.PI + hero.yaw, pose: rkHold() && skPrev.it.kind !== 'hero' ? 4 : undefined } : null;
   if (me.rig && !O35(me)) { const on = !!me.rig.stage; if (me.rig.showOn !== on) { Object.assign(me.rig, { showOn: on, feet: null, pvT: null, pelv: 0, yaw: 0, wd: 0, tkw: 0, rw: 0, jw: 0, sw0: null, lastPose: null, wkOn: false, wkX: null }); } } // 進出「球員」分頁：姿勢從頭算，不要帶著比賽停下來那一刻的動作
   for (const a of actors) {
     const jy = jumpOf(a).y;
@@ -5179,7 +5203,7 @@ function render(rdt) {
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.3; camera.position.y += rand(-1, 1) * shake * 0.3; shake -= rdt; }
   gdDraw();
   renderHawk(rdt);
-  const co = window.__camOverride || (skPrev && skPrev.cam); // 測試用特寫鏡頭
+  rkCam(); const co = window.__camOverride || (skPrev && skPrev.cam); // 測試用特寫鏡頭
   if (co) { camera.position.set(...co.pos); camera.lookAt(...co.at); }
   const shot = window.__hero && heroOn() ? heroStage() : rkHold() ? rkStage() : null; // 「球員」分頁：改拍自己的角色
   const cs = cer ? cerView(rdt) : null; // 頒獎台
