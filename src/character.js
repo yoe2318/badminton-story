@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14835';
-import { walkPos, walkYaw } from './footwork.js?v=14835';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14836';
+import { walkPos, walkYaw } from './footwork.js?v=14836';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -363,10 +363,11 @@ const walkTw = g => { if (!WTW) { const dir = V(0.12, -0.62, 0.78); WTW = WALK.b
 const WALKW = 0.2;
 // 兩個方向之間沿著圓弧轉（直接平均的話，手從頭上放到身體旁邊會在半路翻一下）；差太多就從身體前面繞
 const dirArc = (a, b, u) => { const g = a.angleTo(b); if (g < 0.02) return b.clone(); let x = new THREE.Vector3().crossVectors(a, b); if (g > 2.6) { const f = V(0, 0.1, 1), y = new THREE.Vector3().crossVectors(a, f); if (y.lengthSq() > 0.02) x.normalize().lerp(y.normalize(), smooth((g - 2.6) / 0.5)); if (u > 0.98) return b.clone(); } return x.lengthSq() < 1e-6 ? b.clone() : dirMix(a.clone().applyAxisAngle(x.normalize(), g * u), b, u * u); };
-const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE, Q: RECEIVE };
+const SHOW = { ...READY, yaw: 0, tilt: 0, lean: 0.02, drop: 0.02, rU: V(-0.3, -0.94, 0.04), rF: V(-0.2, -0.85, 0.48), lU: V(0.26, -0.96, -0.02), lF: V(0.14, -0.96, 0.24), wZ: 0, wY: 0, tw: 0.9 }; // 「球員」分頁：自然站著，拍子垂在身側
+const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE, Q: RECEIVE, show: SHOW };
 const UPS = { R: READYUP, Q: READYUP, B: O25 ? null : SERVEUP_B, F: O25 ? null : SERVEUP_F };
 if (typeof window !== 'undefined') window.__KINDS = KINDS; // 測試用
-if (typeof window !== 'undefined') window.__POSE = { READY, RELAX, ALERT, DEFENSE, NETUP, MOVE_ARMS, RECEIVE, SERVE_B, SERVE_F, RECOVER }; // 測試用：調姿勢
+if (typeof window !== 'undefined') window.__POSE = { SHOW, READY, RELAX, ALERT, DEFENSE, NETUP, MOVE_ARMS, RECEIVE, SERVE_B, SERVE_F, RECOVER }; // 測試用：調姿勢
 
 // ---------- 魚躍救球（照教學影片＋林丹的魚躍）----------
 // 蹬地壓低 → 低低地平飛出去（超人姿勢、拍子伸直往前）→ 雙手彎著先著地緩衝、全身同時貼地 → 趴一下 → 撐起來（手和膝蓋著地）→ 右腳往前踩、站起來
@@ -867,6 +868,7 @@ const FEET = {
   rest: { R: [0.15, -0.05], L: [-0.14, 0.0] }, // 休息時自然站（CMU 111_28：兩腳各離中線約 0.18 個腿長）
   B: { R: [0.17, 0.3], L: [-0.17, -0.22] },   // 反手發短球：右腳在前
   dD: { R: [0.29, 0.03], L: [-0.33, 0.05] }, dN: { R: [0.29, -0.08], L: [-0.32, 0.17] }, dB: { R: [0.22, -0.05], L: [-0.34, 0.17] }, // 雙打等球：並排防守、前面那個、後面那個（左腳在前）
+  show: { R: [0.13, 0.03], L: [-0.13, -0.03], toe: { R: -0.3, L: 0.22 } }, // 「球員」分頁的站姿
   net: { R: [0.24, 0.24], L: [-0.24, -0.2] },  // 打完網前球／吊球：右腳在前（準備上網）
   F: { R: [0.22, -0.25], L: [-0.15, 0.25] },  // 正手發高遠：左腳在前
   R: V14814() ? { R: [0.2, -0.42], L: [-0.14, 0.34] } : { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
