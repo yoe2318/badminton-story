@@ -2297,7 +2297,7 @@ function updateScore() {
   $('#s0').textContent = scores[0]; $('#s1').textContent = scores[1];
   { const w = document.querySelectorAll('#score .who'); if (w.length >= 2) { w[0].textContent = dbl() ? '你們' : '你'; w[1].textContent = dbl() && !online() ? '電腦隊' : foeName(); } }
   $('#d0').classList.toggle('on', server === 0); $('#d1').classList.toggle('on', server === 1);
-  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evLabel() ? evLabel() + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`), { names: dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], s: [...scores], games: [...games], n: settings.games, server, target: settings.target, label: evLabel() || '' });
+  arena.setScore(dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], scores[0], scores[1], (evLabel() ? evLabel() + '・' : '') + (settings.games === 3 ? `局數 ${games[0]} : ${games[1]}` : `${settings.target} 分制`), { names: dbl() ? ['你們', online() ? '對手' : '電腦隊'] : ['你', foeName()], s: [...scores], games: [...games], n: settings.games, server, target: settings.target, label: evLabel() || (carNow ? (CR.CHAPTERS.find(c => c.ms.some(m => m.id === carNow.m.id)) || {}).t || '' : '') });
   $('#target').textContent = `${evLabel() ? evLabel() + '・' : ''}${settings.target} 分制${settings.games === 3 ? `・局數 ${games[0]}:${games[1]}` : ''}${settings.demo ? '・自動示範' : ''}`;
   staminaUI();
 }
