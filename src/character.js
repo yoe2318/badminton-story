@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14838';
-import { walkPos, walkYaw } from './footwork.js?v=14838';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14839';
+import { walkPos, walkYaw } from './footwork.js?v=14839';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -314,6 +314,7 @@ const O29 = O28 || (typeof window !== 'undefined' && !!window.__v14828); // 測�
 const O30 = O29 || (typeof window !== 'undefined' && !!window.__v14829); // 測試用：1.48.30 之前
 const O31 = O30 || (typeof window !== 'undefined' && !!window.__v14831); // 測試用：1.48.32 之前
 const PVM = typeof window !== 'undefined' && window.__pvm || 0.12; // 跑動時兩腳在骨盆左右方向至少差多少（公尺）
+const O38 = typeof window !== 'undefined' && !!window.__v14838; // 測試用：1.48.39 之前
 const O32 = O31 || (typeof window !== 'undefined' && !!window.__v14832); // 測試用：1.48.33 之前
 const TK = O27 ? TRK : O28 ? { ...TRK, ...TRK2 } : O30 ? { ...TRK, ...TRK2, ...TRK3 } : O31 ? { ...TRK, ...TRK2, ...TRK3, ...TRK4 } : { ...TRK, ...TRK2, ...TRK3, ...TRK4, ...TRK5 }, // TRK4：1.48.30 又同意的 7 支； TRK3：2027-01-01 新得到同意的影片（真的擊球、左手看得到）
    HIK = new Set(['over', 'rth']);
@@ -1020,7 +1021,7 @@ export class Rig {
   legSide(a, m, th) {
     const F = this.feet, o = m.foot === 'R' ? 'L' : 'R', O = F[o]; if (!O) return null;
     const B = O.sw ? { x: O.tx, z: O.tz } : O, sg = m.foot === 'R' ? 1 : -1, MG = 0.17, HM = (this.L1 + this.L2) * 0.58, mv = a.fw.moves, nx = mv[mv.indexOf(m) + 1];
-    const t1 = th + clampN(wrapA((a.side > 0 ? Math.PI : 0) + (m.yaw || 0) - th), -6 * m.dur, 6 * m.dur), c0 = th + (this.pelv || 0), R = 9 * m.dur;
+    const t1 = th + clampN(wrapA((a.side > 0 ? Math.PI : 0) + (m.y2 ?? m.yaw ?? 0) - th), -6 * m.dur, 6 * m.dur), c0 = th + (this.pelv || 0), R = 9 * m.dur;
     const gap = (A, C, f, y) => ((A.x - C.x) * -Math.cos(y) + (A.z - C.z) * Math.sin(y)) * f; // A 這隻腳在另一隻腳的外側多遠
     let best = null;
     for (let q = -1; q <= 1.2; q += 0.1) {
@@ -1028,7 +1029,7 @@ export class Rig {
       const ho = rotY(this.hipOff[m.foot].x, this.hipOff[m.foot].z, y), far = (Q, b) => Math.hypot(Q.x - b.x - ho.x, Q.z - b.z - ho.z), G = { ...m.to };
       if (nx) { const h = far(G, nx.body); if (h > HM) { const k = Math.min(1 - HM / h, 0.5); G.x += (nx.body.x + ho.x - G.x) * k; G.z += (nx.body.z + ho.z - G.z) * k; const g = far(G, m.body); if (g > HM) { G.x += (m.body.x + ho.x - G.x) * (1 - HM / g); G.z += (m.body.z + ho.z - G.z) * (1 - HM / g); } } } // 下一步身體走過去的時候腳還搆得到：踩著的腳才不會被拖著滑
       const e = Math.max(0, MG - gap(G, B, sg, y)), T = { x: G.x - Math.cos(y) * sg * e, z: G.z + Math.sin(y) * sg * e }, sl = nx ? Math.max(0, far(T, nx.body) - HM) : 0, e2 = nx && nx.foot === o && !nx.lunge ? Math.max(0, MG - gap(nx.to, T, -sg, y)) : 0;
-      const c = e * e + 0.8 * e2 * e2 + 0.8 * sl * sl + 0.05 * q * q; if (!best || c < best.c) best = { c, y, ...T };
+      const c = e * e + 0.8 * e2 * e2 + 0.8 * sl * sl + (m.turn && !O38 ? 0.25 : 0.05) * q * q; /* 往後場：骨盆要轉過去，腳去配合骨盆（以前反過來：腳不交叉最省事的就是正對網倒退） */ if (!best || c < best.c) best = { c, y, ...T };
     }
     if (!best) return null;
     this.pvT = { y: best.y, y0: c0, t0: m.t0, t1: m.t0 + m.dur };
@@ -1058,6 +1059,16 @@ export class Rig {
       this.splitFor = a.splitT;
       for (const f of ['R', 'L']) { const w = W(f, RO() ? 1.45 : globalThis.__knOld ? 1.5 : O18 ? 1.18 : 1.27, 0.1); this.step(f, w.x, w.z, t, 0.2, RO() ? 0.06 : 0.09, th + toeOut(f)); } // 墊步落地兩腳張開
       return;
+    }
+    // 起動（Modu QB87_BwrKb8、Badminton Justin XSuJrxCd3jQ，都經作者同意）：知道球往哪裡之後，還在空中就把靠近球的那隻腳往那邊放、腳尖轉過去，另一隻腳先踩到地準備蹬
+    if (!O38 && an.split > 0 && an.split < 0.75 && this.spDir !== a.splitT && a.plan && a.fw && !a.fw.recover && a.fw.moves.length && this.splitFor === a.splitT) {
+      const e = a.fw.moves[a.fw.moves.length - 1].body, dx = e.x - p.x, dz = e.z - p.z, dd = Math.hypot(dx, dz); this.spDir = a.splitT;
+      if (dd > 0.6) {
+        const lt = dx * rv.x + dz * rv.z, nr = Math.abs(lt) > dd * 0.25 ? (lt > 0 ? 'R' : 'L') : 'R', N = this.feet[nr], Q = this.feet[nr === 'R' ? 'L' : 'R'], u = N.sw ? clampN((t - N.t0) / N.dur, 0, 1) : 1, k = smooth(u);
+        if (N.sw && k < 0.8) { const mx = dx / dd * 0.1, mz = dz / dd * 0.1; N.tx += mx; N.tz += mz; N.fx -= mx * k / (1 - k); N.fz -= mz * k / (1 - k); N.toe = th + clampN(wrapA(Math.atan2(dx, dz) - th), -0.7, 0.7) * 0.8; }
+        if (Q.sw) { const nd = Math.max(0.15, t - Q.t0 + 0.02); if (nd < Q.dur) { const k0 = smooth(clampN((t - Q.t0) / Q.dur, 0, 1)), k1 = smooth(clampN((t - Q.t0) / nd, 0, 1)); if (k1 < 0.85) { const cx = Q.fx + (Q.tx - Q.fx) * k0, cz = Q.fz + (Q.tz - Q.fz) * k0; Q.fx = (cx - Q.tx * k1) / (1 - k1); Q.fz = (cz - Q.tz * k1) / (1 - k1); Q.dur = nd; } } }
+        this.spSink = { t: a.splitT + 0.19, k: clampN((dd - 0.6) / 0.8, 0, 1) };
+      }
     }
     // 花式動作的腳步（優先於排好的步法）
     if (sp && (a.swingKind === 'behind' || a.swingKind === 'tweener') && this.fancyFor !== a.swingT && d > -0.15) {
@@ -1414,6 +1425,7 @@ export class Rig {
     if (!sp && speed < 0.25 && an.tPlan != null && an.tPlan > 0.3 && !(jumpY > 0.02)) hop += (RO() ? 0.012 : 0.018) * Math.abs(Math.sin(t * 8.5)); // 到位等球：腳下輕輕彈、調整重心（不是定住）
     if (!RO() && !sp && speed < 0.25 && an.tPlan == null && !an.stance && !(jumpY > 0.02) && !(an.split > 0 && an.split < 1.6)) hop += 0.014 * Math.abs(Math.sin(t * 7.5)) * (an.footSet === 'rest' ? 0 : 1); // 等對手打：腳下一直輕跳，不定住
     if (!RO() && an.split >= 0.7 && an.split < 1.6) pose = { ...pose, drop: pose.drop + 0.05 * Math.sin(Math.PI * (an.split - 0.7) / 0.9) }; // 墊步落地：膝蓋一沉吸收
+    if (!O38 && this.spSink && !sp) { const s = (t - this.spSink.t) / 0.26; if (s > 0 && s < 1) pose = { ...pose, drop: pose.drop + 0.1 * (this.L1 + this.L2) * this.spSink.k * Math.sin(Math.PI * s) * (jumpY > 0.02 ? 0 : 1) }; } // 起動：重心先往蹬地腳沉下去（影片約 0.1 個腿長、0.27 秒），再跨出去
     if (this.wkS) hop = 0;
     const rootPos = { x: a.pos.x, y: jumpY + hop + (an.bob || 0) - pose.drop * this.scale, z: a.pos.z };
 

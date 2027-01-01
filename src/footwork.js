@@ -33,8 +33,11 @@ export function planMove(a, S, o) {
   const stance = (foot, frac) => ({ lat: rel.lat * frac + (foot === 'R' ? 0.2 : -0.2), fwd: rel.fwd * frac + (foot === 'R' ? 0.04 : -0.04) });
   const at2 = (f, ld, ft) => ({ lat: rel.lat * f + rel.lat / dist * ld + (ft === 'R' ? 0.1 : -0.1), fwd: rel.fwd * f + rel.fwd / dist * ld }); // 腳落在身體前面 ld 公尺（跑步）
   const front = rel.fwd > 0.45 && rel.fwd >= Math.abs(rel.lat) * 0.6;
-  const rear = !(o.wide > 0.3) && rel.fwd < -0.45 && -rel.fwd >= Math.abs(rel.lat) * 0.6;
+  const rear = !(o.wide > 0.3 && (O38() || rel.fwd > -1.3)) && rel.fwd < -0.45 && -rel.fwd >= Math.abs(rel.lat) * 0.6;
   const fh = rel.lat >= -0.2;
+  // 從前面被打到後場（2027-01-01 使用者：會倒退走過去，現實是趕快轉身再看打不打得到）：時間不夠側身並步的，不管高球低球都轉身跑
+  const avail0 = o.tHit != null ? o.tHit - 0.03 - o.tStart : 9, bkS = /^b(over|under|side|lift|net|kill)$/.test(o.stroke || '');
+  const turnRun = !O38() && rear && dist > 1.6 && dist > avail0 * 2.9;
   const reachLow = o.low; // 低球、網前球：最後一步一定是右腳跨步
 
   if (dist < 0.3 && !reachLow) {
@@ -56,22 +59,23 @@ export function planMove(a, S, o) {
       else add('L', { lat: -0.28 + rel.lat * 0.2, fwd: 0.08 + rel.fwd * 0.2 }, 0.25, 0.16, 0.05, 0.6);
       add('R', lungeFoot(), 1, 0.29, 0.13, 0.85, !o.kill);
     }
-  } else if (rear && dist > 1.6 && (o.chase || (V16() && o.stroke === 'bover' && o.tHit != null && dist > (o.tHit - 0.03 - o.tStart) * 3.3))) { // 趕不上（例如從網前衝回左後角）：轉身交叉大步跑，不是小碎步
+  } else if (rear && dist > 1.6 && (turnRun || o.chase || (V16() && o.stroke === 'bover' && o.tHit != null && dist > (o.tHit - 0.03 - o.tStart) * 3.3))) { // 趕不上（例如從網前衝回左後角）：轉身交叉大步跑，不是小碎步
     // 轉身跑：前面沒打到、球從頭上過去 —— 先蹬地轉身，左右腳交叉大步跑向後場，最後一步踩定再揮
-    const bk = o.stroke === 'bover', Y = bk ? 2.3 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
+    const bk = O38() ? o.stroke === 'bover' : bkS, lowR = !O38() && reachLow, Y = bk ? 2.3 : lowR ? -2.0 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
     const px = -uf, pz = ul; // 跟跑步方向垂直（交叉步左右偏移用）
     const at = (f, off) => ({ lat: rel.lat * f + px * off, fwd: rel.fwd * f + pz * off });
     if (bk && !O35()) { const k = Math.min(0.42, 0.12 + 0.34 / dist); add('L', at(k, 0.16), 0.14, 0.16, 0.06, 1.4); } // 反手：左腳先往後踩遠一點，骨盆轉得過去，右腳再繞過來（以前左腳踩在原地，右腳繞到它後面，兩腳就交叉）
     else add(bk ? 'L' : 'R', at(0.12, bk ? -0.12 : 0.14), 0.12, 0.13, 0.06, bk ? 1.4 : -1.25); // 蹬地轉身
     const runEnd = Math.max(0.12, (dist - 0.55) / dist), n = Math.max(1, Math.ceil((runEnd - 0.12) * dist / 1.0));
-    let foot = bk ? 'R' : 'L'; const sf = bk && !O35() ? -1.6 : 1; // 背對網跑：人轉過去了，右腳在場地的左邊、左腳在右邊（以前照面向網的擺，右腳從左腳外側繞，兩腿就交叉）
+    let foot = bk ? 'R' : 'L'; const sf = (bk || lowR) && !O35() ? -1.6 : 1; // 背對網跑：人轉過去了，右腳在場地的左邊、左腳在右邊（以前照面向網的擺，右腳從左腳外側繞，兩腿就交叉）
     for (let i = 1; i <= n; i++) {
       const f = 0.12 + (runEnd - 0.12) * i / n;
       add(foot, at(f, (foot === 'R' ? 0.07 : -0.07) * sf), f, 0.15, 0.1, Y); // 交叉跑：腳落在跑步線上（不是並步拉開），一步約 0.95 m
       foot = foot === 'R' ? 'L' : 'R';
     }
-    if (foot === 'L') add('L', at(runEnd + 0.03, -0.12 * Math.sign(sf)), runEnd + 0.03, 0.14, 0.06, bk ? 2.3 : -1.3); // 最後跑的是右腳：左腳再補一步，才換右腳（不會同一腳連踩）
-    if (bk) add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.24, 0.1, 2.3, true);
+    if (foot === 'L') add('L', at(runEnd + 0.03, -0.12 * Math.sign(sf)), runEnd + 0.03, 0.14, 0.06, bk ? 2.3 : lowR ? -1.9 : -1.3); // 最後跑的是右腳：左腳再補一步，才換右腳（不會同一腳連踩）
+    if (lowR) add('R', lungeFoot(), 1, 0.25, 0.1, bk ? 1.9 : -1.6, true); // 低球：跑到旁邊，最後一步跨出去撈
+    else if (bk) add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.24, 0.1, 2.3, true);
     else {
       add('R', { lat: rel.lat + 0.3, fwd: rel.fwd - 0.12 }, 1, 0.2, 0.08, -1.1, false, 0.3); // 右腳踩定、側身準備頭頂
     }
@@ -143,6 +147,7 @@ export function planMove(a, S, o) {
       add('R', lungeFoot(), 1, dl * g, 0.12, yw, true);
     }
   }
+  if (!O38() && rear) moves.forEach(m => { m.turn = true; }); // 往後場：骨盆要真的轉過去（character.js 的 legSide）
   return schedule(moves, P, o.tStart, o.tHit, C ? o.contact : null, a.side, !!o.killStep, a.spdK || 1, a);
 }
 
@@ -157,7 +162,8 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
   let frac = 0;
   const bv = V16() && a.swingKind === 'bover' && afterLunge && Math.abs(tStart - (a.swingT ?? -9)) < 0.6; // 反手打完
   const ov = ['over', 'rth', 'bover'].includes(a.swingKind) && Math.abs(tStart - (a.swingT ?? -9)) < 0.5;
-  if (!PO() && (bv || Math.abs(rel.fwd) > Math.abs(rel.lat) * 0.8) && dist > 0.6) { // 影片：前後回位是兩腳輪流跑（不是並步）。打完網前：右腳先往後大步蹬回；打完後場：兩腳剛交換、右腳在前，左腳先往前
+  const bs = !O38() && afterLunge && rel.lat > 0.45 && rel.lat > Math.abs(rel.fwd) * 0.45 && /^b(under|side|lift)$/.test(a.swingKind || '') && Math.abs(tStart - (a.swingT ?? -9)) < 0.6;
+  if (!bs && !PO() && (bv || Math.abs(rel.fwd) > Math.abs(rel.lat) * 0.8) && dist > 0.6) { // 影片：前後回位是兩腳輪流跑（不是並步）。打完網前：右腳先往後大步蹬回；打完後場：兩腳剛交換、右腳在前，左腳先往前
     const n = Math.max(2, Math.round((dist + (afterLunge ? 0.2 : 0)) / 0.55)), ul = rel.lat / dist, uf = rel.fwd / dist; let ft = bv ? 'L' : afterLunge ? 'R' : ov ? 'L' : rel.fwd > 0 ? 'R' : 'L';
     for (let i = 1; i <= n; i++) {
       const f0 = afterLunge ? Math.min(0.35 / dist, 1 / n) : 1 / n, f = f0 + (1 - f0) * (i - 1) / (n - 1), k = i >= n - 1, sd = ft === 'R' ? 0.2 : -0.2, ld = k ? 0 : 0.28, g = k ? 1 : f; // 最後兩步：兩腳在位置上張開站好
@@ -166,7 +172,11 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
     }
     const fw = schedule(moves, P, tStart, null, null, a.side, false, a.spdK || 1); if (fw) fw.recover = true; return fw;
   }
-  if (afterLunge) { // 右腳蹬回、收到左腳旁
+  if (bs) { // 反手側接完（羽球密碼 cefX-IpwqPs，作者同意，三趟）：左腳當軸不動，右腳從外面畫一大步繞回來（約 1.3 m），骨盆跟著從側面轉回正面；右腳踩定，左腳才跟上
+    frac = Math.min(1, 0.4 / dist); const f2 = Math.min(1, 0.78 / dist);
+    moves.push({ foot: 'R', to: W(rel.lat * frac + 0.34, rel.fwd * frac + 0.04), body: W(rel.lat * frac, rel.fwd * frac), dur: 0.36 * Math.min(pace, 1.2), lift: 0.07, yaw: 1.7, y2: 0.35 });
+    moves.push({ foot: 'L', to: W(rel.lat * f2 - 0.18, rel.fwd * f2 - 0.04), body: W(rel.lat * f2, rel.fwd * f2), dur: 0.18 * pace, lift: 0.07, yaw: 0.2 }); frac = f2;
+  } else if (afterLunge) { // 右腳蹬回、收到左腳旁
     frac = Math.min(1, 0.35 / dist);
     moves.push({ foot: 'R', to: W(rel.lat * frac + 0.2, rel.fwd * frac + 0.04), body: W(rel.lat * frac, rel.fwd * frac), dur: 0.24, lift: 0.08, yaw: 0 });
   }
@@ -174,8 +184,8 @@ export function planRecover(a, base, tStart, afterLunge, feet, pace = 1) { // pa
   const SL = RO() ? 0.75 : 0.58, n = Math.max(1, Math.ceil((dist * (1 - frac)) / SL)); // 回位：步子短、步頻快（速度不變）
   const sideways = Math.abs(rel.lat) > Math.abs(rel.fwd) * 0.8;
   let foot = afterLunge ? 'L' : sideways ? (rel.lat < 0 ? 'L' : 'R') : 'R'; // 側向回位：往哪邊移就那邊的腳先動（不交叉）；前後回位：右腳先（後場往前回時後面的右腳先上）
-  if (!RO()) { // 並步：領頭的腳（往哪邊移就哪隻；往前後移時右腳領）跨出去、身體跟著到位，另一腳靠過來（不交叉）
-    const lead = sideways ? (rel.lat < 0 ? 'L' : 'R') : (rel.fwd > 0 ? 'R' : 'L'), trail = lead === 'R' ? 'L' : 'R', o = ft => (ft === 'R' ? 0.2 : -0.2);
+  if (bs && frac > 0.97) ; else if (!RO()) { // 並步：領頭的腳（往哪邊移就哪隻；往前後移時右腳領）跨出去、身體跟著到位，另一腳靠過來（不交叉）
+    const lead = bs ? 'R' : sideways ? (rel.lat < 0 ? 'L' : 'R') : (rel.fwd > 0 ? 'R' : 'L'), trail = lead === 'R' ? 'L' : 'R', o = ft => (ft === 'R' ? 0.2 : -0.2);
     const m = Math.max(1, Math.ceil((dist * (1 - frac)) / (FO() ? 1.0 : 0.82))), kq = FO() ? 1 : 0.88; // 一組並步約 1 m、0.29 秒（約 3.5 m/s，跟以前回位一樣快；每一步都要看得到）
     for (let i = 1; i <= m; i++) {
       const f = frac + ((1 - frac) * i) / m, fm = frac + ((1 - frac) * (i - 0.4)) / m;
@@ -219,6 +229,7 @@ export function planJumpFollow(a, target, tStart, fall) {
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
 const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const O38 = () => !!globalThis.__v14838; // 測試用：1.48.39 之前
 const O35 = () => !!globalThis.__v14835; // 測試用：1.48.36 之前
 const V17 = () => !(RO() || globalThis.__v14816); // 測試用：1.48.17 照另外兩支影片再修反手後場之前
 const V16 = () => !(RO() || globalThis.__v14815); // 測試用：1.48.16 照影片骨架改左後場之前
@@ -241,7 +252,7 @@ function splitSteps(moves, P, side) {
         const f = (lastBody * i / extra) / d, bx = from.x + dx * f, bz = from.z + dz * f;
         const ld = FO() || m.run ? 0 : Math.min(0.36, lastBody / extra * 0.5); // 影片：腳落在身體前面，身體再從上面過去（後腿才不會被拖直）
         const foot = (extra - i) % 2 === 0 ? (m.foot === 'R' ? 'L' : 'R') : m.foot; // 交替，最後一步換回原本那隻腳
-        out.push({ foot, to: { x: bx + dx / d * ld + (foot === 'R' ? 0.17 : -0.17) * side, z: bz + dz / d * ld }, body: { x: bx, z: bz }, dur: Math.max(m.run ? 0.14 : 0.17, (lastBody / extra) * sec), lift: 0.06, yaw: m.yaw, run: m.run });
+        out.push({ foot, to: { x: bx + dx / d * ld + (foot === 'R' ? 0.17 : -0.17) * side, z: bz + dz / d * ld }, body: { x: bx, z: bz }, dur: Math.max(m.run ? 0.14 : 0.17, (lastBody / extra) * sec), lift: 0.06, yaw: m.yaw, run: m.run, turn: m.turn });
       }
       const st = Math.hypot(m.body.x - (from.x + dx * lastBody / d), m.body.z - (from.z + dz * lastBody / d));
       m.dur = Math.max(m.dur, st * sec);
@@ -342,7 +353,7 @@ export function bobAt(fw, t) {
 // 現在這一步要的身體轉向
 export function yawAt(fw, t) {
   let y = null;
-  for (const m of fw.moves) { if (t >= m.t0 - 0.05) y = m.yaw; }
+  for (const m of fw.moves) { if (t >= m.t0 - 0.05) y = m.y2 == null ? m.yaw : m.yaw + (m.y2 - m.yaw) * clamp((t - m.t0) / m.dur, 0, 1); }
   return y;
 }
 

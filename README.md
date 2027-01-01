@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.48.38
+- 版本：1.48.39
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -58,6 +58,6 @@
   - 反手搓球：Jacobs Badminton https://www.youtube.com/watch?v=x9BNKHd_tbE ；正手勾對角：葉師傅教羽球 https://www.youtube.com/watch?v=0AUksu1rViw ；繞頭頂：Prit Pachu https://www.youtube.com/watch?v=BDLzp_pYcDM
   - 1.48.30（逐格）：殺球的身體、左手、揮拍和收拍，Badminton Famly https://www.youtube.com/watch?v=dsyGElreEWU ；正手勾對角，Badminton Famly https://www.youtube.com/watch?v=1EMnJGQlslM ；只有左手：正手搓球 FeatherBaller https://www.youtube.com/watch?v=RVybgaQYwTI 、正手撲球 Badminton Justin https://www.youtube.com/watch?v=BZMjowahMmU 、反手撲球 Basicfeather https://www.youtube.com/watch?v=On05SbL8aYM 、反手高遠 Shuttle Life https://www.youtube.com/watch?v=HWdY4wyERSA 。量來核對：背後擊球 Badminton Insight https://www.youtube.com/watch?v=XsyLMuIXVKk
   - 1.48.32（逐格、取多次平均）：左右兩邊接殺的大跨步，Jacobs Badminton https://www.youtube.com/watch?v=a7ajExQKOvY ＋ Shuttle Life https://www.youtube.com/watch?v=7lweeeyWo7I ；殺球引拍的右手，thejym https://www.youtube.com/watch?v=HNVC5PVJyPQ
-  - 量數值再修改（不是逐格）：魚躍後起身的落腳點和髖部，Basicfeather https://www.youtube.com/watch?v=Q5I01VCSQRE ；雙打防守站姿，Jacobs Badminton https://www.youtube.com/watch?v=QfBFWBwX4p4 ；雙打輪轉的站位、速度、身體朝向，Badminton Famly https://www.youtube.com/watch?v=A-fGBSWH4tY；全場跑動時的重心高度、骨盆跟著腳轉，羽球密碼 https://www.youtube.com/watch?v=o81rR6M0jUI；全場跑動的重心和膝蓋（核對用），黃嘉欣羽球小教室 https://www.youtube.com/watch?v=1d-NrsY99zk
+  - 量數值再修改（不是逐格）：接完反手側回中間的腳步，羽球密碼 https://www.youtube.com/watch?v=cefX-IpwqPs ；起動和往後場的第一步轉身，Modu https://www.youtube.com/watch?v=QB87_BwrKb8 、Badminton Justin https://www.youtube.com/watch?v=XSuJrxCd3jQ ；魚躍後起身的落腳點和髖部，Basicfeather https://www.youtube.com/watch?v=Q5I01VCSQRE ；雙打防守站姿，Jacobs Badminton https://www.youtube.com/watch?v=QfBFWBwX4p4 ；雙打輪轉的站位、速度、身體朝向，Badminton Famly https://www.youtube.com/watch?v=A-fGBSWH4tY；全場跑動時的重心高度、骨盆跟著腳轉，羽球密碼 https://www.youtube.com/watch?v=o81rR6M0jUI；全場跑動的重心和膝蓋（核對用），黃嘉欣羽球小教室 https://www.youtube.com/watch?v=1d-NrsY99zk
 - 步伐（`src/footwork.js`、`src/character.js` 的步序、時間、髖部高度）：從 4 支步法教學影片抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY（YouTube 創用 CC 姓名標示），原片 https://www.youtube.com/watch?v=AalX1ASyKsI 、 https://www.youtube.com/watch?v=GjTi9-1PIIQ 、 https://www.youtube.com/watch?v=GKM3D4Goxzc 、 https://www.youtube.com/watch?v=-S_tH2Mrk3E
 - 兩點連貫步伐（`src/footwork.js`、`src/character.js`：後場、側邊、回位的步序和落腳點）：從「14種必學羽球兩點連貫步伐」抓出骨架再修改，作者 包建邦羽毛球，經作者本人同意使用（不是創用 CC，請勿從這裡再轉用），原片 https://www.youtube.com/watch?v=o4leIIsgEmY

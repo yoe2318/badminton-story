@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14838';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14838';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14838';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14838';
-import * as DYE from './dye.js?v=14838';
-import * as ACCS from './acc.js?v=14838';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14838';
-import { buildArena } from './arena.js?v=14838';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14838';
-import * as TN from './tourney.js?v=14838';
-import { drawBracket, matchAt } from './bracket.js?v=14838';
-import * as GR from './growth.js?v=14838';
-import * as CR from './career.js?v=14838';
-import * as AC from './achieve.js?v=14838';
-import * as SH from './shop.js?v=14838';
-import * as SK from './skill.js?v=14838';
-import * as DY from './daily.js?v=14838';
-import * as N from './net.js?v=14838';
-import * as NL from './netload.js?v=14838';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14838';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14839';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14839';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14839';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14839';
+import * as DYE from './dye.js?v=14839';
+import * as ACCS from './acc.js?v=14839';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14839';
+import { buildArena } from './arena.js?v=14839';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14839';
+import * as TN from './tourney.js?v=14839';
+import { drawBracket, matchAt } from './bracket.js?v=14839';
+import * as GR from './growth.js?v=14839';
+import * as CR from './career.js?v=14839';
+import * as AC from './achieve.js?v=14839';
+import * as SH from './shop.js?v=14839';
+import * as SK from './skill.js?v=14839';
+import * as DY from './daily.js?v=14839';
+import * as N from './net.js?v=14839';
+import * as NL from './netload.js?v=14839';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14839';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1198,6 +1198,7 @@ function aiPreChoose(a) {
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
 }
 // 電腦也照「長短＝距離、快慢＝速度」打（2027-01-01 使用者同意）：對手退在後場就短殺、站前面就殺深；對手在前面就打又平又快的高遠，自己被拉開就打又高又慢的爭取回位。會不會看情況照級數
+const O38 = () => !!globalThis.__v14838; // 測試用：1.48.39 之前
 const O37 = () => !!globalThis.__v14837; // 測試用：1.48.38 之前
 const O36 = () => !!globalThis.__v14836; // 測試用：1.48.37 之前
 const O35 = a => O34() || !!globalThis.__v14835 || globalThis.__ai35old === a.side; // 測試用：1.48.36 之前（__ai35old＝只有那一邊用舊的）
@@ -2088,7 +2089,7 @@ function updateAnim(a) {
   else if (an.planKind === 'bover' && an.tPlan < 0.35) yaw = 2.3; // 反手頭頂：球過頭頂時才轉身背對網
   else if ((an.planKind === 'over' || an.planKind === 'rth') && an.antic > 0) { // 頭頂：側身（退後場時步法已經側過來的話，不要先轉回正面再轉過去）
     const fy = a.fw && simT < a.fw.end + 0.3 ? (yawAt(a.fw, simT) ?? 0) : 0;
-    yaw = Math.min(-1.0 * an.antic, fy < 0 ? Math.max(fy, -1.15) : 0); // 側身：肩膀對網（影片：幾乎轉 90°）
+    yaw = !O38() && Math.abs(fy) > 1.2 && an.tPlan > 0.35 && a.fw.moves.some(m => m.run) ? fy : Math.min(-1.0 * an.antic, fy < 0 ? Math.max(fy, -1.15) : 0); // 側身：肩膀對網（影片：幾乎轉 90°）
   }
   else if (swinging && (kind === 'bside' || kind === 'bunder' || kind === 'bnet' || kind === 'blift' || kind === 'bkill')) yaw = 0.8; // 反手：身體轉向左、右肩對著球
   else if (!globalThis.__v14810 && !globalThis.__rhythmOld && ((swinging && kind === 'side') || an.planKind === 'side') && (swinging || an.antic > 0)) { const f = a.fw && simT < a.fw.end + 0.3 ? yawAt(a.fw, simT) || 0 : 0, u = swinging ? 1 : an.antic; yaw = f + (Math.min(f, -0.6) - f) * u; } // 正手平抽：側身（影片：骨盆轉 60～70 度）
