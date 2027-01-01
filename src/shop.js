@@ -4,8 +4,10 @@
 const racket = (id, t, col, price, fx, d, x = {}) => ({ id, kind: 'racket', t, col, price, fx, d, ...x });
 export const KINDS = [['racket', '球拍'], ['string', '穿線'], ['shoes', '球鞋'], ['paint', '拍框塗裝'], ['face', '拍線顏色'], ['trail', '球路顏色'], ['land', '落地特效'], ['bg', '場館背景'], ['dye', '衣服顏色'], ['hat', '頭飾'], ['wrist', '護腕'], ['eye', '眼鏡'], ['neck', '毛巾']];
 export const GROUPS = [
-  { id: 'gear', t: '裝備', d: '會改變能力', kinds: ['racket', 'string', 'shoes'] },
-  { id: 'look', t: '外觀', d: '只有樣子', kinds: ['dye', 'hat', 'wrist', 'eye', 'neck', 'paint', 'face', 'trail', 'land', 'bg'] },
+  // 跟「球員 → 角色」同樣三組、同樣順序（2027-01-02 商店整理）；n＝分類鈕上的短名字
+  { id: 'gear', t: '裝備', d: '會改變手感', kinds: ['racket', 'string', 'shoes'], n: ['球拍', '穿線', '球鞋'] },
+  { id: 'wear', t: '穿搭', d: '只換樣子', kinds: ['dye', 'hat', 'wrist', 'eye', 'neck'], n: ['衣服色', '頭飾', '護腕', '眼鏡', '毛巾'] },
+  { id: 'look', t: '球拍與場地', d: '只換樣子', kinds: ['paint', 'face', 'trail', 'land', 'bg'], n: ['塗裝', '拍線', '球路', '落地', '場館'] },
 ];
 export const ITEMS = [
   racket('r0', '標準', [0x1c1c1c, 0x1c1c1c, 0x8a2c2c], 0, {}, '平衡・中管，沒有偏向'),

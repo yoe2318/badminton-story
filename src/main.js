@@ -3599,45 +3599,53 @@ function gearDiff0(it) {
   const nm = { pow: '力量', tec: '技巧', rea: '反應', spd: '速度', sta: '體力', jmp: '彈跳' };
   return `<div class="cmp"><small>換上後（整套裝備）</small>${rows.map(([k, a, b]) => `<div><span>${nm[k]}</span><span>${one(k, a)}</span><b class="${b > a ? 'up' : 'dn'}">→ ${one(k, b)}</b></div>`).join('')}</div>`;
 }
-function buildShop() {
-  const eq = SH.equipped(shop, career, shopKind), c = coins(), lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col };
-  const row = it => {
-    const own = SH.owns(shop.own, career, it), on = it === eq, open = SH.beat(career, it), sel = shopSel === it.id;
-    const right = on ? '<span class="tag on">使用中</span>' : own ? '<span class="tag">已擁有</span>' : it.gift ? `<span class="tag">${(CR.NEED_T[it.need] || ['', '打贏隊長'])[1]}</span>` : `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
-    const fx = SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
-    const btn = on ? '' : own ? `<button class="btn main" data-s="use">使用</button>` : !open ? `<button class="btn main" disabled>${(CR.NEED_T[it.need] || ['打贏生涯第 1 章的隊長'])[0]}才${it.gift ? '拿到' : '能買'}</button>` : c < it.price ? `<button class="btn main" disabled>還差 ${(it.price - c).toLocaleString()}</button>` : `<button class="btn main" data-s="buy">${shopAsk === it.id ? '確定買？再按一次' : `買下並使用　${it.price.toLocaleString()}`}</button>`;
-    return `<div class="si ${sel ? 'sel' : ''} ${own || open ? '' : 'lock'}" data-id="${it.id}"><div class="sh">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div><div class="rt">${right}${canTry(it) ? '<button class="trybtn" data-s="try" aria-label="試看"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>試看</button>' : ''}</div></div>${sel ? `${fx ? `<div class="fx">${fx}</div>` : ''}${gearDiff(it)}${btn}` : ''}</div>`;
+let shopEarn = false; // 「怎麼賺？」有沒有打開
+const lockT = it => (CR.NEED_T[it.need] || ['打贏隊長', '打贏隊長']);
+function buildShop() { // 三欄小卡；點一件，下面固定一張說明卡（價格、效果、試看、購買都在那裡）
+  const eq = SH.equipped(shop, career, shopKind), c = coins(), lk = { ...SH.look(shop, career), base: SH.equipped(shop, career, 'racket').col }, G = SH.GROUPS.find(g => g.kinds.includes(shopKind));
+  const own = it => SH.owns(shop.own, career, it), open = it => SH.beat(career, it), L = SH.ITEMS.filter(i => i.kind === shopKind);
+  const price = it => `<span class="pr ${c < it.price ? 'no' : ''}">${COIN}${it.price.toLocaleString()}</span>`;
+  const card = it => `<button class="si ${shopSel === it.id ? 'sel' : ''} ${it === eq ? 'use' : ''} ${own(it) || open(it) ? '' : 'lock'}" data-id="${it.id}" aria-pressed="${shopSel === it.id}">${SH.thumb(it, lk)}<b>${it.t}</b>${it === eq ? '<span class="tag on">使用中</span>' : own(it) ? '<span class="tag">已擁有</span>' : !open(it) ? `<span class="tag">${lockT(it)[1]}</span>` : price(it)}</button>`;
+  const secs = [['你有的', L.filter(own)], ['可以買', L.filter(i => !own(i) && open(i))], ['打生涯就能拿到或開放', L.filter(i => !own(i) && !open(i))]].filter(x => x[1].length);
+  const fxOf = f => f.map(x => `<i class="${x.good ? 'up' : 'dn'}">${x.t}</i>`).join('');
+  const panel = it => {
+    const fx = fxOf(SH.fxList(it.kind === 'string' ? SH.stringFx(it, grow.pts.pow) : it.fx)), ask = shopAsk === it.id, short = it.price - c;
+    const state = it === eq ? '<span class="tag on">使用中</span>' : own(it) ? '<span class="tag">已擁有</span>' : it.gift ? '<span class="tag">非賣品</span>' : price(it);
+    const btn = it === eq ? '' : own(it) ? '<button class="btn main" data-s="use">換上</button>' : !open(it) ? `<button class="btn main" disabled>${lockT(it)[0]}才${it.gift ? '拿到' : '能買'}</button>` : short > 0 ? `<button class="btn main" disabled>還差 ${short.toLocaleString()} 遊戲幣</button>` : `<button class="btn main" data-s="buy">${ask ? '確定買？再按一次' : '買下並換上'}</button>`;
+    const tr = canTry(it) ? '<button class="btn sub" data-s="try">試看</button>' : G.id === 'wear' && it !== eq ? '<button class="btn sub" data-s="fit">去試穿</button>' : '';
+    return `<div class="spanel" data-id="${it.id}"><div class="sphd">${SH.thumb(it, lk)}<div class="grow"><b>${it.t}</b><small>${it.d}</small></div>${state}<button class="spx" data-s="close" aria-label="關閉"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${gearDiff(it) || (fx ? `<div class="fx">${fx}</div>` : '')}${ask ? `<p class="dim spask">現在有 ${c.toLocaleString()}，買完剩 ${(c - it.price).toLocaleString()}</p>` : ''}${tr || btn ? `<div class="spbt">${tr}${btn}</div>` : ''}</div>`;
   };
   const sum = {}; for (const k of ['pow', 'tec', 'rea', 'spd', 'sta', 'jmp']) sum[k] = Math.round(SH.gear(shop, career, k, grow.pts.pow) * 100) / 100;
-  const tot = SH.fxList(sum).map(f => `<i class="${f.good ? 'up' : 'dn'}">${f.t}</i>`).join('');
-  $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${SBX ? '無限（試用模式）' : c.toLocaleString()}</b></div>${(() => { const G = SH.GROUPS.find(g => g.kinds.includes(shopKind)); return `<div class="shg">${SH.GROUPS.map(g => `<button data-grp="${g.id}" class="${g === G ? 'on' : ''}">${g.t}<small>${g.d}</small></button>`).join('')}</div><div class="shk2">${G.kinds.map(k => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${SH.KINDS.find(x => x[0] === k)[1]}</button>`).join('')}</div>`; })()}<div class="list shl">${SH.ITEMS.filter(i => i.kind === shopKind).map(row).join('')}</div>
-    <div class="glabel">現在裝備的效果</div><div class="growbox"><div class="fx">${tot || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">效果用在錦標賽和生涯；快速比賽要打開「使用能力值」。外觀類到處都看得到。</p></div>
-    <p class="dim" style="margin:12px 2px">遊戲幣從比賽、生涯星星、成就、錦標賽名次來，以前打的也算。</p>`;
+  const sel = shopSel && SH.BY[shopSel];
+  $('#shopbody').innerHTML = `<div class="wallet">${COIN}<b>${SBX ? '無限（試用模式）' : c.toLocaleString()}</b><button class="earn" data-earn aria-expanded="${shopEarn}">怎麼賺？</button></div>${shopEarn ? '<p class="earnp">打比賽、生涯的星星、成就、錦標賽名次、每日練習都會給遊戲幣，以前打的也算。</p>' : ''}
+    <div class="shg">${SH.GROUPS.map(g => `<button data-grp="${g.id}" class="${g === G ? 'on' : ''}">${g.t}<small>${g.d}</small></button>`).join('')}</div>
+    <div class="shk2" style="--n:${G.kinds.length}">${G.kinds.map((k, i) => `<button data-kind="${k}" class="${k === shopKind ? 'on' : ''}">${G.n[i]}</button>`).join('')}</div>
+    ${secs.map(([t, a]) => `<div class="glabel">${t}</div><div class="sgrid">${a.map(card).join('')}</div>`).join('')}
+    ${G.id === 'gear' ? `<div class="glabel">現在整套裝備的效果</div><div class="growbox"><div class="fx">${fxOf(SH.fxList(sum)) || '<span class="dim">沒有偏向</span>'}</div><p class="dim" style="margin:8px 0 0">用在錦標賽和生涯；快速比賽要打開「使用能力值」。</p></div>` : ''}${sel ? panel(sel) : ''}`;
 }
+function shopShow() { const T = $('#shop-tab'), P = T.querySelector('.spanel'), C = T.querySelector('.si.sel'); if (P && C) { const d = C.getBoundingClientRect().bottom + 8 - P.getBoundingClientRect().top; if (d > 0) T.scrollTop += d; } } // 說明卡不要蓋住剛點的那一件
 $('#shop-tab').addEventListener('click', e => {
-  const k = e.target.closest('[data-kind]'), b = e.target.closest('[data-s]'), r = e.target.closest('.si');
-  const gp = e.target.closest('[data-grp]');
-  if (gp) { shopKind = SH.GROUPS.find(g => g.id === gp.dataset.grp).kinds[0]; shopSel = shopAsk = null; buildShop(); return; }
-  if (k) { shopKind = k.dataset.kind; shopSel = shopAsk = null; buildShop(); return; }
+  const k = e.target.closest('[data-kind]'), b = e.target.closest('[data-s]'), r = e.target.closest('[data-id]'), gp = e.target.closest('[data-grp]');
+  if (e.target.closest('[data-earn]')) { shopEarn = !shopEarn; buildShop(); return; }
+  if (gp || k) { shopKind = k ? k.dataset.kind : SH.GROUPS.find(g => g.id === gp.dataset.grp).kinds[0]; shopSel = shopAsk = null; buildShop(); return; }
   if (!r) return;
-  const it = SH.BY[r.dataset.id];
-  if (b && b.dataset.s === 'try') { tryOn(it); return; }
-  if (b) {
-    if (b.dataset.s === 'buy') {
-      if (shopAsk !== it.id) { shopAsk = it.id; buildShop(); return; }
-      shopAsk = null;
-      if (SH.owns(shop.own, career, it) || !SH.beat(career, it) || coins() < it.price) { buildShop(); return; }
-      shop.own[it.id] = Date.now(); popup('買到了', it.t, '#2f8fe8');
-    }
-    shop.eq[it.kind] = it.id; saveShop(); buildShop();
-    if (['racket', 'paint', 'face'].includes(it.kind)) loadMe();
-    if (it.kind === 'bg') applyBg();
-    if (it.kind === 'dye') dyeRig(me);
-    if (ACC_KINDS.includes(it.kind)) accRig(me);
+  const it = SH.BY[r.dataset.id], act = b && b.dataset.s;
+  if (r.classList.contains('si')) { // 點小卡＝看說明，再點一次收起來
+    shopSel = shopSel === it.id ? null : it.id; shopAsk = null; buildShop();
+    shopShow();
     return;
   }
-  if (e.target.closest('button')) return;
-  shopSel = shopSel === it.id ? null : it.id; shopAsk = null; buildShop();
+  if (!act) return;
+  if (act === 'close') { shopSel = shopAsk = null; buildShop(); return; }
+  if (act === 'try') { tryOn(it); return; }
+  if (act === 'fit') { goTab('mine', 'char'); hero.kind = it.kind; buildHero(); return; }
+  if (act === 'buy') {
+    if (shopAsk !== it.id) { shopAsk = it.id; buildShop(); shopShow(); return; }
+    shopAsk = null;
+    if (SH.owns(shop.own, career, it) || !SH.beat(career, it) || coins() < it.price) { buildShop(); return; }
+    shop.own[it.id] = Date.now(); popup('買到了', it.t, '#2f8fe8');
+  }
+  shop.eq[it.kind] = it.id; saveShop(); buildShop(); heroApply(it.kind);
 });
 window.__shop = { landFx, applyTheme, tryOn, SH, data: shop, coins, earnedCoins, build: () => buildShop() }; // 測試用
 
