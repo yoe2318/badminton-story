@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14832';
-import { walkPos, walkYaw } from './footwork.js?v=14832';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14833';
+import { walkPos, walkYaw } from './footwork.js?v=14833';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -313,6 +313,8 @@ const O28 = O27 || (typeof window !== 'undefined' && !!window.__v14827); // 測�
 const O29 = O28 || (typeof window !== 'undefined' && !!window.__v14828); // 測試用：1.48.29 之前
 const O30 = O29 || (typeof window !== 'undefined' && !!window.__v14829); // 測試用：1.48.30 之前
 const O31 = O30 || (typeof window !== 'undefined' && !!window.__v14831); // 測試用：1.48.32 之前
+const PVM = typeof window !== 'undefined' && window.__pvm || 0.12; // 跑動時兩腳在骨盆左右方向至少差多少（公尺）
+const O32 = O31 || (typeof window !== 'undefined' && !!window.__v14832); // 測試用：1.48.33 之前
 const TK = O27 ? TRK : O28 ? { ...TRK, ...TRK2 } : O30 ? { ...TRK, ...TRK2, ...TRK3 } : O31 ? { ...TRK, ...TRK2, ...TRK3, ...TRK4 } : { ...TRK, ...TRK2, ...TRK3, ...TRK4, ...TRK5 }, // TRK4：1.48.30 又同意的 7 支； TRK3：2027-01-01 新得到同意的影片（真的擊球、左手看得到）
    HIK = new Set(['over', 'rth']);
 if (!O27) { Object.assign(TEND, { push: 0.4, bpush: 0.34, spin: 0.4, cross: 0.45, under: 0.34, bunder: 0.34, kill: 0.4, bkill: 0.4, bover: 0.28, behind: 0.2, tweener: 0.4, serveB: 0.45, serveH: 0.4, serveF: 0.18, drop: 0.45, clear: 0.45, smash: 0.35, rth: 0.34 }); Object.assign(THOLD, { under: 0.1, bunder: 0.1, kill: 0.12, bkill: 0.1, bover: 0.12, behind: 0.12, tweener: 0.12, serveB: 0, serveH: 0, serveF: 0 }); }
@@ -1011,6 +1013,25 @@ export class Rig {
     }
     return mix(P, E, smooth(clampN(x / 0.7, 0, 1)));
   }
+  // 跑動的一步（2027-01-01 使用者：跑動的時候腳像要打結）：踩下去之前先想好骨盆要轉到哪，讓這一步和下一步右腳都在右邊、左腳都在左邊；
+  // 轉骨盆還不夠，落點就往自己那一側挪（變成靠過去的並步，不硬跨過另一隻腳）。真人跑全場兩腳左右相反只有 0～5% 的時間
+  legSide(a, m, th) {
+    const F = this.feet, o = m.foot === 'R' ? 'L' : 'R', O = F[o]; if (!O) return null;
+    const B = O.sw ? { x: O.tx, z: O.tz } : O, sg = m.foot === 'R' ? 1 : -1, MG = 0.17, HM = (this.L1 + this.L2) * 0.58, mv = a.fw.moves, nx = mv[mv.indexOf(m) + 1];
+    const t1 = th + clampN(wrapA((a.side > 0 ? Math.PI : 0) + (m.yaw || 0) - th), -6 * m.dur, 6 * m.dur), c0 = th + (this.pelv || 0), R = 9 * m.dur;
+    const gap = (A, C, f, y) => ((A.x - C.x) * -Math.cos(y) + (A.z - C.z) * Math.sin(y)) * f; // A 這隻腳在另一隻腳的外側多遠
+    let best = null;
+    for (let q = -1; q <= 1.2; q += 0.1) {
+      const y = t1 + q; if (Math.abs(wrapA(y - c0)) > R) continue;
+      const ho = rotY(this.hipOff[m.foot].x, this.hipOff[m.foot].z, y), far = (Q, b) => Math.hypot(Q.x - b.x - ho.x, Q.z - b.z - ho.z), G = { ...m.to };
+      if (nx) { const h = far(G, nx.body); if (h > HM) { const k = Math.min(1 - HM / h, 0.5); G.x += (nx.body.x + ho.x - G.x) * k; G.z += (nx.body.z + ho.z - G.z) * k; const g = far(G, m.body); if (g > HM) { G.x += (m.body.x + ho.x - G.x) * (1 - HM / g); G.z += (m.body.z + ho.z - G.z) * (1 - HM / g); } } } // 下一步身體走過去的時候腳還搆得到：踩著的腳才不會被拖著滑
+      const e = Math.max(0, MG - gap(G, B, sg, y)), T = { x: G.x - Math.cos(y) * sg * e, z: G.z + Math.sin(y) * sg * e }, sl = nx ? Math.max(0, far(T, nx.body) - HM) : 0, e2 = nx && nx.foot === o && !nx.lunge ? Math.max(0, MG - gap(nx.to, T, -sg, y)) : 0;
+      const c = e * e + 0.8 * e2 * e2 + 0.8 * sl * sl + 0.05 * q * q; if (!best || c < best.c) best = { c, y, ...T };
+    }
+    if (!best) return null;
+    this.pvT = { y: best.y, y0: c0, t0: m.t0, t1: m.t0 + m.dur };
+    return { x: best.x, z: best.z, toe: m.toe ?? best.y - sg * 0.35 };
+  }
   updateFeet(a, t, an, th, sp, d) {
     if (this.wkS) return;
     this.thL = th;
@@ -1051,7 +1072,8 @@ export class Rig {
     // 有排好的步法：照著踩（真實羽球步法），不自己補步
     if (a.fw && t <= a.fw.end + 0.12) {
       for (const m of a.fw.moves) if (!m.started && t >= m.t0) {
-        m.started = true; this.step(m.foot, m.to.x, m.to.z, m.t0, m.dur, m.lift, m.toe ?? th + toeOut(m.foot, 0.6));
+        m.started = true; const LS = !O32 && !m.air && !m.lunge ? this.legSide(a, m, th) : null; if (m.lunge || m.air) this.pvT = null;
+        if (LS) this.step(m.foot, LS.x, LS.z, m.t0, m.dur, m.lift, LS.toe); else this.step(m.foot, m.to.x, m.to.z, m.t0, m.dur, m.lift, m.toe ?? th + toeOut(m.foot, 0.6));
         if (m.lunge && m.foot === 'R') this.dragBack(m.to, m.body, m.t0, m.dur, a.side); // 跨步：後腳往後滑、伸直
       }
       this.lastStep = t;
@@ -1593,9 +1615,11 @@ export class Rig {
         const vx = fR.x - fL.x, vz = fR.z - fL.z, l = -vx * Math.cos(th) + vz * Math.sin(th), f = vx * Math.sin(th) + vz * Math.cos(th), g = Math.atan2(Math.abs(f), l), w = (1 - legK) * clampN((Math.hypot(l, f) - 0.12) / 0.15, 0, 1);
         const al = clampN(g - 1.4, 0, 0.9) * w * Math.sign(f); if (al > 0) pv = Math.max(pv, pv * 0.5 + al); else if (al < 0) pv = Math.min(pv, pv * 0.5 + al);
       }
+      if (!O32 && this.pvT && a.fw && !J && !this.wkS && !an.stance && !a.dive) { const q = this.pvT, w = (1 - legK) * (O ? 1 - ow : 1) * clampN(1 - (t - q.t1) / 0.25, 0, 1); const y = q.y0 + wrapA(q.y - q.y0) * smooth(clampN((t - q.t0) / (q.t1 - q.t0), 0, 1)); pv += (clampN(wrapA(y - th), -1.15, 1.35) - pv) * w; } // 骨盆跟著腳一起轉，不要腳還沒跨過去就先轉完
       if (!O30 && !J && !this.wkS && !an.stance && !a.dive && !(jumpY > 0.02)) { // 真人跑全場（羽球密碼 o81rR6M0jUI）：兩腳相對骨盆幾乎不交叉（超過 10 公分的只有 0.6%），因為骨盆跟著腳轉
         const y = th + pv, vx = fR.x - fL.x, vz = fR.z - fL.z, lt = vz * Math.sin(y) - vx * Math.cos(y), fd = vx * Math.sin(y) + vz * Math.cos(y), r = Math.hypot(lt, fd);
-        if (lt < -0.04 && r > 0.1) { const e = Math.asin(Math.min(1, 0.04 / r)), al = Math.atan2(lt, fd); pv = clampN(pv + clampN((fd > 0 ? -e : e - Math.PI) - al, -0.95, 0.95) * Math.min(1, Math.abs(fd) / 0.08), -1.15, 1.35); }
+        if (!O32) { if (lt < PVM && r > 0.14) { const e = Math.asin(PVM / r), al = Math.atan2(lt, fd); pv = clampN(pv + clampN(wrapA((fd > 0 ? e : Math.PI - e) - al), -0.95, 0.95) * Math.min(1, Math.abs(fd) / 0.08), -1.15, 1.35); } }
+        else if (lt < -0.04 && r > 0.1) { const e = Math.asin(Math.min(1, 0.04 / r)), al = Math.atan2(lt, fd); pv = clampN(pv + clampN((fd > 0 ? -e : e - Math.PI) - al, -0.95, 0.95) * Math.min(1, Math.abs(fd) / 0.08), -1.15, 1.35); }
       }
       this.pelv = (this.pelv || 0) + clampN(pv - (this.pelv || 0), -(O30 ? 7 : 11) * dt, (O30 ? 7 : 11) * dt); // 骨盆轉向側面：最快 7 弧度/秒
       const tip = { R: 0, L: 0 }; if ((O || (!FO() && speed > 0.3 && !J)) && (!lunging || early || (!FO() && a.fw && a.fw.recover))) for (const [f, F] of [['R', fR], ['L', fL]]) { // 腳跟抬多高
