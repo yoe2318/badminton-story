@@ -2,8 +2,8 @@
 // 第一次打開時把遊戲檔案和自己的角色存在手機裡；對手角色選到才下載、下載過就存著。
 // 打開時：有網路就拿最新的（3 秒沒回應或沒網路才用存著的）；角色模型和外部程式庫存過就直接用。
 // 改版：build_site.py 會換 VERSION，舊的存檔就清掉。
-const VERSION = "badminton-1.54.0";
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1540', 'src/account.js?v=1540', 'src/achieve.js?v=1540', 'src/arena.js?v=1540', 'src/arena2.js?v=1540', 'src/board.js?v=1540', 'src/bracket.js?v=1540', 'src/career.js?v=1540', 'src/character.js?v=1540', 'src/daily.js?v=1540', 'src/dye.js?v=1540', 'src/footwork.js?v=1540', 'src/gesture.js?v=1540', 'src/growth.js?v=1540', 'src/guard.js?v=1540', 'src/main.js?v=1540', 'src/net.js?v=1540', 'src/netload.js?v=1540', 'src/physics.js?v=1540', 'src/sfx_data.js?v=1540', 'src/shop.js?v=1540', 'src/shots.js?v=1540', 'src/skill.js?v=1540', 'src/strokes_data.js?v=1540', 'src/tourney.js?v=1540', 'src/uiguide.js?v=1540'];
+const VERSION = "badminton-1.55.0";
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1550', 'src/account.js?v=1550', 'src/achieve.js?v=1550', 'src/arena.js?v=1550', 'src/arena2.js?v=1550', 'src/board.js?v=1550', 'src/bracket.js?v=1550', 'src/career.js?v=1550', 'src/character.js?v=1550', 'src/daily.js?v=1550', 'src/dye.js?v=1550', 'src/footwork.js?v=1550', 'src/gesture.js?v=1550', 'src/growth.js?v=1550', 'src/guard.js?v=1550', 'src/main.js?v=1550', 'src/net.js?v=1550', 'src/netload.js?v=1550', 'src/physics.js?v=1550', 'src/sfx_data.js?v=1550', 'src/shop.js?v=1550', 'src/shots.js?v=1550', 'src/skill.js?v=1550', 'src/strokes_data.js?v=1550', 'src/tourney.js?v=1550', 'src/uiguide.js?v=1550'];
 const LIBS = ["https://cdn.jsdelivr.net/npm/three@0.160.0/", "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.5/"];
 const MODELS = "badminton-models2"; // 角色模型（m2/ 瘦身版）
 

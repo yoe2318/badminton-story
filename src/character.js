@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1540';
-import { walkPos, walkYaw } from './footwork.js?v=1540';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1550';
+import { walkPos, walkYaw } from './footwork.js?v=1550';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -885,6 +885,8 @@ const FEET = {
   R: V14814() ? { R: [0.2, -0.42], L: [-0.14, 0.34] } : { R: [0.2, -0.22], L: [-0.18, 0.3] },    // 接發球：左腳在前
 };
 if (!O28) FEET.dD = { R: [0.35, 0.03], L: [-0.37, 0.05] }; // 腳距＝腿長（影片 0.98～1.11 倍）
+// 單打等球（2027-01-02 使用者：準備動作像在蹲馬桶）：同一場比賽骨架，對手擊球前後、自己幾乎不動的 123 格取中位數（mocap/rdst.py）：膝蓋約 163 度、髖高 0.92 倍腿長、兩腳左右差 0.70 倍腿長、右腳在前 0.14 倍。以前膝蓋 115 度、兩腳只差 0.37 倍
+const SQ = !globalThis.__sqOld; if (SQ) FEET.base2 = { R: [0.29, 0.06], L: [-0.29, -0.06] };
 const LUNGE_KINDS = new Set(['under', 'bunder', 'lift', 'blift', 'kill', 'bkill', 'side', 'bside', 'net', 'bnet', 'dive']);
 
 // 站姿的腳（2026-12-31 使用者：準備動作的腳怪怪的）：整局比賽（shuttlesense 3E12cYJXZpo，CC BY）接發球 21 次、反手發球 6 次的中位數，左右發球區分開量
@@ -1132,7 +1134,8 @@ export class Rig {
     if (this.feet.R.sw || this.feet.L.sw) return;
     // 一般步伐：哪隻腳離它該在的位置太遠就踩過去；側移時領頭的腳先動（並步，不交叉）
     const spd = Math.hypot(vel.x, vel.z);
-    const thr = spd > 0.3 ? 0.11 : 0.32;
+    const sep = (this.feet.R.x - this.feet.L.x) * rv.x + (this.feet.R.z - this.feet.L.z) * rv.z, narrow = SQ && spd < 0.3 && !a.plan && !an.stance && sep < (set.R[0] - set.L[0]) * wide * 0.85; // 站定了兩腳還太近：踩開
+    const thr = spd > 0.3 ? 0.11 : narrow ? 0.06 : 0.32;
     const movingRight = vel.x * rv.x + vel.z * rv.z > 0;
     let best = null, bd = thr;
     for (const f of ['R', 'L']) {
@@ -1337,7 +1340,7 @@ export class Rig {
       pose = { ...pose, drop: pose.drop + (O30 ? 0.12 : 0.03) * k, lean: pose.lean + 0.34 * clampN((an.fwdV || 0) / 3.5, 0, 1) + 0.06 * k, tilt: pose.tilt - 0.14 * clampN((an.latV || 0) / 3.5, -1, 1) }; // 跑起來：重心壓低、往前衝時上身前傾；往後退上身保持直
     }
     if (an.footSet === 'rest' && !sp) pose = { ...pose, drop: 0.03, lean: 0.06, tilt: 0 }; // 休息：站直，不是準備接球的低姿勢
-    if (!FO() && !sp && !an.stance && an.footSet !== 'rest') pose = { ...pose, lean: pose.lean + 0.24 * (1 - antic) * (1 - 0.8 * (an.relax || 0)) * clampN(1 - speed / 2.2, 0, 1) }; // 影片：準備、蹬出去之前上身前傾約 30°
+    if (!FO() && !sp && !an.stance && an.footSet !== 'rest') pose = { ...pose, lean: pose.lean + (SQ ? 0.34 : 0.24) * (1 - antic) * (1 - 0.8 * (an.relax || 0)) * clampN(1 - speed / 2.2, 0, 1) }; // 影片：準備、蹬出去之前上身前傾約 30°
     { // 逐格骨架：引拍（跑過去的時候就開始播）、擊球、收拍
       const k0 = sp ? kind : !a.letGo && antic > 0 && an.tPlan != null && an.tPlan > -0.3 ? aKind : null, hit0 = sp && d >= 0, k = HIK.has(k0) || a.swingKind === 'dive' ? null : trkName(k0, hit0 ? a.lastKey : a.swKey, hit0), on = !!k && (sp ? d > -0.55 && d < (WD > 0.3 && WMAP[k] ? 0.5 : TEND[k]) : an.tPlan < 0.6), late = sp && (s0 || (hit0 && k && k !== trkName(k0, null, false))), LF = !k || !NOLEFT.has(k);
       if (late && d < 0) { /* 玩家滑了：從當下的姿勢接到擊球（swingPose 已經在做） */ if (on) { this.tkw = 1; this.tk = { k, d: 0 };
@@ -1595,7 +1598,7 @@ export class Rig {
       rootPos.y -= this.xDrop;
       if (!FO() && !(jumpY > 0.02) && !a.dive && a.swingKind !== 'behind' && a.swingKind !== 'tweener') { // 影片骨架：跑動時髖部約在腿長 0.9 的高度（膝蓋彎 45～75°），不是蹲著跑；起步前一沉約 0.8
         const L = this.L1 + this.L2, mv = clampN((speed - 0.3) / 1.2, 0, 1), lm = a.fw && a.fw.moves.find(m => m.lunge), u = lm ? (t - lm.t0) / lm.dur : 0, hold = lunging || (lm && u >= 0 && t < lm.t0 + lm.dur + 0.45) || (this.lungeHold && t < this.lungeHold);
-        this.fwUp = clampN((this.fwUp ?? 0.78) + clampN(0.8 + (O30 ? 0.09 : 0.17) * mv * (1 - (O30 ? ow : ow * smooth(clampN((0.45 - (a.plan && a.swingT < t - 0.6 ? a.plan.t - t : a.swingT > t ? a.swingT - t : 0)) / 0.15, 0, 1)))) - (an.mode === 'def' ? 0.04 : 0) - 0.12 * (a.charge || 0) - (this.fwUp ?? 0.78), -1.6 * dt, 1.6 * dt), 0.6, O30 ? 0.92 : 0.97); // 1.48.30：以前這裡扣掉 0.05 之後只到 0.84，加上別處再壓低，實際量是 0.80；全場跑動的影片（羽球密碼 o81rR6M0jUI）是 0.91
+        this.fwUp = clampN((this.fwUp ?? 0.78) + clampN((SQ && !(an.footSet && an.footSet[0] === 'd') ? 0.97 : 0.8) + (O30 ? 0.09 : 0.17) * mv * (1 - (O30 ? ow : ow * smooth(clampN((0.45 - (a.plan && a.swingT < t - 0.6 ? a.plan.t - t : a.swingT > t ? a.swingT - t : 0)) / 0.15, 0, 1)))) - (an.mode === 'def' ? 0.04 : 0) - 0.12 * (a.charge || 0) - (this.fwUp ?? 0.78), -1.6 * dt, 1.6 * dt), 0.6, O30 ? 0.92 : 0.97); // 1.48.30：以前這裡扣掉 0.05 之後只到 0.84，加上別處再壓低，實際量是 0.80；全場跑動的影片（羽球密碼 o81rR6M0jUI）是 0.91
         const w = (hold ? (lm && u < 1 ? 1 - smooth(clampN((u - 0.5) / 0.45, 0, 1)) : 0) : 1) * (1 - jw);
         let fl = this.ankleY + L * (this.fwUp - 0.05) - this.hipOff.R.y + hop + (an.bob || 0);
         for (const [f, fp] of [['R', fR], ['L', fL]]) { const off = this.hipOff[f], ho = rotY(off.x, off.z, th), h2 = (fp.x - rootPos.x - ho.x) ** 2 + (fp.z - rootPos.z - ho.z) ** 2; fl = Math.min(fl, fp.y + 0.15 + Math.sqrt(Math.max(0, (0.94 * L) ** 2 - h2)) - off.y); }

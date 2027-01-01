@@ -1,27 +1,27 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1540';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1540';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1540';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1540';
-import * as DYE from './dye.js?v=1540';
-import * as ACCS from './acc.js?v=1540';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1540';
-import { buildArena } from './arena.js?v=1540';
-import * as GD from './guard.js?v=1540';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1540';
-import * as TN from './tourney.js?v=1540';
-import { drawBracket, matchAt } from './bracket.js?v=1540';
-import * as GR from './growth.js?v=1540';
-import { initGuide } from './uiguide.js?v=1540';
-import * as CR from './career.js?v=1540';
-import * as AC from './achieve.js?v=1540';
-import * as SH from './shop.js?v=1540';
-import * as SK from './skill.js?v=1540';
-import * as DY from './daily.js?v=1540';
-import * as N from './net.js?v=1540';
-import * as NL from './netload.js?v=1540';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1540';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1550';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1550';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1550';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1550';
+import * as DYE from './dye.js?v=1550';
+import * as ACCS from './acc.js?v=1550';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1550';
+import { buildArena } from './arena.js?v=1550';
+import * as GD from './guard.js?v=1550';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1550';
+import * as TN from './tourney.js?v=1550';
+import { drawBracket, matchAt } from './bracket.js?v=1550';
+import * as GR from './growth.js?v=1550';
+import { initGuide } from './uiguide.js?v=1550';
+import * as CR from './career.js?v=1550';
+import * as AC from './achieve.js?v=1550';
+import * as SH from './shop.js?v=1550';
+import * as SK from './skill.js?v=1550';
+import * as DY from './daily.js?v=1550';
+import * as N from './net.js?v=1550';
+import * as NL from './netload.js?v=1550';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1550';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -171,7 +171,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1540').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1550').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -855,6 +855,24 @@ const HILEN = { clear: [4.9, 6.35], lift: [4.8, 6.3] }, O34 = () => O33() || !!g
 const O33 = () => !!(globalThis.__rhythmOld || globalThis.__v14833); // 測試用：1.48.34 之前
 const borrowOf = (a, vin) => (O33() || !shuttle.lastHitter || shuttle.lastHitter.side === a.side ? 0 : clamp((vin - 9) / 13, 0, 1));
 const DROP_KEYS = new Set(['fastdrop', 'slowdrop', 'slicedrop']), NET3 = new Set(['net', 'spin', 'cross']);
+// 對手看出吊球要多久（2027-01-02 使用者：吊球任務怎麼吊都得不了分；要照真人「看到球、進到眼睛」的時間，不要憑機率）
+// 起步時間＝① 看出球路不一樣的時間 ＋ ② 眼睛看到到身體動 ＋ ③ 準備錯邊、墊步白費的時間。全部用算的，沒有擲骰子
+//   ② 羽球選手平均 0.235 秒、一般人 0.260 秒（Hülsdünker 2016）；以前 8 級是 0.155 秒，比真人快
+//   ③ 有墊步比沒墊步早 0.104 秒到（模擬網球接球：764 對 868 毫秒）；預判錯就少掉這一段。看你最近的頭頂球吊了幾成：越常吊他越有準備（這個比例的算法是自己訂的）
+const LOW_Y = 0.7; // 接吊球時球低於這個高度（公尺）就開始勉強（自己訂的；網子 1.55）
+const SEE_T = lv => 0.26 - 0.0031 * clamp(lv - 1, 0, 9), STEP_T = 0.104, SEE_DEG = 2; // SEE_DEG：兩種球路在他眼裡差幾度才分得出來（自己訂的）
+const dropShare = a => { let n = 0.6, w = 2; (a.ohLog || []).slice().reverse().forEach((k, i) => { const u = 0.75 ** i; w += u; if (DROP_KEYS.has(k)) n += u; }); return n / w; }; // 他心裡覺得你會吊的比例；沒看過你打＝三成
+function seeApart(opp, pts, p0, tx) { // ①：從對手眼睛看，這一球跟「同一個動作打出來的殺球」差到 SEE_DEG 度是第幾秒
+  const e = { x: opp.pos.x, y: 1.55, z: opp.pos.z }, q = planShot({ ...p0 }, tx, opp.side * 4.2, SHOTS.smash, 0.5).sim.pts, c = Math.cos(SEE_DEG * Math.PI / 180);
+  for (let i = 1; i < pts.length && i < q.length; i++) { const a = [pts[i].x - e.x, pts[i].y - e.y, pts[i].z - e.z], b = [q[i].x - e.x, q[i].y - e.y, q[i].z - e.z]; if ((a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (Math.hypot(...a) * Math.hypot(...b)) < c) return pts[i].t; }
+  return 0.1;
+}
+function readDrop(a, opp, key, sim) { // 比原本的反應時間多幾秒（原本的能力、絕招加減照算）
+  opp.readT = 0; if (window.__dd !== undefined) return window.__dd;
+  if (a !== me || (settings.demo && !window.__readSim) || online() || lesson || SHOTS[key].serve || sim.pts[0].y < 2.0) return 0;
+  const share = dropShare(a); a.ohLog = [...(a.ohLog || []), key].slice(-5); if (!DROP_KEYS.has(key)) return 0;
+  const lv = opp === cpu2 && dbl() ? settings.opp2Lv : settings.oppLv, s = seeApart(opp, sim.pts, sim.pts[0], sim.land.x), t = s + SEE_T(lv) + STEP_T * (1 - share); opp.readT = t; opp.readS = [s, share]; return Math.max(0, t - dOf(opp).react);
+}
 function hit(a, key, o) {
   if (st(a).jinrai && !SHOTS[key].serve && !SMASHES.has(key) && key !== 'kill') key = 'drive'; // 迅雷：救起來直接平抽
   const cnt = st(a).counter, kag = st(a).kagami2;
@@ -1032,10 +1050,12 @@ function hit(a, key, o) {
   a.jumpHang = tenrai ? 0.15 : skJmp ? 0.1 : 0;
   if (a === me && shuttle.lastHitter && shuttle.lastHitter.side !== me.side && CR.KEYS.smash.has(shuttle.lastHitter.lastKey)) { if (carNow) { carCount('ret'); if (shuttle.lastHitter.lastKey === 'jumpsmash') carCount('jret'); } if (!achOff()) dailyAdd('ret'); } // 生涯任務：接起殺球、跳殺
   for (const b of actors) b.chase = false;
-  Object.assign(shuttle, { held: false, hitT: simT, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
+  Object.assign(shuttle, { held: false, hitT: simT, prev2: spec.serve ? null : shuttle.prevHitter, prevHitter: spec.serve ? null : shuttle.lastHitter, lastHitter: a, tumble: !!spec.tumble, serve: !!spec.serve, serveX: a.pos.x, netFault: false, bounces: 0, restT: 0, spin: 0 });
   if (spec.jump) a.recoverUntil = simT + 0.45; // 跳殺落地要時間，回位比較慢
   const kind0 = a.swingKind, fresh = Math.abs(simT - (a.swingT ?? -9)) < 0.12;
   a.plan = null; a.swingT = simT; a.low = shuttle.p.y < 1.6; a.swingKind = o.fancy || (!v88() && !spec.serve && fresh && (kind0 === 'over' || kind0 === 'rth') && shuttle.p.y >= (key === 'jumpsmash' ? 1.5 : 1.85) && shuttle.p.y < 2.2 ? kind0 : null) || /* 已經在做頭頂揮拍，擊球那一刻不要改成側身平抽（跳殺的收拍、腿、落地會整個斷掉） */ (spec.serve ? (!svOld() && phase === 'serve' ? svKind(a) : key === 'sserve' || key === 'fserve' ? 'serveB' : 'serveF') : strokeOf(a, shuttle.p));
+  if (a === me) { const P = shuttle.prevHitter, ok = P && P.side !== a.side && shuttle.prev2 === a; // 吊球吊出來的機會：吊完下一拍都算；他是勉強撈回來的，再下一拍也算
+    a.dropN = DROP_KEYS.has(key) ? 0 : ok && a.dropN < 2 ? (a.dropN ? (a.dropF ? 2 : 9) : (a.dropF = P.lateK > 0.3, 1)) : 9; }
   a.lastKey = key; a.lastQ = o.quality;
   if (window.__hitLog) window.__hitLog.push({ len: o.lenN, pw: o.power, lz: res.sim.land ? +Math.abs(res.sim.land.z).toFixed(2) : null, v: Math.hypot(res.v.x, res.v.y, res.v.z) * 3.6, top: res.sim.pts ? Math.max(...res.sim.pts.map(q => q.y)) : 0, g: gOf(a), side: a.side, z: Math.abs(shuttle.p.z), key, toW: o.toW || 0, mx: mixedNow(), kind: a.swingKind, x: +(shuttle.p.x * a.side).toFixed(2), px: +(a.pos.x * a.side).toFixed(2), lat: +relOf(a, shuttle.p).lat.toFixed(2), y: +shuttle.p.y.toFixed(2), me: a === me }); // 測試用：混雙誰在前場打
   if (!ATTACK_KEYS.has(key) && !(key === 'kill' && !o.fancy && shuttle.p.y > 2.3 && !O18()) /* 跳起來撲高球：打到那一刻不要瞬間掉回地上 */ && !(rearScissor(shuttle.p) && ['clear', 'aclear', 'fastdrop', 'slowdrop', 'slicedrop'].includes(key))) a.jumpH = 0; // 不是殺球就不跳（後場頭頂球的小跳例外）
@@ -1091,7 +1111,7 @@ function hit(a, key, o) {
   if (lesson && opp === cpu) { opp.plan = null; opp.letGo = true; }
   else if (auto(opp)) {
     const D = dOf(opp);
-    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + (st(opp).calm ? 0 : 0.1) * tiredOf(opp) + comboDelay;
+    opp.reactAt = simT + reactOf(opp) + (o.hold ? 0.26 * (1 - 0.6 * D.tactic) : 0) + (spec.tumble ? 0.1 : 0) + (st(opp).calm ? 0 : 0.1) * tiredOf(opp) + comboDelay + readDrop(a, opp, key, res.sim);
     const out = !inBounds(res.sim.land.x, res.sim.land.z, opp.side, spec.serve, a.pos.x);
     opp.letGo = out && Math.random() < D.readOut;
     if (!opp.letGo) aiTakeBall(opp);
@@ -1314,12 +1334,14 @@ function aiTryHit(a) {
   if (a.letGo || shuttle.lastHitter === a || (shuttle.lastHitter && shuttle.lastHitter.side === a.side)) return;
   const rc = reachOf(a, shuttle.p);
   if (!rc.ok) return; // 跑不到
+  const late = a.lateK = a.readT ? Math.max(clamp((rc.d / rc.R - 0.72) / 0.28, 0, 1), globalThis.__noLow ? 0 : clamp((LOW_Y - shuttle.p.y) / 0.6, 0, 1)) : 0; if (a.readT) a.lateR = rc.d / rc.R; // 接吊球：站到位大約用到 0.7 倍的手長；越趕越要伸到極限（1＝指尖才搆到）；或是球已經掉很低才碰到（小腿高以下只能往上撈）
   const D = dOf(a), r = Math.random();
   let slip = false;
   let quality = r < D.perfect ? 'perfect' : r < 1 - D.poor ? 'good' : 'poor';
   if (shuttle.stun) quality = quality === 'perfect' ? 'good' : 'poor'; // 雷霆：震手
   if (rc.d / rc.R > 0.8 && quality === 'perfect') quality = 'good';
   if (window.__humanQ && a === me) quality = window.__humanQ === 'old' ? (rc.d / rc.R < 0.55 ? 'perfect' : rc.d / rc.R < 0.8 ? 'good' : 'poor') : humanQuality(rc.d, rc.R, shuttle.p.y); // 測試用：代打照玩家的品質規則
+  if (late > 0.66) quality = 'poor'; else if (late > 0.2 && quality === 'perfect') quality = 'good';
   const gs = gdSmash(a); // 防守值
   if (gs === 'through') { a.preKey = a.preT = null; a.coolUntil = simT + 0.5; return; }
   if (gs === 'weak') { a.preKey = a.preT = null; const d = SHOTS.lift.depth; hit(a, 'lift', { quality: 'poor', aimX: clamp(-a.pos.x / 2.2, -0.5, 0.5) * 0.6, depthFrac: (rand(3.4, 4.3) - d[0]) / (d[1] - d[0]), power: 0.5, backhand: strokeOf(a, shuttle.p)[0] === 'b', errK: 0.3 }); gdCover(); return; }
@@ -1354,6 +1376,8 @@ function aiTryHit(a) {
   if (tightLow && (t.key === 'lift' || t.key === 'push')) t = { ...t, key: Math.random() < 0.3 ? 'spin' : 'net', depthFrac: rand(0, 0.4) };
   { const k = noRekill(a, t.key, shuttle.p.y); if (k !== t.key) t = { ...t, key: k, depthFrac: rand(0.5, 1) }; }
   if (gdOn() && a.side === me.side) { const b = [cpu, cpu2].find(broken), m = b && mateOf(b); if (m) { t = { ...t, aimX: -Math.sign(m.pos.x || rand(-1, 1)) * rand(0.6, 0.95) }; if (shuttle.p.y >= 2.2 && Math.random() < 0.8) t = { ...t, key: 'smash', ...(Math.random() < 0.5 ? { aimX: clamp(b.pos.x / halfW(), -0.9, 0.9) } : {}) }; } } // 對面破防：隊友也會往空的那邊打
+  if (window.__dropMore && a === me && !DROP_KEYS.has(a.lastKey) && shuttle.p.y >= 2.2 && Math.random() < window.__dropMore) { const x = -Math.sign(opp.pos.x || rand(-1, 1)); t = { key: ['fastdrop', 'slicedrop', 'slowdrop'][Math.random() * 3 | 0], aimX: x * 0.8, depthFrac: 0.3 }; } // 測試用：代打多吊球
+  if (late > 0.3) t = { ...t, key: 'lift', depthFrac: 1 - 2.5 * late, lateK: late }; // 趕到才撈起來：只能挑高，越趕、球越低挑得越淺（最短大約落在中場），給你進攻的機會
   const hold = !st(a).confuse && (t.hold ?? (a.pers === 5 && Math.random() < 0.3));
   hit(a, t.key, { ...aiSwipe(a, t, D, rc.d / rc.R), toW: t.toW, aimX: t.aimX, depthFrac: t.depthFrac, power: rand(0.6 + D.tactic * 0.25, 1) * D.pow, quality, backhand: stroke[0] === 'b', rth: stroke === 'rth', errK: D.err * (t.errMul || (a.pers === 3 ? 0.75 : 1)) * (slip ? 2.2 : 1), safe: slip ? 0 : 0.6 * Math.min(1, D.tactic / 0.6), hold, curve: t.curve });
 }
@@ -1804,7 +1828,7 @@ function point(w, reason) {
     if (w !== me) { style.combo = 0; updateStyle(); }
   }
   if (window.__ptLog) window.__ptLog.push({ w: i, reason, hits: rallyHits, key: shuttle.lastHitter?.lastKey, by: shuttle.lastHitter === me ? 0 : 1, x: +shuttle.p.x.toFixed(2), z: +shuttle.p.z.toFixed(2), aim: shuttle.lastHitter?.lastAim }); // 測試用
-  reactPt(w, reason);
+  reactPt(w, reason); if (window.__dropStat) __dropStat.cb = carBy(i, w, reason); // 測試用
   scores[i]++;
   if (NETM && NETM.landAt) { (NETM.ptDelay ||= []).push(Math.round(performance.now() - NETM.landAt)); NETM.landAt = 0; } // 測試用
   if (NETM) { NETM.pn++; NETM.lastHit = null; (window.__netLog ||= []).push([i, reason, scores[0], scores[1], games[0], games[1], +shuttle.p.x.toFixed(2), +shuttle.p.z.toFixed(2), !!shuttle.serve, +(shuttle.serveX || 0).toFixed(2), shuttle.lastHitter === me ? 'me' : 'foe', shuttle.lastHitter && shuttle.lastHitter.lastKey]); }
@@ -3896,7 +3920,7 @@ function achPoint(i, w, reason) { // scores 已經加了這一分
   const M = mA, k = me.lastKey, win = w === me && reason === '落地得分';
   if (rallyHits >= 12) achUnlock('r12', ...(rallyHits >= 30 ? ['r30'] : []));
   if (rallyHits >= 15) dailyAdd('rally');
-  if (win) for (const kk of ['smash', 'drop', 'net']) if (CR.KEYS[kk].has(k)) dailyAdd(kk);
+  for (const kk of carBy(i, w, reason)) dailyAdd(kk); // 跟生涯任務同一套算法
   if (win) {
     if (['smash', 'stick', 'slicesmash', 'jumpsmash'].includes(k)) { M.sm++; achAdd('smash'); if (M.sm === 8) achUnlock('sm8'); }
     if (k === 'jumpsmash') achUnlock('jump');
@@ -4815,9 +4839,14 @@ function taskUI() {
 }
 function carReset() { carNow.c = {}; carNow.st = 0; carNow.res = null; taskUI(); }
 function carCount(kind) { const t = carNow.m.task, was = CR.taskDone(t, carNow.c, scores); carNow.c[kind] = (carNow.c[kind] || 0) + 1; taskUI(); if (t.kind === kind && !was && CR.taskDone(t, carNow.c, scores)) popup('任務完成', t.t, '#7ee2a8'); }
+// 這一分算哪幾種球拿的（2027-01-02 使用者：吊球任務怎麼吊都得不了分）：直接落地、對手勉強救回卻掛網或出界，都算你那一球；吊球吊出機會、接下來一兩拍就打死，也算吊球
+function carBy(i, w, reason) {
+  if (i !== 0) return []; const L = shuttle.lastHitter, land = w === me && L === me && reason === '落地得分', forced = L && L.side !== me.side && shuttle.prevHitter === me;
+  if (!land && !forced) return []; const R = ['smash', 'drop', 'net'].filter(k => CR.KEYS[k].has(me.lastKey)); if (!R.includes('drop') && me.dropN <= 2) R.push('drop'); return R;
+}
 function carPoint(i, w, reason) {
   const C = carNow, t = C.m.task;
-  if (w === me && reason === '落地得分') for (const k of ['smash', 'drop', 'net']) if (CR.KEYS[k].has(me.lastKey)) carCount(k);
+  const B = carBy(i, w, reason); for (const k of B) carCount(k);
   if (i === 0 && rallyHits >= CR.LONG) carCount('long'); // 長的來回拿到的分
   C.st = i === 0 ? C.st + 1 : 0;
   const was = (C.c.streak || 0) >= t.n; C.c.streak = Math.max(C.c.streak || 0, C.st);
@@ -4883,7 +4912,7 @@ function buildCareer() {
   const li = (k, t) => `<div class="cs ${st[k] ? '' : 'off'}">${STAR(st[k])}<span>${t}</span></div>`;
   const sk = CR.skillsOf(m), ck = SK.comboKey(sk);
   const skT = sk.length ? `・絕招「${sk.map(k => SK.SKILLS[k].t).join('」「')}」${ck ? `、聯合技「${SK.COMBOS[ck].t}」` : ''}` : '';
-  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 ${m.mateName}（${m.mateLv || 5} 級）` : `${m.lv} 級・${m.persBy ? '每局換打法' : TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}${m.dbl ? `<div class="cmate"><span>搭檔</span><div class="seg"><button data-cm="f" class="${carMateM() ? '' : 'on'}">凜</button><button data-cm="m" class="${carMateM() && !carMateS() ? 'on' : ''}">${meChar() === 8 ? '青' : '玄'}</button>${hasHayate() ? `<button data-cm="s" class="${carMateS() ? 'on' : ''}">颯</button>` : ''}</div><small class="dim">${EVENTS[m.ev]}</small></div>` : m.ev != null ? `<p class="dim">${EVENTS[m.ev]}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
+  const card = `<div class="tnext"><b>${m.boss ? `${BT}戰` : `第 ${m.id.slice(2)} 場`}　${m.name}</b><p class="dim">${m.who}・${m.dbl ? `${m.lv}／${m.lv2 || m.lv} 級・隊友 ${m.mateName}（${m.mateLv || 5} 級）` : `${m.lv} 級・${m.persBy ? '每局換打法' : TN.PERS_NAME[m.pers]}`}・${ch.target} 分${m.games === 3 ? '、三局兩勝' : '一局'}${skT}</p><div class="cstars">${li('w', '贏球')}${li('m', CR.midT(m))}${li('t', m.task.t)}</div>${m.task.kind === 'drop' ? '<p class="dim">吊球得分：直接落地、逼他失誤，或吊完接下來一兩拍打死都算。先把他壓到後場角落，他還沒跑回來時吊到遠的那一邊；一直吊會被看穿。</p>' : ''}${m.boss ? `<p class="dim">打贏得到：${ch.reward.join('、')}</p>` : ''}${m.dbl ? `<div class="cmate"><span>搭檔</span><div class="seg"><button data-cm="f" class="${carMateM() ? '' : 'on'}">凜</button><button data-cm="m" class="${carMateM() && !carMateS() ? 'on' : ''}">${meChar() === 8 ? '青' : '玄'}</button>${hasHayate() ? `<button data-cm="s" class="${carMateS() ? 'on' : ''}">颯</button>` : ''}</div><small class="dim">${EVENTS[m.ev]}</small></div>` : m.ev != null ? `<p class="dim">${EVENTS[m.ev]}</p>` : ''}<button class="btn main" data-c="play" ${open ? '' : 'disabled'}>${open ? `<svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>${st.w ? '再打一次' : '開打'}` : '先打贏前一場'}</button></div>`;
   const P = mapPos(ch.ms.length); // 兩排來回的路線
   const line = P.slice(1).map((p, i) => `<path class="w ${CR.beat(career, ch.ms[i].id) ? 'me' : ''}" d="M${P[i][0]} ${P[i][1] + (p[0] === P[i][0] ? 64 : 0)}L${p[0]} ${p[1] - (p[0] === P[i][0] ? 24 : 0)}"/>`).join('');
   const node = ch.ms.map((x, i) => {
@@ -5355,12 +5384,32 @@ window.__sim = (n = 100, mateLv = 5, oppLv = 5, maxSec = 20000, mode = 1) => {
   diffCache.clear(); window.__recording = true; restart();
   cpu.pers = keep.pers || 1; me.pers = 1;
   const log = window.__ptLog = []; const t0 = simT;
-  while (log.length < n && simT - t0 < maxSec) fixed();
+  const DS = window.__dropStat; let lh = null, tr = null, px = null;
+  while (log.length < n && simT - t0 < maxSec) { const ln = log.length; fixed(); if (!DS) continue; const h = shuttle.lastHitter; // 測試用：每種球直接得分幾次、對手接吊球跑多快
+    if (tr) { const d = Math.hypot(cpu.pos.x - px.x, cpu.pos.z - px.z) / DT; px = { ...cpu.pos }; if (d < 15) { tr.len += d * DT; tr.h.push(d); } }
+    if (h !== lh && phase === 'rally') { if (tr && h === cpu) { const T = simT - tr.t - reactOf(cpu), w = Math.round(0.1 / DT); let pk = 0; for (let i = w; i < tr.h.length; i++) { let q = 0; for (let j = i - w; j < i; j++) q += tr.h[j]; pk = Math.max(pk, q / w); } DS.pos.push([tr.len, tr.len / T, pk, tr.z, tr.x, cpu.lateK || 0, shuttle.p.y, cpu.lateR || 0, tr.k, cpu.lastKey, Math.abs(shuttle.p.z), simT - tr.t]); } tr = null; if (h === me) { DS.n[me.lastKey] = (DS.n[me.lastKey] || 0) + 1; if (DROP_KEYS.has(me.lastKey)) { tr = { k: me.lastKey, t: simT, len: 0, h: [], z: Math.abs(cpu.pos.z), x: Math.abs(cpu.pos.x) }; px = { ...cpu.pos }; } } lh = h; }
+    if (log.length > ln) { if (log[ln].w === 0 && log[ln].reason === '落地得分') DS.w[me.lastKey] = (DS.w[me.lastKey] || 0) + 1; else if (log[ln].w === 0 && shuttle.prevHitter === me && shuttle.lastHitter === cpu) (DS.f ||= {})[me.lastKey] = (DS.f[me.lastKey] || 0) + 1; { const B = DS.by ||= {}; for (const k of DS.cb || []) B[k] = (B[k] || 0) + 1; DS.cb = null; } lh = null; tr = null; } }
   const sec = simT - t0; window.__ptLog = null; Object.assign(settings, keep); diffCache.clear(); restart(); window.__recording = false;
   const me1 = log.filter(p => p.w === 0).length, why = {};
   for (const p of log) { const k = (p.w === 0 ? '我得' : '對得') + '・' + p.reason; why[k] = (why[k] || 0) + 1; }
   window.__lastLog = log;
   return { pts: log.length, mate: me1, opp: log.length - me1, pct: Math.round(me1 / log.length * 100), hits: +(log.reduce((a, p) => a + p.hits, 0) / log.length).toFixed(1), secPerPt: +(sec / log.length).toFixed(1), why };
+};
+
+// 測試用：吊球實驗。對手站在 C（離網、左右），我從 P 打一顆吊球，看對手接不接得到；回傳比例和時間
+window.__dropLab = (key, lv, C, P, tx, n = 60, o = {}) => {
+  const keep = { ...settings }; Object.assign(settings, { demo: 1, oppLv: lv, mateLv: 8, target: 1e6, games: 1, hawk: 0, mode: 1, stamina: 0, pers: 1 }); diffCache.clear(); window.__recording = true;
+  const R = { land: 0, back: 0, net: 0, out: 0, self: 0, air: 0, plan: 0, d: 0, v: 0, over: 0, n: 0 };
+  for (let k = 0; k < n; k++) {
+    restart(); cpu.pers = 1; phase = 'rally'; pending = null; for (const a of actors) { a.plan = null; a.fw = null; a.vel = { x: 0, z: 0 }; a.recoverUntil = 0; a.st = {}; a.walk = null; a.pendingRecover = 0; a.letGo = false; }
+    me.pos = { x: P[0], z: P[1] + 0.2 }; me.base = { ...me.pos }; cpu.pos = { x: C[0], z: -C[1] }; cpu.base = o.base ? { x: o.base[0], z: -o.base[1] } : { ...cpu.pos }; if (o.base) cpu.fw = planRecover(cpu, cpu.base, simT - (o.run || 0), false); cpu.splitT = -9;
+    Object.assign(shuttle, { held: false, lastHitter: cpu, tumble: false, netFault: false, serve: false, bounces: 0, restT: 0, p: { x: P[0], y: o.y || 2.7, z: P[1] }, v: { x: 0, y: -5, z: 3 } }); cpu.lastKey = 'lift';
+    const s0 = scores[0], s1 = scores[1]; hit(me, key, { tx, depthFrac: o.df ?? 0.3, power: 0.8, quality: o.q || 'good', aimX: 0, curve: key === 'slicedrop' ? 0.3 : 0, hold: o.hold });
+    const t0 = simT, pl = cpu.plan, x0 = { ...cpu.pos }; if (pl) { R.plan += pl.t - t0; R.d += Math.hypot(cpu.stand.x - x0.x, cpu.stand.z - x0.z); }
+    let g = 0, vm = 0; while (phase === 'rally' && shuttle.lastHitter === me && g++ < 1200) fixed(); R.air += simT - t0; R.n++;
+    if (shuttle.lastHitter === cpu) { let g2 = 0; while (phase === 'rally' && shuttle.lastHitter === cpu && !shuttle.netFault && g2++ < 120) fixed(); if (shuttle.netFault) R.net++; else R.back++; } else if (scores[0] > s0) R.land++; else R.self++;
+  }
+  window.__recording = false; Object.assign(settings, keep); diffCache.clear(); restart(); for (const k of ['air', 'plan', 'd']) R[k] = +(R[k] / R.n).toFixed(2); return R;
 };
 
 // 測試用：體力打開、完整打 n 場，回傳每局結束／中場時雙方的體力平均和累的時間比例
