@@ -1,7 +1,9 @@
-import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14833';
+import { NET_H, simulate, solveSpeed, solveAngle, vel } from './physics.js?v=14834';
 
 // mode 'angle'：固定仰角求初速；mode 'speed'：固定初速（m/s）求角度
 // depth：落點離球網的距離（公尺），依滑動長短在範圍內取
+const OD = !!globalThis.__v14833; // 測試用：1.48.34 之前
+// 三種吊球要分得出來（2027-01-01 使用者：劈吊和快吊差不多；以前都落在 2 公尺多、都飛 0.9 秒）：快吊＝平、快，落在前發球線後面；劈吊＝落得近、過網就掉、往旁邊切；輕吊＝慢、弧線高
 export const SHOTS = {
   clear:      { name: '高遠球', mode: 'angle', angle: 40, depth: [5.6, 6.4] },
   aclear:     { name: '平高球', mode: 'angle', angle: 20, depth: [5.6, 6.4] },
@@ -9,9 +11,9 @@ export const SHOTS = {
   jumpsmash:  { name: '跳殺', mode: 'speed', speed: [68, 95], depth: [3.2, 4.6], big: true, jump: true },
   stick:      { name: '點殺', mode: 'speed', speed: [42, 58], depth: [2.4, 3.4], big: true },
   slicesmash: { name: '劈殺', mode: 'speed', speed: [48, 72], depth: [3.2, 4.6], big: true, slice: true },
-  fastdrop:   { name: '快吊', mode: 'angle', angle: 0, depth: [1.9, 2.8] },
+  fastdrop:   { name: '快吊', mode: 'angle', ...(OD ? { angle: 0, depth: [1.9, 2.8] } : { angle: -7, depth: [2.6, 3.6], tight: true }) },
   slowdrop:   { name: '輕吊', mode: 'angle', angle: -15, depth: [0.5, 1.2], tight: true },
-  slicedrop:  { name: '劈吊', mode: 'angle', angle: -2, depth: [1.6, 2.4], slice: true },
+  slicedrop:  { name: '劈吊', mode: 'angle', ...(OD ? { angle: -2, depth: [1.6, 2.4] } : { angle: -2, depth: [1.1, 1.8], tight: true }), slice: true },
   drive:      { name: '平抽', mode: 'angle', angle: 3, depth: [4.0, 6.0] },
   block:      { name: '擋網', mode: 'angle', angle: 0, depth: [0.6, 1.3], tight: true },
   lift:       { name: '挑球', mode: 'angle', angle: 51, depth: [5.7, 6.4], fine: true }, // fine：過不了網時角度一次只加 1°，取剛好過網的弧線 // 又高又深（最高約 4.7 m、飛約 1.9 秒，接近真實單打）
