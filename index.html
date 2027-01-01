@@ -221,7 +221,7 @@
   .lvrow { display:flex; justify-content:space-between; align-items:baseline; gap:10px; } .lvrow b { font-size:20px; color:var(--ink); } .lvrow span { font-size:13px; color:var(--dim); font-variant-numeric:tabular-nums; }
   .growbox .bar, .xpgain .bar { height:8px; border-radius:4px; background:#1b243014; overflow:hidden; margin-top:6px; } .growbox .bar i, .xpgain .bar i { display:block; height:100%; border-radius:4px; background:var(--accent); }
   .xpgain { max-width:260px; margin:16px auto 4px; text-align:left; } .xpgain p { font-size:13px; color:var(--accent); font-weight:700; }
-  #ptabs { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:14px 0 10px; } #ptabs button { position:relative; font:inherit; font-size:15px; padding:9px 4px; border-radius:10px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); } #ptabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; } #ptabs button.dot::after { content:""; position:absolute; top:8px; margin-left:5px; width:8px; height:8px; border-radius:50%; background:var(--hl); }
+  #ptabs { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:0 0 10px; } #ptabs button { position:relative; font:inherit; font-size:15px; padding:9px 4px; border-radius:10px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); } #ptabs button.on { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:700; } #ptabs button.dot::after { content:""; position:absolute; top:8px; margin-left:5px; width:8px; height:8px; border-radius:50%; background:var(--hl); }
   #charbox { flex:none; border-radius:14px; background:var(--panel); border:1px solid var(--line); box-shadow:0 1px 3px #1b24300d; overflow:hidden; } #charbox[hidden], #growbox[hidden] { display:none; }
   .hview { position:relative; } #charbox #herocv { position:static; display:block; width:100%; height:380px; touch-action:pan-y; cursor:grab; background:#3b4a66; }
   #heroname { position:absolute; left:50%; bottom:10px; transform:translateX(-50%); font:inherit; font-weight:700; font-size:15px; padding:6px 16px; border:0; border-radius:999px; background:#0f172ab3; color:#fff; white-space:nowrap; } .hhint { position:absolute; right:12px; top:10px; font-size:11.5px; color:#fff; text-shadow:0 1px 3px #000a; pointer-events:none; }
@@ -306,6 +306,14 @@
   #brk .brow span { width:48px; text-align:left; }
   #brk .bar { flex:1; height:10px; border-radius:5px; background:#1b24301f; overflow:hidden; }
   #brk .bar i { display:block; height:100%; width:100%; }
+  .qm { border-radius:16px; background:var(--panel); border:1px solid var(--line); box-shadow:0 1px 3px #1b24300d; padding:14px; } .qmh { display:flex; align-items:baseline; gap:8px; } .qmh b { font-size:18px; color:var(--ink); } .qmh small { font-size:12.5px; color:var(--dim); }
+  .qmv { display:grid; gap:2px; margin:6px 0 0; font-size:14px; line-height:1.55; color:var(--dim); } .qm .btn.main { margin-top:12px; }
+  .qmset { display:flex; align-items:center; gap:8px; width:100%; min-height:44px; margin:8px 0 -6px; padding:6px 2px; font:inherit; font-size:15px; font-weight:700; text-align:left; color:var(--ink); background:none; border:0; } .qmset small { flex:1; font-size:12px; font-weight:400; color:var(--dim); } .chev { color:var(--faint); font-size:18px; transition:transform .15s; } .qmset[aria-expanded="true"] .chev, .mdet[open] > summary .chev { transform:rotate(90deg); }
+  #setbox .list { margin:4px 0 2px; box-shadow:none; } #setbox[hidden], [data-pg][hidden] { display:none; } #modes { margin-bottom:10px; }
+  .evc { display:flex; align-items:center; gap:14px; width:100%; font:inherit; text-align:left; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:0 1px 3px #1b24300d; padding:16px 14px; margin-bottom:10px; } .evc .i { flex:none; width:28px; height:28px; color:var(--accent); } .evc .grow { flex:1; min-width:0; } .evc b { display:block; font-size:17px; color:var(--ink); } .evc small { display:block; font-size:13px; line-height:1.5; color:var(--dim); } .evc em { display:block; margin-top:4px; font-style:normal; font-size:13px; font-weight:700; color:var(--accent); } .evc em:empty { display:none; }
+  .mdet { margin-top:16px; } .mdet > summary { display:flex; align-items:center; gap:10px; list-style:none; cursor:pointer; padding:12px 14px; border-radius:14px; background:var(--panel); border:1px solid var(--line); font-size:15px; font-weight:700; } .mdet > summary::-webkit-details-marker { display:none; } .mdet > summary > span:first-child { flex:1; } .mdet > summary small { display:block; font-size:12px; font-weight:400; color:var(--dim); } .mdet #cfgbox { margin-top:8px; }
+  .sk { cursor:pointer; } .sk:not(.open) .grow small.dn, .sk:not(.open) .grow > small:last-child { display:none; }
+  .chstrip { display:flex; gap:8px; overflow-x:auto; margin:0 -16px 10px; padding:0 16px 2px; scrollbar-width:none; } .chstrip::-webkit-scrollbar { display:none; } .chstrip button { flex:none; font:inherit; font-size:14px; font-weight:700; line-height:1.4; text-align:center; padding:7px 14px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--ink); } .chstrip button small { display:block; font-size:11.5px; font-weight:400; } .chstrip button.on { background:var(--accent); border-color:var(--accent); color:#fff; } .chstrip button:disabled { opacity:.5; }
   .back { display:inline-flex; align-items:center; gap:2px; font:inherit; font-size:14px; font-weight:700; color:var(--accent); background:none; border:0; padding:0 0 6px; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
   .chip { font:inherit; font-size:14px; padding:7px 13px; border-radius:999px; border:1px solid #1b243033; background:var(--panel); color:var(--ink); }
@@ -407,15 +415,14 @@
   <div id="home" class="overlay">
     <section class="tab" data-tab="match">
       <div class="tabtitle">比賽</div>
-      <button class="dcard" id="dcard"></button>
-      <div class="dlist" id="dlist" hidden></div>
-      <div class="card"><div class="avatar"></div><div class="grow"><b>上次的設定</b><div class="dim" id="lastsum"></div></div></div>
-      <button class="btn main" id="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>開始比賽</button>
-      <button class="tip" id="firsttip">第一次玩？先到「練習」做新手訓練 ›</button>
-      <div class="list" style="margin-top:10px"><button class="item" id="nopen"><span>連線對打<small>跟朋友用兩支手機對打：開房間、傳連結就能玩</small></span><span class="val">›</span></button><button class="item" id="install"><span>安裝到主畫面<small>從桌面打開是全螢幕，沒網路也能玩</small></span><span class="val">›</span></button></div>
-      <div class="glabel">改一下</div>
+      <div class="qm" id="qm">
+        <div class="qmh"><b>快速比賽</b><small>跟電腦打一場</small></div>
+        <div class="qmv"><span id="qmr"></span><span id="qmo"></span></div>
+        <button class="btn main" id="play"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>開始比賽</button>
+        <button class="qmset" id="qmset" aria-expanded="false">比賽設定<small>換對手、強度、單雙打、分數</small><span class="chev">›</span></button>
+        <div id="setbox" hidden>
       <div class="list">
-        <details><summary><span>項目・分數・局數</span><span class="val" id="v-rule"></span></summary>
+        <details><summary><span>項目與規則</span><span class="val" id="v-rule"></span></summary>
           <div class="row"><span>項目</span><div class="seg" data-k="event"><button data-v="0">男單</button><button data-v="1">女單</button><button data-v="2">男雙</button><button data-v="3">女雙</button><button data-v="4">混雙</button></div></div>
           <div class="row"><span>分數</span><div class="seg" data-k="target"><button data-v="11">11</button><button data-v="15">15</button><button data-v="21">21</button></div></div>
           <div class="row"><span>局數</span><div class="seg" data-k="games"><button data-v="1">一局</button><button data-v="3">三局兩勝</button></div></div>
@@ -433,11 +440,20 @@
           <div class="row"><span>個性</span><div class="seg" data-k="pers"><button data-v="0">隨機</button><button data-v="1">全能</button><button data-v="2">進攻</button><button data-v="3">防守</button><button data-v="4">網前</button><button data-v="5">花招</button></div></div>
           <details class="sub"><summary><span>分項細調</span><span class="val" id="v-adj"></span></summary><div class="adjrows"></div></details>
         </details>
-        <details><summary><span>我方電腦</span><span class="val" id="v-mate"></span></summary>
-          <div class="row dblonly"><span>雙打隊友<small>打贏生涯第 1 章可以選凜</small></span><div class="seg" data-k="mateWho"><button data-v="0">隨機</button><button data-v="1">凜</button></div></div>
-          <div class="row lvrow"><span>強度<small>雙打的隊友、自動示範時的你</small></span><div class="lvbox"><input type="range" class="lv" id="lv-mate" data-k="mateLv" min="1" max="10" step="1"><output></output></div></div>
+        <details class="dblonly"><summary><span>雙打隊友</span><span class="val" id="v-mate"></span></summary>
+          <div class="row"><span>誰來搭檔<small>打贏生涯第 1 章可以選凜</small></span><div class="seg" data-k="mateWho"><button data-v="0">隨機</button><button data-v="1">凜</button></div></div>
+          <div class="row lvrow"><span>強度<small>1～10 級</small></span><div class="lvbox"><input type="range" class="lv" id="lv-mate" data-k="mateLv" min="1" max="10" step="1"><output></output></div></div>
         </details>
       </div>
+        </div>
+      </div>
+      <button class="tip" id="firsttip">第一次玩？先到「練習」做新手訓練 ›</button>
+      <div class="ptwo" id="modes">
+        <button class="ptile" id="hcareer"><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><b>生涯</b><small id="hcsub"></small></button>
+        <button class="ptile" id="nopen"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/></svg><b>連線對打</b><small>跟朋友用兩支手機打</small></button>
+      </div>
+      <button class="dcard" id="dcard"></button>
+      <div class="dlist" id="dlist" hidden></div><button class="dcard" id="install"><span class="grow"><b>安裝到主畫面</b><small>從桌面打開是全螢幕，沒網路也能玩</small></span><span class="chev">›</span></button>
     </section>
 
     <section class="tab" data-tab="online" hidden>
@@ -466,6 +482,8 @@
       <div class="tabtitle">發球機</div>
       <div class="glabel">預設菜單</div>
       <div class="chips" id="mpresets"></div>
+      <button class="btn main" id="mstart"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>開始</button>
+      <details class="mdet" id="mdet"><summary><span>自己調<small id="msum"></small></span><span class="chev">›</span></summary>
       <div class="glabel">球路<small>機器打過來的球，可以多選</small></div>
       <div class="chips" id="mshots"></div>
       <div class="glabel">落點<small>點格子選要練的位置，上面是網前；都不選＝全場隨機。<span id="mcellnote"></span></small></div>
@@ -475,16 +493,16 @@
         <div class="row" style="padding:10px 14px;border-top:1px solid var(--line)"><span>球速</span><div class="mseg" data-mk="sp"><button data-v="0">慢</button><button data-v="1">中</button><button data-v="2">快</button></div></div>
         <div class="row" style="padding:10px 14px;border-top:1px solid var(--line);border-bottom:0"><span>數量</span><div class="mseg" data-mk="n"><button data-v="20">20</button><button data-v="50">50</button><button data-v="0">不限</button></div></div>
       </div>
-      <button class="btn main" id="mstart" style="margin-top:16px"><svg class="i" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>開始</button>
+      </details>
     </section>
 
     <section class="tab" data-tab="events" hidden>
       <div class="tabtitle">賽事</div>
-      <div class="list">
-        <button class="item" id="copen"><span>生涯<small>六個章節，從校隊選拔打到世界賽</small></span><span class="val" id="cval">›</span></button>
-        <button class="item" id="topen"><span>錦標賽<small>8 人或 16 人籤表，打到冠軍拿獎盃</small></span><span class="val" id="tval">›</span></button>
-        <div class="item off"><span>連線對打<small>開房間傳連結，和朋友手機對打</small></span><span class="val">即將推出</span></div>
-      </div>
+<div id="evlist">
+      <button class="evc" id="copen"><svg class="i" viewBox="0 0 24 24"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2 2 2 0 0 0 2 2h13"/></svg><span class="grow"><b>生涯</b><small>有劇情，一關一關打，對手越來越強</small><em id="cval"></em></span><span class="chev">›</span></button>
+      <button class="evc" id="topen"><svg class="i" viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/></svg><span class="grow"><b>錦標賽</b><small>8 人或 16 人，輸一場就結束，連贏拿獎盃</small><em id="tval"></em></span><span class="chev">›</span></button>
+      <button class="evc" id="nopen2"><svg class="i" viewBox="0 0 24 24"><path d="M5 12.5a10 10 0 0 1 14 0M8 15.5a6 6 0 0 1 8 0"/><circle cx="12" cy="19" r="1"/></svg><span class="grow"><b>連線對打</b><small>跟朋友用各自的手機打，最多 4 個人</small><em id="nval"></em></span><span class="chev">›</span></button>
+</div>
     </section>
 
     <section class="tab" data-tab="career" id="career-tab" hidden>
@@ -506,23 +524,28 @@
 
     <section class="tab" data-tab="mine" hidden>
       <div class="tabtitle">球員</div>
-      <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
-      <button class="btn main acct" id="acctbtn">用 Google 登入</button>
-      <div class="mseg" id="ptabs"><button data-p="char" class="on">角色</button><button data-p="grow">能力值</button></div>
+      <div class="mseg" id="ptabs"><button data-p="char" class="on">角色</button><button data-p="grow">能力</button><button data-p="rec">紀錄</button><button data-p="set">設定</button></div>
       <div id="charbox"><div class="hview"><canvas id="herocv" aria-label="我的角色，左右拖可以轉"></canvas><button id="heroname" data-hk="me" aria-label="換角色"></button><span class="hhint">左右拖可以轉</span><button class="harr l" data-hstep="-1" aria-label="上一個角色"><svg class="i" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg></button><button class="harr r" data-hstep="1" aria-label="下一個角色"><svg class="i" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button></div><div id="heroslots"></div></div>
-      <div class="growbox" id="growbox" hidden></div>
-      <div class="glabel">絕招</div>
+      <div data-pg="grow" hidden>
+      <div class="growbox" id="growbox"></div>
+      <div class="glabel">絕招<small>點一個看詳細</small></div>
       <div class="growbox" id="skbox"></div>
-      <div class="glabel">連線配置<small>連線對打時直接帶入</small></div>
-      <div class="growbox" id="cfgbox"></div>
+      <details class="mdet" id="cfgdet"><summary><span>連線配置<small>先存好能力、裝備和絕招，連線對打時直接帶入</small></span><span class="chev">›</span></summary><div class="growbox" id="cfgbox"></div></details>
+      </div>
+      <div data-pg="rec" hidden>
+            <div class="list"><button class="item" id="achopen"><span>成就<small>達成就有，會給經驗</small></span><span class="val" id="achval">›</span></button></div>
       <div class="glabel">獎盃</div>
       <div class="list" id="trophies"></div>
-      <div class="glabel">成就</div>
-      <div class="list"><button class="item" id="achopen"><span>成就<small>達成就有，會給經驗</small></span><span class="val" id="achval">›</span></button></div>
-      <div class="glabel">設定</div>
+      </div>
+      <div data-pg="set" hidden>
+      <p class="ver" style="opacity:.6;font-size:12px;margin:-4px 0 8px">羽球物語 v1.53.0</p>
+      <div class="card"><div class="avatar" id="acctavatar"></div><div class="grow"><b id="acctname">訪客</b><div class="dim" id="acctstatus">進度存在這支手機</div></div></div>
+      <button class="btn main acct" id="acctbtn">用 Google 登入</button>
+      <div class="glabel">遊戲設定</div>
       <div class="list setgroups"></div>
       <div class="glabel">其他</div>
-      <div class="list"><button class="item" id="showhelp"><span>操作說明</span><span class="val">›</span></button><button class="item" id="sbxbtn"><span>試用模式</span><span class="val">›</span></button><div class="cheatrow"><span>作弊碼<small id="cheatmsg">輸入作弊碼</small></span><input id="cheatin" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="作弊碼"><button class="btn sub" id="cheatgo">使用</button></div></div>
+      <div class="list"><button class="item" id="tourgo"><span>介面導覽<small>帶你看每一頁能做什麼，約 1 分鐘</small></span><span class="val">›</span></button><button class="item" id="showhelp"><span>操作說明<small>每種球怎麼滑</small></span><span class="val">›</span></button><button class="item" id="sbxbtn"><span>試用模式</span><span class="val">›</span></button><div class="cheatrow"><span>作弊碼<small id="cheatmsg">輸入作弊碼</small></span><input id="cheatin" maxlength="12" autocomplete="off" autocapitalize="characters" aria-label="作弊碼"><button class="btn sub" id="cheatgo">使用</button></div></div>
+      </div>
     </section>
 
     <section class="tab" data-tab="ach" id="ach-tab" hidden>
@@ -574,7 +597,7 @@
     <div class="btnrow" style="justify-content:center"><button class="btn" id="again">再來一局</button><button class="btn" id="overhome" style="background:#555">回主選單</button></div>
   </div>
 </div>
-<script type="module" src="src/main.js?v=1520"></script>
+<script type="module" src="src/main.js?v=1530"></script>
 <script>
 (() => {
   const btn = document.getElementById('install'), help = document.getElementById('installHelp');
