@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14839';
-import { walkPos, walkYaw } from './footwork.js?v=14839';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=14840';
+import { walkPos, walkYaw } from './footwork.js?v=14840';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -1399,6 +1399,11 @@ export class Rig {
       pose = { ...pose, lU: dirMix(pose.lU, q.lU, w), lF: dirMix(pose.lF, q.lF, w) }; if (!(oSw && d >= 0)) { const W = dirMix(pose.rF, q.rF, w); pose.tw = rollTo(pose, W); pose.rU = dirMix(pose.rU, q.rU, w); pose.rF = W; }
     }
     this.chY = this.yaw + pose.yaw;
+    { // 轉身跑到後場撈低球（How視頻 eiiYpbCJ3Nc 骨架，作者同意）：踩到時上身前傾約 25°、接著彎到 45～55°；肩膀跟骨盆同一個方向（差不到 10°）
+      const f = a.rl, m = f && f.moves[f.moves.length - 1], g = m ? t - Math.min(m.t0 + m.dur, Math.abs(t - a.swingT) < 0.6 ? a.swingT + 0.03 : 1e9) : 0, low = m ? clampN((1.35 - (a.contactP && Math.abs(t - a.swingT) < 0.6 ? a.contactP.y : a.plan ? a.plan.y : 1)) / 0.7, 0, 1) : 0;
+      this.rlW = clampN((this.rlW || 0) + (m && g > -0.35 ? 7 : -5) * dt, 0, 1); if (m) this.rlL = 0.42 + 0.38 * low * smooth(clampN((g + 0.05) / 0.25, 0, 1));
+      if (this.rlW > 0) { const w = smooth(this.rlW); pose = { ...pose, lean: pose.lean + Math.max(0, (this.rlL || 0) - pose.lean) * w * (0.4 + 0.6 * low), yaw: pose.yaw * (1 - 0.8 * w) }; }
+    }
     if (sp && LUNGE_KINDS.has(kind) && !a.lunge && !(WD > 0.3)) pose = { ...pose, drop: Math.min(pose.drop, lowK(kind) ? 0.22 : 0.12), lean: Math.min(pose.lean, lowK(kind) ? 0.5 : 0.3) }; // 球很近：小跨步就好
 
     const prevQ = this.smoothBones.map(n => n.quaternion.clone());

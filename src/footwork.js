@@ -64,17 +64,23 @@ export function planMove(a, S, o) {
     const bk = O38() ? o.stroke === 'bover' : bkS, lowR = !O38() && reachLow, Y = bk ? 2.3 : lowR ? -2.0 : -1.4, ul = rel.lat / dist, uf = rel.fwd / dist;
     const px = -uf, pz = ul; // 跟跑步方向垂直（交叉步左右偏移用）
     const at = (f, off) => ({ lat: rel.lat * f + px * off, fwd: rel.fwd * f + pz * off });
-    if (bk && !O35()) { const k = Math.min(0.42, 0.12 + 0.34 / dist); add('L', at(k, 0.16), 0.14, 0.16, 0.06, 1.4); } // 反手：左腳先往後踩遠一點，骨盆轉得過去，右腳再繞過來（以前左腳踩在原地，右腳繞到它後面，兩腳就交叉）
+    // 2027-01-01 照影片骨架（How視頻 eiiYpbCJ3Nc「被動步法」，作者同意；用場地線校正成公尺，左右各兩趟）：正手＝左腳當軸、右腳直接跨 1.5 m；反手＝左腳小步 0.3 m 轉到 75°、右腳繞一大步 2.1 m，踩到時骨盆 170～177°（幾乎背對網）
+    const vid = !O39() && lowR, last = vid && bk ? 0.8 : 0.55, two = vid && dist < last + 1.25; // two：不遠，兩步就到，中間不用跑
+    if (two && !bk) add('L', { lat: -0.16 + rel.lat * 0.08, fwd: rel.fwd * 0.08 }, 0.12, 0.17, 0.04, -1.05);
+    else if (bk && !O35()) { const k = Math.min(0.42, 0.12 + 0.34 / dist); add('L', at(k, 0.16), 0.14, 0.16, 0.06, 1.4); } // 反手：左腳先往後踩遠一點，骨盆轉得過去，右腳再繞過來（以前左腳踩在原地，右腳繞到它後面，兩腳就交叉）
     else add(bk ? 'L' : 'R', at(0.12, bk ? -0.12 : 0.14), 0.12, 0.13, 0.06, bk ? 1.4 : -1.25); // 蹬地轉身
-    const runEnd = Math.max(0.12, (dist - 0.55) / dist), n = Math.max(1, Math.ceil((runEnd - 0.12) * dist / 1.0));
+    const runEnd = Math.max(0.12, (dist - last) / dist), n = two ? 0 : Math.max(1, Math.ceil((runEnd - 0.12) * dist / 1.0));
     let foot = bk ? 'R' : 'L'; const sf = (bk || lowR) && !O35() ? -1.6 : 1; // 背對網跑：人轉過去了，右腳在場地的左邊、左腳在右邊（以前照面向網的擺，右腳從左腳外側繞，兩腿就交叉）
     for (let i = 1; i <= n; i++) {
       const f = 0.12 + (runEnd - 0.12) * i / n;
       add(foot, at(f, (foot === 'R' ? 0.07 : -0.07) * sf), f, 0.15, 0.1, Y); // 交叉跑：腳落在跑步線上（不是並步拉開），一步約 0.95 m
       foot = foot === 'R' ? 'L' : 'R';
     }
+    // 影片左右兩邊同一個規律：踩到時，跨出去的方向（球）在身體正前方偏右約 33°（正手往右後 148° → 骨盆右轉 115°；反手往左後 135° → 左轉 170°）
+    const vYaw = () => { const f0 = (dist - last) / dist, ph = C ? Math.atan2(-(C.lat - rel.lat * f0), C.fwd - rel.fwd * f0) : bk ? 2.36 : -2.58, t = bk ? (ph < -1.5 ? ph + 6.283 : ph) : ph > 1.5 ? ph - 6.283 : ph; return bk ? clamp(t + 0.58, two ? 1.5 : 1.9, 3.0) : clamp(t + 0.58, -2.1, two ? -1.05 : -1.6); };
+    if (two) foot = 'R';
     if (foot === 'L') add('L', at(runEnd + 0.03, -0.12 * Math.sign(sf)), runEnd + 0.03, 0.14, 0.06, bk ? 2.3 : lowR ? -1.9 : -1.3); // 最後跑的是右腳：左腳再補一步，才換右腳（不會同一腳連踩）
-    if (lowR) add('R', lungeFoot(), 1, 0.25, 0.1, bk ? 1.9 : -1.6, true); // 低球：跑到旁邊，最後一步跨出去撈
+    if (lowR) { add('R', lungeFoot(), 1, !vid ? 0.25 : two ? 0.36 : bk ? 0.3 : 0.27, 0.1, !vid ? (bk ? 1.9 : -1.6) : vYaw(), true); if (vid) moves[moves.length - 1].long = true; } // 低球：跑到旁邊，最後一步跨出去撈
     else if (bk) add('R', { lat: rel.lat - 0.2, fwd: rel.fwd - 0.3 }, 1, 0.24, 0.1, 2.3, true);
     else {
       add('R', { lat: rel.lat + 0.3, fwd: rel.fwd - 0.12 }, 1, 0.2, 0.08, -1.1, false, 0.3); // 右腳踩定、側身準備頭頂
@@ -229,6 +235,7 @@ export function planJumpFollow(a, target, tStart, fall) {
 // 排時間：一步接一步；最後的跨步要在擊球前一瞬間落地；時間不夠就整體加快（最快到 55%）
 // 一步身體最多移 0.7 m（跨步 1 m）；距離太遠就在前面補小碎步（左右腳交替），不讓一步跨太大、看起來像瞬移
 const RO = () => !!globalThis.__rhythmOld; // 測試用：舊的腳步節奏
+const O39 = () => !!globalThis.__v14839; // 測試用：1.48.40 之前
 const O38 = () => !!globalThis.__v14838; // 測試用：1.48.39 之前
 const O35 = () => !!globalThis.__v14835; // 測試用：1.48.36 之前
 const V17 = () => !(RO() || globalThis.__v14816); // 測試用：1.48.17 照另外兩支影片再修反手後場之前
@@ -319,7 +326,7 @@ function footFirst(moves, tHit, a) {
 // 最後一步跨步不要自己滑一大段（以前前兩步原地踏、最後 0.29 秒移 1.37 m，看起來像順移）：多的距離分給前面幾步，時間都不變
 function spreadLunge(moves, P) {
   const i = moves.length - 1, m = moves[i];
-  if (i < 1 || !m.lunge || m.air || m.stepLen < 0.85 || moves[i - 1].big) return; // 影片的兩大步：跨步本來就帶著身體走大半的路
+  if (i < 1 || !m.lunge || m.air || m.stepLen < 0.85 || moves[i - 1].big || m.long) return; // 影片的兩大步：跨步本來就帶著身體走大半的路
   const total = Math.hypot(m.body.x - P.x, m.body.z - P.z), before = moves[i - 1].t0 + moves[i - 1].dur - moves[0].t0;
   const want = Math.max(0.7, total * m.dur * 1.35 / (before + m.dur * 1.35)); // 照時間分配，跨步可以比小步快 1.35 倍
   if (m.stepLen <= want) return;

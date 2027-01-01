@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14839';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14839';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14839';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14839';
-import * as DYE from './dye.js?v=14839';
-import * as ACCS from './acc.js?v=14839';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14839';
-import { buildArena } from './arena.js?v=14839';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14839';
-import * as TN from './tourney.js?v=14839';
-import { drawBracket, matchAt } from './bracket.js?v=14839';
-import * as GR from './growth.js?v=14839';
-import * as CR from './career.js?v=14839';
-import * as AC from './achieve.js?v=14839';
-import * as SH from './shop.js?v=14839';
-import * as SK from './skill.js?v=14839';
-import * as DY from './daily.js?v=14839';
-import * as N from './net.js?v=14839';
-import * as NL from './netload.js?v=14839';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14839';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14840';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14840';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=14840';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14840';
+import * as DYE from './dye.js?v=14840';
+import * as ACCS from './acc.js?v=14840';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14840';
+import { buildArena } from './arena.js?v=14840';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14840';
+import * as TN from './tourney.js?v=14840';
+import { drawBracket, matchAt } from './bracket.js?v=14840';
+import * as GR from './growth.js?v=14840';
+import * as CR from './career.js?v=14840';
+import * as AC from './achieve.js?v=14840';
+import * as SH from './shop.js?v=14840';
+import * as SK from './skill.js?v=14840';
+import * as DY from './daily.js?v=14840';
+import * as N from './net.js?v=14840';
+import * as NL from './netload.js?v=14840';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14840';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1002,7 +1002,7 @@ function hit(a, key, o) {
     }
     a.fw = planRecover(a, a.base, simT + w, true, undefined, pc); a.waitT = simT + w;
   }
-  else if (!(lesson && a === cpu)) a.fw = planRecover(a, a.base, simT + (o.fancy ? 0.5 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, (globalThis.__rhythmOld ? RECOVER_PACE[key] || 1 : 1 + ((RECOVER_PACE[key] || 1) - 1) * 0.4)); // 回位快慢看剛打的球（李宗偉：高球走回去、網前快回）
+  else if (!(lesson && a === cpu)) a.fw = planRecover(a, a.base, simT + (o.fancy ? 0.5 : rlHold(a) ? 0.3 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, (globalThis.__rhythmOld ? RECOVER_PACE[key] || 1 : 1 + ((RECOVER_PACE[key] || 1) - 1) * 0.4)); // 回位快慢看剛打的球（李宗偉：高球走回去、網前快回）
   if (ATTACK_KEYS.has(key) && a.jumpH < 0.05 && shuttle.p.y >= 2.2 && a.fw && a.fw.moves[0] && a.fw.moves[0].foot === 'R' && !hiOld()) a.fw.moves[0].lift = 0.24; // 殺球：右腳先往後勾起來再跨上去
   opp.swKey = null;
   if (o.net && o.net.sk) comboDelay = netSkApply(o.net.sk);
@@ -1198,6 +1198,9 @@ function aiPreChoose(a) {
   if (a.preKey === 'kill') { a.swingKind = relOf({ pos: a.stand || a.pos, side: a.side }, c).lat >= -0.15 ? 'kill' : 'bkill'; a.aimP = { x: c.x, y: c.y, z: c.z }; if (c.y > 2.3) { a.jumpH = clamp(c.y - 2.15, 0.12, 0.45); a.jumpRise = 0.2; } }
 }
 // 電腦也照「長短＝距離、快慢＝速度」打（2027-01-01 使用者同意）：對手退在後場就短殺、站前面就殺深；對手在前面就打又平又快的高遠，自己被拉開就打又高又慢的爭取回位。會不會看情況照級數
+// 轉身跑到後場撈低球：踩到、撈完再蹬回來（影片 0.45～0.75 秒，遊戲 0.3 秒）
+const rlHold = a => { const f = a.fw; if (O39() || !f || f.recover || !f.moves[f.moves.length - 1].long || !/^b?(under|side|lift|net)$/.test(a.swingKind || '')) return false; a.rlF = { f, until: simT + 0.34, fw0: null }; return true; };
+const O39 = () => !!globalThis.__v14839; // 測試用：1.48.40 之前
 const O38 = () => !!globalThis.__v14838; // 測試用：1.48.39 之前
 const O37 = () => !!globalThis.__v14837; // 測試用：1.48.38 之前
 const O36 = () => !!globalThis.__v14836; // 測試用：1.48.37 之前
@@ -2077,7 +2080,9 @@ function updateAnim(a) {
   const swinging = Math.abs(simT - a.swingT) < 0.6 && !(simT - a.swingT > 0.22 && a.fw && a.fw.recover); // 打完開始回位：身體跟著轉回來（不然回位的腳步對著轉開的身體看起來會交叉）
   const kind = a.swingKind;
   const tgt = a.plan && a.stand ? a.stand : null;
-  if (swinging && kind === 'bover') yaw = globalThis.__v14812 || simT < a.swingT - 0.1 ? 2.3 : 1.75; // 反手頭頂：背對網
+  const rl = !O39() && a.fw && !a.fw.recover && a.fw.moves[a.fw.moves.length - 1].long && simT < a.fw.end + 0.35 && /^b?(under|side|lift|net)$/.test((swinging ? kind : an.planKind) || ''); a.rl = rl ? a.fw : a.rlF && simT < a.rlF.until && a.fw === a.rlF.fw0 ? a.rlF.f : null; if (a.rlF && !a.rlF.fw0 && a.fw && a.fw.recover) { a.rlF.fw0 = a.fw; a.rl = a.rlF.f; } // 轉身跑到後場撈低球：身體照跑步、跨步的方向，不要揮拍時又轉回來面對網
+  if (a.rl) yaw = yawAt(a.rl, a.rl === a.fw ? simT : 1e9) ?? 0;
+  else if (swinging && kind === 'bover') yaw = globalThis.__v14812 || simT < a.swingT - 0.1 ? 2.3 : 1.75; // 反手頭頂：背對網
   else if (!O18() && ((swinging && kind === 'tweener') || (!swinging && an.planKind === 'tweener'))) { // 胯下：背對網（影片：追到球後面、背對網從兩腿之間打）；往比較近的那一邊轉
     if (!(a.twS && simT - a.twAt < 0.3)) a.twS = (an.bodyYaw || 0) < 0 ? -1 : 1; a.twAt = simT; yaw = a.twS * 3.0;
   }
@@ -2927,7 +2932,7 @@ function drillTick() {
     if (!SHOTS[pt.key].big && !rearScissor(pt)) a.jumpH = 0;
     a.base = { ...drill.base };
     if (pt.jump) { a.fw = planJumpFollow(a, a.base, simT, 0.32); }
-    else a.fw = planRecover(a, a.base, simT + (a.lunge ? 0.14 : 0.06), a.lunge, undefined, 0.85);
+    else a.fw = planRecover(a, a.base, simT + (rlHold(a) ? 0.3 : a.lunge ? 0.14 : 0.06), a.lunge, undefined, 0.85);
     drill.k++; drill.nextAt = simT + (pt.jump ? 0.75 : a.lunge ? 0.55 : 0.4); // 回位一部分就出發去另一個點（兩點連貫）
   }
 }
