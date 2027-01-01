@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.49.1
+- 版本：1.50.0
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -13,6 +13,10 @@
 - `m2/cc0_R1.vrm`（玲司）：用上面兩個 CC0 範本組成的新角色——身體、臉、帽 T 取自 HairSample_Male，頭髮取自 桜田史利矢（左右翻轉、剪短），換過髮色、瞳色、衣服顏色（tools/make_reiji.py）。
 - `m2/ao_*1.vrm`（青）、`m2/cat_*1.vrm`（貓耳的新衣服）：改自 player 的運動服版（tools/make_ao.py：換髮色、眼睛、加眼鏡和衣服），授權同 `m2/player.vrm`。其中 `*_xhood*`（帽 T 長袖／短袖）的帽 T 和黑長褲取自 HairSample_Male（CC0），照骨頭位置對齊後換上。
 - 以上模型放在 `m2/` 的都拿掉了臉的表情形狀（tools/strip_morph.py；遊戲不做表情），其他不變。
+
+## 場館
+- `models/arena/` 的看台、牆、燈、大樓、椰子樹、海是自己用 Blender 做的（blender/arena/build.py、build_out.py），光影和遠景用 Cycles 算好。觀眾是用上面的 CC0 角色拍成的小圖。
+- 用到 Poly Haven 的素材（全部 CC0）：地板 laminate_floor_02、草地 leafy_grass、沙 coast_sand_01、石磚 concrete_pavers，天空 kloofendal_48d_partly_cloudy_puresky、the_sky_is_on_fire，櫻花樹改自 jacaranda_tree（花改成粉紅）。https://polyhaven.com/license
 
 ## 動作資料
 - 正手挑球（`src/strokes_data.js`）：從「羽球小教室-挑球（Net Lift）」抓出骨架再修改，作者 黃嘉欣羽球小教室，授權 CC BY 3.0（https://creativecommons.org/licenses/by/3.0/ ），原片 https://www.youtube.com/watch?v=G96Jzvpd0-0
