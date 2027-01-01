@@ -372,7 +372,9 @@ const SHOW_T = [7, 6, 6]; let SHOWS = null; const showPoses = () => SHOWS ||= [
   showOf(V(-0.24, -0.97, -0.03), V(-0.19, -0.96, 0.2), V(0.66, -0.72, -0.2), V(-0.72, -0.62, 0.32), V(-0.16, -0.72, 0.67).normalize(), 0.5, { tilt: 0.02 }),
   showOf(V(-0.26, -0.93, 0.24), V(0.1, 0.86, 0.5), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(-0.16, 0.5, -0.85).normalize()),
   showOf(V(-0.42, 0.88, 0.2), V(-0.1, 0.98, 0.16), V(0.66, -0.72, -0.2), V(-0.72, -0.62, 0.32), V(0.12, 0.97, 0.2).normalize(), 0.5), // 頒獎台：舉拍（只有指定時才用，不在輪流裡）
+  showOf(V(-0.3, -0.94, 0.1), V(-0.55, 0.72, 0.42), V(0.24, -0.97, -0.03), V(0.2, -0.97, 0.13), V(0.1, 0.99, 0.05).normalize()), // 商店試看：把球拍舉在身旁、拍面朝鏡頭（量過朝鏡頭 0.98）
 ];
+if (typeof window !== 'undefined') window.__shows = { of: (...q) => showOf(...q.slice(0, 5).map(v => V(...v)), ...q.slice(5)), L: showPoses }; // 測試用：試姿勢
 const STANCES = { B: SERVE_B, F: SERVE_F, R: RECEIVE, Q: RECEIVE, show: SHOW };
 const UPS = { R: READYUP, Q: READYUP, B: O25 ? null : SERVEUP_B, F: O25 ? null : SERVEUP_F };
 if (typeof window !== 'undefined') window.__KINDS = KINDS; // 測試用
