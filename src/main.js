@@ -1,25 +1,25 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14831';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14831';
-import { attachGesture, chargeOf, analyze } from './gesture.js?v=14831';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH } from './character.js?v=14831';
-import * as DYE from './dye.js?v=14831';
-import * as ACCS from './acc.js?v=14831';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14831';
-import { buildArena } from './arena.js?v=14831';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14831';
-import * as TN from './tourney.js?v=14831';
-import { drawBracket, matchAt } from './bracket.js?v=14831';
-import * as GR from './growth.js?v=14831';
-import * as CR from './career.js?v=14831';
-import * as AC from './achieve.js?v=14831';
-import * as SH from './shop.js?v=14831';
-import * as SK from './skill.js?v=14831';
-import * as DY from './daily.js?v=14831';
-import * as N from './net.js?v=14831';
-import * as NL from './netload.js?v=14831';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14831';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=14832';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=14832';
+import { attachGesture, chargeOf, analyze } from './gesture.js?v=14832';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=14832';
+import * as DYE from './dye.js?v=14832';
+import * as ACCS from './acc.js?v=14832';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=14832';
+import { buildArena } from './arena.js?v=14832';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=14832';
+import * as TN from './tourney.js?v=14832';
+import { drawBracket, matchAt } from './bracket.js?v=14832';
+import * as GR from './growth.js?v=14832';
+import * as CR from './career.js?v=14832';
+import * as AC from './achieve.js?v=14832';
+import * as SH from './shop.js?v=14832';
+import * as SK from './skill.js?v=14832';
+import * as DY from './daily.js?v=14832';
+import * as N from './net.js?v=14832';
+import * as NL from './netload.js?v=14832';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=14832';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -1892,8 +1892,14 @@ function chaseMissed(a) {
   if (window.__chaseLog) window.__chaseLog.push({ t: simT, who: b === me ? 'me' : 'mate', z: pl.z, y: pl.y, kind: pl.kind, run: b.fw ? +(b.fw.end - simT).toFixed(2) : null, mv: b.fw ? b.fw.moves.map(m => (m.t0 - simT).toFixed(2) + "/" + m.dur.toFixed(2) + (m.run ? "r" : "")).join(" ") : "", dist: +Math.hypot(b.stand.x - b.pos.x, b.stand.z - b.pos.z).toFixed(2) });
 }
 
+function setWide(a, pl, S) { // 球在旁邊、要跨一大步、球不高：用側跨步的骨架（WIDE）。上身會往球倒 40 度，人不用跑那麼近
+  if (S.wd) return S; const lat = (pl.x - a.pos.x) * a.side, fwd = Math.abs(pl.z - a.pos.z), w = smooth01((Math.abs(lat) - 1.0) / 0.6) * smooth01((Math.abs(lat) - fwd * 0.9) / 0.5) * (1 - smooth01((pl.y - 1.1) / 0.45)) * (Math.abs(pl.z) > 2.2 ? 1 : 0);
+  a.wide = w > 0.05 && pl.kind !== 'dive' ? { w, bh: S.lat < 0, t: pl.t } : null; if (!a.wide || lat * S.lat < 0) { a.wide = null; return S; }
+  const L = clamp(1.0 + (pl.y - 0.4) * 0.7, 0.95, 1.35), m = (p, q) => p + (q - p) * w; // 真人是往正側邊跨：球在身體旁邊，不是身體前面 1 公尺
+  return (a.stand = { ...S, x: clamp(m(S.x, pl.x - Math.sign(lat) * a.side * L), -3.6, 3.6), z: clamp(m(S.z, pl.z + 0.4 * a.side), -7.6, 7.6), wd: 1 });
+}
 function planFootwork(a) {
-  const pl = a.plan, S = a.stand;
+  const pl = a.plan, S = globalThis.__v14831 ? a.stand : setWide(a, pl, a.stand);
   // 魚躍還趴在地上：等撐起來再出發，而且直接去追球（不先回中間）
   if (a.pendingRecover && simT < a.pendingRecover) { a.reactAt = Math.max(a.reactAt || simT, a.pendingRecover); a.pendingRecover = 0; a.fw = null; }
   // 正在踩的那一步要保留，新的步法從那一步結束後接上
@@ -1917,7 +1923,7 @@ function planFootwork(a) {
       }
     }
   }
-  const fw = planMove(a, S, { now: keep ? keep.t0 + keep.dur : simT, chase: !!a.chase, contact: pl, tStart, tHit: pl.t, stroke: strokeOf({ pos: S, side: a.side }, pl), low, mid: !low && pl.y < 2.2, kill: pl.kind === 'mid' && pl.y > 2.3 && Math.abs(pl.z) < 2.3, killStep: pl.kind === 'mid' && pl.y > 1.55 && Math.abs(pl.z) < 2.3, start: keep ? keep.body : { ...a.pos } });
+  const fw = planMove(a, S, { wide: a.wide ? a.wide.w : 0, now: keep ? keep.t0 + keep.dur : simT, chase: !!a.chase, contact: pl, tStart, tHit: pl.t, stroke: strokeOf({ pos: S, side: a.side }, pl), low, mid: !low && pl.y < 2.2, kill: pl.kind === 'mid' && pl.y > 2.3 && Math.abs(pl.z) < 2.3, killStep: pl.kind === 'mid' && pl.y > 1.55 && Math.abs(pl.z) < 2.3, start: keep ? keep.body : { ...a.pos } });
   if (fw && keep) fw.moves.unshift(keep);
   a.fw = fw || (keep ? { moves: [keep], end: keep.t0 + keep.dur } : null); pace(a);
 }
@@ -2029,6 +2035,9 @@ function updateAnim(a) {
   else if (an.gait === 'back') yaw = -0.6; // 退後場：側身
   if (!O28() && dbl() && phase === 'rally' && a.fw && !a.plan && !swinging && kind !== 'dive' && simT < a.fw.end - 0.12) { // 雙打補位往前跑：身體轉向跑的方向（A-fGBSWH4tY：後排打完從邊線往前繞，最多轉約 70 度）；往後退一直面對網
     const f = -a.vel.z * a.side, l = a.vel.x * a.side, v = Math.hypot(f, l); if (f > 0.5 && v > 1.2) yaw = clamp(Math.atan2(-l, f) * 1.5, -1.2, 1.2) * smooth01((v - 1.2) / 1.2);
+  }
+  if (a.wide && phase === 'rally') { // 側跨步：骨盆照骨架轉（反手約 130 度、正手約 35 度），打完再轉回來
+    const sw = swinging || simT - a.swingT < 0.6 && simT > a.swingT, k = sw ? kind : an.planKind, tc = sw ? a.swingT : a.plan ? a.plan.t : -9, w = wideOf(a, simT, k, tc), d = simT - tc; if (w > 0 && d > -0.6 && d < 0.6) yaw += (wideHip(a.wide.bh, d + 0.08) - yaw) * w * smooth01((d + 0.6) / 0.2) * (1 - (sw && a.fw && a.fw.recover ? smooth01((d - 0.16) / 0.2) : smooth01((d - 0.4) / 0.2)));
   }
   an.bodyYaw = yaw;
   { const tc = simT < a.swingT ? a.swingT : a.plan ? a.plan.t : 0; an.hitAt = a.fw && tc > simT ? bodyAt(a.fw, Math.min(tc, a.fw.end)) || a.pos : a.pos; } // 擊球那一刻人會在哪
@@ -2159,7 +2168,7 @@ const ZONE_HINT = {
   bh: '反手頭頂｜往上＝反手高遠　先下再上＝跳殺　往下＝吊球',
   high: '殺球點（紅）｜往上＝殺球　先下再上＝跳殺　往下＝吊球',
   mid: '腰部快球｜點一下＝平抽　往上滑＝挑球　往下滑＝擋網',
-  low: '低球｜往上滑＝挑球　往下滑＝放網（弧形＝搓球）　點一下＝推球',
+  low: '低球｜往上滑＝挑球　往下滑＝放網（勾一下＝搓球）　點一下＝推球',
   front: '網前高球｜往上滑＝撲球　往下滑＝放網',
   kill: '撲球機會！球比網高時往上滑＝撲球',
 };
@@ -2643,8 +2652,8 @@ const LESSONS = [
     intro: '發球時<b>往上滑</b>＝發後場。滑得<b>長</b>＝高遠球，又高又深，把對方逼到底線；滑得<b>短</b>＝平快球，又低又快。這裡先練滑長一點。',
     hint: '發球：往上滑長一點＝發高遠球' },
   { t: '進階：搓球', feed: 'net', need: 2, slow: true, ok: k => k === 'spin',
-    intro: '網前往下滑的時候，<b>滑成一個弧形</b>（像畫半個圓）＝搓球。球會在空中翻滾，對方很難回好。畫成功時，擊球文字會出現「弧線」。',
-    hint: '網前低球：往下滑成「弧形」＝搓球' },
+    intro: '網前的低球，<b>畫一個弧</b>＝搓球：往下滑成弧形、往下再<b>勾一下</b>（像 J）、或往旁邊<b>舀一下</b>（像 U）都可以。球會在空中翻滾，對方很難回好。畫成功時，擊球文字會出現「弧線」。',
+    hint: '網前低球：往下勾一下、或往旁邊舀一下＝搓球' },
   { t: '進階：劈殺', feed: 'lift', need: 2, slow: true, ok: k => k === 'slicesmash',
     intro: '紅色圈時往上滑，<b>把路線畫成弧形</b>（像半個圓）＝劈殺。球會帶側旋飛向斜線。畫成功時，擊球文字會出現「弧線」。',
     hint: '紅色圈時，往上滑成弧形' },

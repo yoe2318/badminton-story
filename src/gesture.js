@@ -106,7 +106,11 @@ export function analyze(pts, rect, ahead = 0) {
   for (let i = 0; i <= iLow; i++) if (pts[i].y < pts[iHi].y) iHi = i;
   const downLen = pts[iLow].y - pts[iHi].y;
 
-  const isUp = upLen >= 0.05 * H && (upLen >= downLen * 0.8 || iTop > iLow);
+  // 搓（2027-01-01 使用者：搓球用不太出來）：往旁邊舀（‿）、拱（⌒）、往下再勾一下（J）都算搓；以前只看最高點到最低點那段彎不彎，舀會變挑球、勾會變放網。
+  // 跟「先往下拉再往上滑」分得開：那種最後會比起點高很多，而且左右移動很少
+  const n = pts.length - 1, O31 = !!globalThis.__v14831, xs = pts.map(p => p.x), ys = pts.map(p => p.y), bw = Math.max(...xs) - Math.min(...xs), bh = Math.max(...ys) - Math.min(...ys), side = Math.abs(last.x - first.x);
+  const rub = !O31 && bw > 0.05 * H && bh > 0.02 * H && side > 0.6 * bh && first.y - last.y < 0.3 * side && Math.abs(maxDev(pts, 0, n)) > 0.16;
+  const isUp = !rub && upLen >= 0.05 * H && (upLen >= downLen * 0.8 || iTop > iLow);
   if (isUp) {
     const pullN = Math.max(0, pts[iBot].y - first.y) / H;
     const hookLen = last.y - pts[iTop].y;
@@ -124,13 +128,15 @@ export function analyze(pts, rect, ahead = 0) {
       lenN: len / H, speedN: (len / H) / (dt / 1000),
     };
   }
-  const dx = pts[iLow].x - pts[iHi].x, len = Math.hypot(dx, downLen);
+  const cv = rub ? maxDev(pts, 0, n) : O31 ? maxDev(pts, iHi, iLow) : [maxDev(pts, iHi, iLow), maxDev(pts, iHi, n)].sort((a, b) => Math.abs(b) - Math.abs(a))[0]; // 往下之後勾的那一段也算
+  if (rub) { iHi = 0; iLow = n; }
+  const dx = pts[iLow].x - pts[iHi].x, len = Math.hypot(dx, rub ? bh : downLen);
   const dt = Math.max(16, pts[iLow].t - pts[iHi].t);
   const pullN = Math.max(0, first.y - pts[iHi].y) / H;
   return {
     type: 'swipe', dir: 'down', hook: false,
-    ...sideAim(pts, iHi, iLow, downLen, rect, ahead),
-    curve: maxDev(pts, iHi, iLow),
+    ...sideAim(pts, iHi, iLow, rub ? bh : downLen, rect, ahead),
+    curve: cv, rub,
     hold: dwell(pts, iHi) > 200,
     pullN, noPull: false, power: 0.5,
     depthFrac: clamp((len / H - 0.04) / 0.3, 0, 1),

@@ -27,13 +27,13 @@ export function planMove(a, S, o) {
   const lungeFoot = () => {
     if (!C) return { lat: rel.lat + 0.2, fwd: rel.fwd + 0.5 };
     const dx = C.lat - rel.lat, df = C.fwd - rel.fwd, dl = Math.hypot(dx, df) || 1;
-    const reach = clamp(dl - (o.killStep ? 0.3 : 0.55), 0.4, o.killStep ? 0.85 : 1.2); // 前腳停在球前約 0.55 m：手臂＋拍子伸出去剛好打到（不是腳踩到球下面） // 撲球：最後一步爆發性大步跨出、身體保持高
+    const reach = clamp(dl - (o.killStep ? 0.3 : 0.55), 0.4 + 0.15 * (o.wide || 0), o.killStep ? 0.85 : 1.2); // 前腳停在球前約 0.55 m：手臂＋拍子伸出去剛好打到（不是腳踩到球下面） // 撲球：最後一步爆發性大步跨出、身體保持高
     return { lat: rel.lat + (dx / dl) * reach, fwd: rel.fwd + (df / dl) * reach };
   };
   const stance = (foot, frac) => ({ lat: rel.lat * frac + (foot === 'R' ? 0.2 : -0.2), fwd: rel.fwd * frac + (foot === 'R' ? 0.04 : -0.04) });
   const at2 = (f, ld, ft) => ({ lat: rel.lat * f + rel.lat / dist * ld + (ft === 'R' ? 0.1 : -0.1), fwd: rel.fwd * f + rel.fwd / dist * ld }); // 腳落在身體前面 ld 公尺（跑步）
   const front = rel.fwd > 0.45 && rel.fwd >= Math.abs(rel.lat) * 0.6;
-  const rear = rel.fwd < -0.45 && -rel.fwd >= Math.abs(rel.lat) * 0.6;
+  const rear = !(o.wide > 0.3) && rel.fwd < -0.45 && -rel.fwd >= Math.abs(rel.lat) * 0.6;
   const fh = rel.lat >= -0.2;
   const reachLow = o.low; // 低球、網前球：最後一步一定是右腳跨步
 
