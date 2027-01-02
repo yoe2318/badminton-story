@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.56.1
+- 版本：1.57.0
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -11,9 +11,10 @@
 - `m2/cc0_S2.vrm`（颯）：VRoid 官方 β 版範本「桜田史利矢」（Sakurada Fumiriya），pixiv Inc. 以 CC0 釋出，檔案內授權欄位為 CC0；改過後腦髮型和髮色、縮小貼圖（tools/fix_hayate.py）。同上連結。
 - `m2/cc0_H.vrm`（玄）：VRoid 官方 β 版範本「HairSample_Male」，pixiv Inc. 以 CC0 釋出，檔案內授權欄位為 CC0；縮小貼圖（tools/shrink_vrm.py）。同上連結。
 - `m2/cc0_R1.vrm`（玲司）：用上面兩個 CC0 範本組成的新角色——身體、臉、帽 T 取自 HairSample_Male，頭髮取自 桜田史利矢（左右翻轉、剪短），換過髮色、瞳色、衣服顏色（tools/make_reiji.py）。
-- `m2/cc0_L1.vrm`（琉璃）：用兩個 CC0 範本組成的新角色——身體、臉、衣服取自 AvatarSample_3（ヴィータ），頭髮取自 AvatarSample_4（ヴィクトリア，左右翻轉），換過髮色、瞳色、衣服顏色（tools/make_ruri.py）。
+- `m2/cc0_L2.vrm`（琉璃）：用兩個 CC0 範本組成的新角色——身體、臉、衣服取自 AvatarSample_3（ヴィータ），頭髮取自 AvatarSample_4（ヴィクトリア，左右翻轉），換過髮色、瞳色、衣服顏色（tools/make_ruri.py）。
 - `m2/cc0_Y1.vrm`（曜）：用兩個 CC0 範本組成的新角色——身體、臉、衣服取自桜田史利矢，頭髮取自 HairSample_Male（左右翻轉），換過髮色、瞳色、衣服顏色（tools/make_yo.py）。
 - `m2/ao_*.vrm`（青）、`m2/cat_*.vrm`（貓耳的新衣服）：改自 player 的運動服版（tools/make_ao.py：換髮色、眼睛、加眼鏡和衣服），授權同 `m2/player.vrm`。其中 `*_xhood*`（帽 T 長袖／短袖）的帽 T 和黑長褲取自 HairSample_Male（CC0），照骨頭位置對齊後換上。
+- `m2/kit_*.vrm`（運動套裝，每人五套）、`models/kit/*.webp`（衣服圖案）：衣服是照角色的身體用程式做的（tools/make_kit.py），圖案自己畫。部分零件取自同一批 CC0 範本：短裙和鞋子改自 AvatarSample_1，帽子和男鞋改自 HairSample_Male。`kit_P_*`（貓耳）、`kit_A_*`（青）的身體授權同 `m2/player.vrm`，其餘為 CC0 範本改的。這些檔案只存跟本人模型不一樣的部分（gzip），要跟同一個人的模型拼起來才能用（src/character.js 的 kitBuf）。
 - 以上模型放在 `m2/` 的都拿掉了臉的表情形狀（tools/strip_morph.py；遊戲不做表情），其他不變。
 
 ## 場館

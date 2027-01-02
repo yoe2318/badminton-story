@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1561';
-import { walkPos, walkYaw } from './footwork.js?v=1561';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1570';
+import { walkPos, walkYaw } from './footwork.js?v=1570';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -694,10 +694,12 @@ function swingPoseOld(kind, d, from, lunge) {
 // ---------- 讀檔 ----------
 // 短裙裡面的安全褲（真的羽球裙也有）：拿身體那層的大腿上半段再畫一次，往外 5 毫米、深色
 function addShorts(vrm) {
-  const B = n => vrm.humanoid.getRawBoneNode(n), y = o => o.getWorldPosition(new THREE.Vector3()).y, body = []; let skirt = false; vrm.scene.updateMatrixWorld(true);
-  vrm.scene.traverse(o => { if (/^J_Sec_[LR]_Skirt/.test(o.name)) skirt = true; if (o.isSkinnedMesh && [].concat(o.material).some(m => /Body_\d+_SKIN/.test(m.name))) body.push(o); });
+  const B = n => vrm.humanoid.getRawBoneNode(n), y = o => o.getWorldPosition(new THREE.Vector3()).y, body = []; let skirt = false, kit = false; vrm.scene.updateMatrixWorld(true);
+  vrm.scene.traverse(o => { if (/^J_Sec_[LR]_Skirt/.test(o.name)) skirt = true; if ([].concat(o.material || []).some(m => /^Kit_/.test(m.name))) kit = true;
+    if (o.isSkinnedMesh && [].concat(o.material).some(m => /Body_\d+_SKIN/.test(m.name))) body.push(o); });
   if (!skirt) return; const knee = y(B('leftLowerLeg')), hi = y(B('hips')) + 0.09; let cr = hi; // 胯部高度直接量（每個角色腿長不一樣）
   for (const o of body) { const P = o.geometry.attributes.position, I = o.geometry.index, v = new THREE.Vector3(); if (I) for (let i = 0; i < I.count; i++) { v.fromBufferAttribute(P, I.getX(i)).applyMatrix4(o.matrixWorld); if (Math.abs(v.x) < 0.012 && v.y > knee && v.y < cr) cr = v.y; } }
+  if (kit) cr = knee + (y(B('hips')) - knee) * 0.739; // 換裝的新衣服（2027-01-02）：個子小、大腿靠得近的人，上面的量法會量到膝蓋，安全褲變太長；五個人身體比例一樣，直接照比例
   const lo = cr - (cr - knee) * 0.25;
   for (const o of body) {
     const g = o.geometry, P = g.attributes.position, I = g.index, idx = [], v = new THREE.Vector3(), ok = i => { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); return v.y > lo && v.y < hi; };
@@ -712,6 +714,18 @@ function addShorts(vrm) {
     }
   }
 }
+// 運動套裝的檔案（55 套）：正式版只存「跟本人原本的模型不一樣的部分」，壓縮過；這裡跟本人的模型拼回完整的檔案（打包：tools/pack_kit.py）
+const bases = new Map();
+async function kitBuf(url) {
+  const get = async u => { const r = await fetch(u); if (!r.ok) throw new Error(u + ' ' + r.status); return r.arrayBuffer(); }, raw = await get(url), m = new Uint8Array(raw, 0, 4);
+  if (m[0] === 103 && m[1] === 108) return raw; // 已經是完整的（開發時）
+  const { gunzipSync } = await import('three/addons/libs/fflate.module.js'), u8 = gunzipSync(new Uint8Array(raw)), n = new DataView(u8.buffer, u8.byteOffset).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(u8.subarray(4, 4 + n))), own = u8.subarray(4 + n);
+  const bu = url.replace(/[^/]+$/, H.base), base = new Uint8Array(bases.get(bu) || await get(bu)); bases.clear(); bases.set(bu, base.buffer); // 換衣服常常是同一個人：留一份
+  const js = new TextEncoder().encode(H.json), jl = (js.length + 3) & ~3, out = new Uint8Array(28 + jl + H.len), D = new DataView(out.buffer);
+  D.setUint32(0, 0x46546c67, true); D.setUint32(4, 2, true); D.setUint32(8, out.length, true); D.setUint32(12, jl, true); D.setUint32(16, 0x4e4f534a, true); out.fill(32, 20, 20 + jl); out.set(js, 20); D.setUint32(20 + jl, H.len, true); D.setUint32(24 + jl, 0x004e4942, true);
+  let at = 0; for (const [to, len, from] of H.v) { if (from >= 0) out.set(base.subarray(from, from + len), 28 + jl + to); else { out.set(own.subarray(at, at + len), 28 + jl + to); at += len; } }
+  return out.buffer;
+}
 export async function loadVRM(url) {
   const loader = new GLTFLoader();
   loader.register(parser => new VRMLoaderPlugin(parser));
@@ -720,7 +734,8 @@ export async function loadVRM(url) {
     const b64 = url.slice(url.indexOf(',') + 1), bin = atob(b64), buf = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     gltf = await loader.parseAsync(buf.buffer, '');
-  } else gltf = await loader.loadAsync(url);
+  } else if (/\/kit_/.test(url)) gltf = await loader.parseAsync(await kitBuf(url), '');
+  else gltf = await loader.loadAsync(url);
   const vrm = gltf.userData.vrm;
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   if (VRMUtils.combineSkeletons) VRMUtils.combineSkeletons(gltf.scene);

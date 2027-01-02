@@ -2,8 +2,8 @@
 // 第一次打開時把遊戲檔案和自己的角色存在手機裡；對手角色選到才下載、下載過就存著。
 // 打開時：有網路就拿最新的（3 秒沒回應或沒網路才用存著的）；角色模型和外部程式庫存過就直接用。
 // 改版：build_site.py 會換 VERSION，舊的存檔就清掉。
-const VERSION = "badminton-1.56.1";
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1561', 'src/account.js?v=1561', 'src/achieve.js?v=1561', 'src/arena.js?v=1561', 'src/arena2.js?v=1561', 'src/board.js?v=1561', 'src/bracket.js?v=1561', 'src/career.js?v=1561', 'src/character.js?v=1561', 'src/daily.js?v=1561', 'src/dye.js?v=1561', 'src/footwork.js?v=1561', 'src/gesture.js?v=1561', 'src/growth.js?v=1561', 'src/guard.js?v=1561', 'src/main.js?v=1561', 'src/net.js?v=1561', 'src/netload.js?v=1561', 'src/physics.js?v=1561', 'src/sfx_data.js?v=1561', 'src/shop.js?v=1561', 'src/shots.js?v=1561', 'src/skill.js?v=1561', 'src/strokes_data.js?v=1561', 'src/tourney.js?v=1561', 'src/uiguide.js?v=1561'];
+const VERSION = "badminton-1.57.0";
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1570', 'src/account.js?v=1570', 'src/achieve.js?v=1570', 'src/arena.js?v=1570', 'src/arena2.js?v=1570', 'src/board.js?v=1570', 'src/bracket.js?v=1570', 'src/career.js?v=1570', 'src/character.js?v=1570', 'src/daily.js?v=1570', 'src/dye.js?v=1570', 'src/footwork.js?v=1570', 'src/gesture.js?v=1570', 'src/growth.js?v=1570', 'src/guard.js?v=1570', 'src/kit.js?v=1570', 'src/main.js?v=1570', 'src/net.js?v=1570', 'src/netload.js?v=1570', 'src/physics.js?v=1570', 'src/sfx_data.js?v=1570', 'src/shop.js?v=1570', 'src/shots.js?v=1570', 'src/skill.js?v=1570', 'src/strokes_data.js?v=1570', 'src/tourney.js?v=1570', 'src/uiguide.js?v=1570'];
 const LIBS = ["https://cdn.jsdelivr.net/npm/three@0.160.0/", "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.5/"];
 const MODELS = "badminton-models2"; // 角色模型（m2/ 瘦身版）
 
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.endsWith("/player.vrm")) return cacheFirst(VERSION);       // 自己的角色：安裝時就存好了，直接用（以前每次打開都重新下載、最多等 3 秒）
   if (url.pathname.endsWith(".vrm")) return cacheFirst(MODELS);               // 其他角色：很大、不常變，下載過就存著
-  if (url.pathname.includes("/models/arena/")) return cacheFirst(MODELS);     // 場館：同上（戶外場景選到才下載）
+  if (url.pathname.includes("/models/arena/") || url.pathname.includes("/models/kit/")) return cacheFirst(MODELS);     // 場館：同上（戶外場景選到才下載）
   e.respondWith((async () => {
     const c = await caches.open(VERSION);
     const key = req.mode === "navigate" ? "./" : req;
