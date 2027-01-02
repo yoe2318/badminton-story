@@ -2,7 +2,7 @@
 
 直向的手機羽球遊戲（網頁 PWA）：用手指滑動打出高遠、殺球、放網、撲球，還有花式打法。加到主畫面就能全螢幕、離線玩。
 
-- 版本：1.58.0
+- 版本：1.59.0
 - 程式：Three.js 0.160、@pixiv/three-vrm 3.4.5（從 jsDelivr 載入）
 
 ## 角色授權
@@ -18,7 +18,7 @@
 - 以上模型放在 `m2/` 的都拿掉了臉的表情形狀（tools/strip_morph.py；遊戲不做表情），其他不變。
 
 ## 場館
-- `models/arena/` 的看台、牆、燈、大樓、椰子樹、海是自己用 Blender 做的（blender/arena/build.py、build_out.py），光影和遠景用 Cycles 算好。櫻花小鎮的房子、山、高架橋、雲（build_live.py、clouds.py），還有會動的海、電車、海鷗（src/live.js）也都是自己做的。觀眾是用上面的 CC0 角色拍成的小圖。
+- `models/arena/` 的看台、牆、燈、大樓、椰子樹、海是自己用 Blender 做的（blender/arena/build.py、build_out.py），光影和遠景用 Cycles 算好。櫻花小鎮的房子、山、高架橋、雲（build_live.py、clouds.py），還有會動的海、電車、海鷗（src/live.js）也都是自己做的。裁判（`ump1.glb`）改自 CC0 範本「桜田史利矢」（tools/make_ump.py）；坐姿和手勢照世界羽聯公開的裁判規定和手冊自己擺（src/umpire.js），沒有用手冊的圖片。觀眾是用上面的 CC0 角色拍成的小圖。
 - 用到 Poly Haven 的素材（全部 CC0）：地板 laminate_floor_02、草地 leafy_grass、沙 coast_sand_01、石磚 concrete_pavers，天空 kloofendal_48d_partly_cloudy_puresky、the_sky_is_on_fire，櫻花樹改自 jacaranda_tree（花改成粉紅）。https://polyhaven.com/license
 
 ## 動作資料

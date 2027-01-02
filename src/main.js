@@ -1,28 +1,28 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1580';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1580';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1580';
-import * as KIT from './kit.js?v=1580';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1580';
-import * as DYE from './dye.js?v=1580';
-import * as ACCS from './acc.js?v=1580';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1580';
-import { buildArena } from './arena.js?v=1580';
-import * as GD from './guard.js?v=1580';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1580';
-import * as TN from './tourney.js?v=1580';
-import { drawBracket, matchAt } from './bracket.js?v=1580';
-import * as GR from './growth.js?v=1580';
-import { initGuide } from './uiguide.js?v=1580';
-import * as CR from './career.js?v=1580';
-import * as AC from './achieve.js?v=1580';
-import * as SH from './shop.js?v=1580';
-import * as SK from './skill.js?v=1580';
-import * as DY from './daily.js?v=1580';
-import * as N from './net.js?v=1580';
-import * as NL from './netload.js?v=1580';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1580';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1590';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1590';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1590';
+import * as KIT from './kit.js?v=1590';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1590';
+import * as DYE from './dye.js?v=1590';
+import * as ACCS from './acc.js?v=1590';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1590';
+import { buildArena } from './arena.js?v=1590';
+import * as GD from './guard.js?v=1590';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1590';
+import * as TN from './tourney.js?v=1590';
+import { drawBracket, matchAt } from './bracket.js?v=1590';
+import * as GR from './growth.js?v=1590';
+import { initGuide } from './uiguide.js?v=1590';
+import * as CR from './career.js?v=1590';
+import * as AC from './achieve.js?v=1590';
+import * as SH from './shop.js?v=1590';
+import * as SK from './skill.js?v=1590';
+import * as DY from './daily.js?v=1590';
+import * as N from './net.js?v=1590';
+import * as NL from './netload.js?v=1590';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1590';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -172,8 +172,8 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1580').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
-function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1590').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; sun.position.set(...(T.sunPos || [4, 12, 6])); { const c = sun.shadow.camera, q = T.sunPos ? 10.5 : 8; if (c.right !== q) { c.left = -q; c.right = q; c.updateProjectionMatrix(); } } } // sunPos＝夕陽低低地從哪邊照（影子會拉長）
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
 
@@ -1696,6 +1696,7 @@ function lineJudge(lc, h, winner, reason) {
   else if (left > 0) call.aiAt = simT + 0.9 + Math.random() * 0.8; // 電腦想一下
 }
 function challenge(li) {
+  if (arena.ump) arena.ump.on('challenge'); // 主審左手高舉
   call.challenged = true; chBtn.style.display = 'none';
   $('#banner').innerHTML = `${li === 0 ? (dbl() ? '你們' : '你') : '電腦'}提出挑戰！`; $('#banner').style.color = '#ff8a7a';
   phaseT = simT + 99; // 等鷹眼看完
@@ -2601,7 +2602,7 @@ function say(text) {
   } catch (e) {}
 }
 function umpireCall(i, prevServer, gameWon, won, T, cap) {
-  if (lesson) return;
+  if (lesson) return; if (arena.ump) arena.ump.on(won ? 'end' : 'point', { side: (won ? i : server) === 0 ? 1 : -1 }); // 主審：記分、抬頭報分
   if (won) { setTimeout(() => say('比賽結束'), 400); return; }
   if (gameWon) { setTimeout(() => say(`第${games[0] + games[1]}局，${i === 0 ? (dbl() ? '你們' : '你') : '電腦'}勝`), 400); return; }
   const a = scores[server], b = scores[1 - server];
@@ -2835,7 +2836,8 @@ document.addEventListener('click', e => {
   if (k === 'sound' || k === 'crowd' || k === 'vol') { ensureAudio(); applySound(); }
   if (k === 'call' && v) { ensureAudio(); say('報分開啟'); }
 });
-function restart() { cerEnd(); gdReset(); rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
+function restart() { if (arena.ump && !settings.demo) arena.ump.on('start'); // 主審介紹兩邊
+  cerEnd(); gdReset(); rollNpcLooks(); stopDrill(); dropBreak(); midBreak = false; chFail[0] = chFail[1] = 0; if (call) { call = null; chBtn.style.display = 'none'; } serverActor = me; rightCourt[1] = me; rightCourt[-1] = cpu; games[0] = games[1] = 0; gameLog.length = 0; midSwitched = false; mRec = null; mA = null; skReset(); if (carNow) carReset(); for (const a of actors) a.stam = stamCap(a); pickPers(); endLesson(); applyMode(); Object.assign(style, { total: 0, combo: 0, best: 0 }); updateStyle(); scores[0] = scores[1] = 0; server = 0; $('#over').classList.add('hidden'); setupServe(); }
 const homeEl = $('#home'), pauseEl = $('#pause');
 function openHome(tab = 'match') {
   if (window.__uig) window.__uig.stop();
@@ -5260,7 +5262,7 @@ function render(rdt) {
 
   placeCamera(rdt);
   updateFlash(rdt);
-  { arena.update(performance.now() / 1000, crowdCheer); crowdCheer = Math.max(0, crowdCheer - rdt * 0.35); }
+  { arena.ball = shuttle.p; arena.update(performance.now() / 1000, crowdCheer); crowdCheer = Math.max(0, crowdCheer - rdt * 0.35); }
   if (settings.stamina) staminaUI();
   breakUI();
   if (shake > 0) { camera.position.x += rand(-1, 1) * shake * 0.3; camera.position.y += rand(-1, 1) * shake * 0.3; shake -= rdt; }

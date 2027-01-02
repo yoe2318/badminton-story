@@ -2,8 +2,8 @@
 // 第一次打開時把遊戲檔案和自己的角色存在手機裡；對手角色選到才下載、下載過就存著。
 // 打開時：有網路就拿最新的（3 秒沒回應或沒網路才用存著的）；角色模型和外部程式庫存過就直接用。
 // 改版：build_site.py 會換 VERSION，舊的存檔就清掉。
-const VERSION = "badminton-1.58.0";
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1580', 'src/account.js?v=1580', 'src/achieve.js?v=1580', 'src/arena.js?v=1580', 'src/arena2.js?v=1580', 'src/board.js?v=1580', 'src/bracket.js?v=1580', 'src/career.js?v=1580', 'src/character.js?v=1580', 'src/daily.js?v=1580', 'src/dye.js?v=1580', 'src/footwork.js?v=1580', 'src/gesture.js?v=1580', 'src/growth.js?v=1580', 'src/guard.js?v=1580', 'src/kit.js?v=1580', 'src/live.js?v=1580', 'src/main.js?v=1580', 'src/net.js?v=1580', 'src/netload.js?v=1580', 'src/physics.js?v=1580', 'src/sfx_data.js?v=1580', 'src/shop.js?v=1580', 'src/shots.js?v=1580', 'src/skill.js?v=1580', 'src/strokes_data.js?v=1580', 'src/tourney.js?v=1580', 'src/uiguide.js?v=1580'];
+const VERSION = "badminton-1.59.0";
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'm2/player.vrm', 'src/acc.js?v=1590', 'src/account.js?v=1590', 'src/achieve.js?v=1590', 'src/arena.js?v=1590', 'src/arena2.js?v=1590', 'src/board.js?v=1590', 'src/bracket.js?v=1590', 'src/career.js?v=1590', 'src/character.js?v=1590', 'src/daily.js?v=1590', 'src/dye.js?v=1590', 'src/footwork.js?v=1590', 'src/gesture.js?v=1590', 'src/growth.js?v=1590', 'src/guard.js?v=1590', 'src/kit.js?v=1590', 'src/live.js?v=1590', 'src/main.js?v=1590', 'src/net.js?v=1590', 'src/netload.js?v=1590', 'src/physics.js?v=1590', 'src/sfx_data.js?v=1590', 'src/shop.js?v=1590', 'src/shots.js?v=1590', 'src/skill.js?v=1590', 'src/strokes_data.js?v=1590', 'src/tourney.js?v=1590', 'src/uiguide.js?v=1590', 'src/umpire.js?v=1590'];
 const LIBS = ["https://cdn.jsdelivr.net/npm/three@0.160.0/", "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.4.5/"];
 const MODELS = "badminton-models2"; // 角色模型（m2/ 瘦身版）
 
