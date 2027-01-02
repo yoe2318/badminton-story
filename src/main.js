@@ -1,27 +1,27 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1560';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1560';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1560';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1560';
-import * as DYE from './dye.js?v=1560';
-import * as ACCS from './acc.js?v=1560';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1560';
-import { buildArena } from './arena.js?v=1560';
-import * as GD from './guard.js?v=1560';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1560';
-import * as TN from './tourney.js?v=1560';
-import { drawBracket, matchAt } from './bracket.js?v=1560';
-import * as GR from './growth.js?v=1560';
-import { initGuide } from './uiguide.js?v=1560';
-import * as CR from './career.js?v=1560';
-import * as AC from './achieve.js?v=1560';
-import * as SH from './shop.js?v=1560';
-import * as SK from './skill.js?v=1560';
-import * as DY from './daily.js?v=1560';
-import * as N from './net.js?v=1560';
-import * as NL from './netload.js?v=1560';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1560';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1561';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1561';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1561';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1561';
+import * as DYE from './dye.js?v=1561';
+import * as ACCS from './acc.js?v=1561';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1561';
+import { buildArena } from './arena.js?v=1561';
+import * as GD from './guard.js?v=1561';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1561';
+import * as TN from './tourney.js?v=1561';
+import { drawBracket, matchAt } from './bracket.js?v=1561';
+import * as GR from './growth.js?v=1561';
+import { initGuide } from './uiguide.js?v=1561';
+import * as CR from './career.js?v=1561';
+import * as AC from './achieve.js?v=1561';
+import * as SH from './shop.js?v=1561';
+import * as SK from './skill.js?v=1561';
+import * as DY from './daily.js?v=1561';
+import * as N from './net.js?v=1561';
+import * as NL from './netload.js?v=1561';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1561';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -171,7 +171,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1560').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1561').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）
@@ -626,6 +626,7 @@ const O23 = () => !!(globalThis.__rhythmOld || globalThis.__v14822); // 測試�
 // 接發球（2026-12-31 使用者：接發小球用正手接很彆扭）：人站在左邊或右邊的發球區，不是站在正中間，所以要看球在「身體」的哪一邊，不是場地的哪一半。右邊發球區接中線的球＝球在身體左邊＝反手；正對身體也用反手
 const recvLat = (a, c) => (!O23() && shuttle.serve && !shuttle.held && a === receiverActor && a.base ? (c.x - a.base.x) * a.side : null);
 window.__diveNow = a => { a.lungeAt = a.lungeAt || { lat: 1, fwd: 0.6 }; a.swingKind = 'dive'; a.swingT = simT; startDive(a); const D = a.dive; a.pos = { x: clamp(D.from.x + D.dir.x * D.len, -3.4, 3.4), z: D.from.z + D.dir.z * D.len }; a.vel = { x: 0, z: 0 }; a.lunge = true; a.fw = null; a.recoverUntil = a.pendingRecover = simT + DIVE_LEN; }; // 測試用：馬上魚躍
+window.__phase = v => { phase = v; }; // 測試用
 window.__brkTest = () => { pendingBreak = { title: '', sub: '', sec: 6, rec: 0 }; phase = 'point'; phaseT = simT + 0.3; walkAt = 0; }; // 測試用：馬上休息
 window.__walkTest = (x, z, w, even, cut) => { window.__setServe(w, even); phase = 'point'; me.pos = { x, z }; me.base = { x, z }; me.vel = { x: 0, z: 0 }; me.walk = null; walkAt = simT + 0.7; phaseT = simT + 3.2; if (cut) __cutT = simT + cut; };
 let __cutT = 0; // 測試用：站在 (x,z)，0.7 秒後走去發球／接發位置
@@ -2130,6 +2131,7 @@ const spdK = a => (cpuLike(a) ? dOf(a).speed / HUMAN.speed : 1) * (gOf(a) === 'f
 function moveActors() {
   for (const a of actors) {
     a.spdK = spdK(a); hurry(a);
+    if (a.dive && !globalThis.__v1560 && simT - a.dive.t0 > DIVE_LEN + 0.08) a.dive = null; // 起身做完就清掉（2027-01-02：以前一直留著，撲過一次之後跑步、等球都用錯的腿部算法，會深蹲、腳拖著）
     if (a.pendingRecover && simT >= a.pendingRecover) { // 魚躍起來：球已經回來了就直接去追球，還沒回來才回中間
       a.pendingRecover = 0;
       if (a.plan && !a.letGo && phase === 'rally') { a.stand = standFor(a, a.plan); planFootwork(a); }

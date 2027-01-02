@@ -1,8 +1,8 @@
 // VRM 角色：讀檔＋用程式控制骨架做動作
 // 姿勢用「肢體指向哪個方向」描述（身體座標：面向 +Z、右手在 -X、上方 +Y），再換算成骨頭旋轉。
 // 全身的轉向（側身、背對網）由 root 的 yaw 處理，姿勢本身都相對於身體。
-import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1560';
-import { walkPos, walkYaw } from './footwork.js?v=1560';
+import { STROKES, JUMP, JARM, CLEAR, DROP, SMASH, DIVE_TRACK, DIVE_L, DIVE_R, TRK, TRK2, TRK3, TRK4, TRK5, SMASH4, WIDE, REACT, SCIS, WALK, READYUP, SERVEUP_B, SERVEUP_F } from './strokes_data.js?v=1561';
+import { walkPos, walkYaw } from './footwork.js?v=1561';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
@@ -1887,6 +1887,7 @@ export class Rig {
     const E = new THREE.Quaternion().setFromAxisAngle(YAXIS, th); if (dv) E.multiply(new THREE.Quaternion().setFromAxisAngle(XAXIS, dv.p)).multiply(new THREE.Quaternion().setFromAxisAngle(YAXIS, dv.tw || 0)); const Ei = E.clone().invert();
     const root = W(rootPos.x, rootPos.y, rootPos.z), hip = W(0, hy, 0).applyQuaternion(E).add(root), hs = { r: this.hipOff.R, l: this.hipOff.L }, foot = s => hs[s].clone().addScaledVector(legs[s + 'T'], this.L1).addScaledVector(legs[s + 'S'], this.L2).applyQuaternion(E).add(root), F = { r: foot('r'), l: foot('l') };
     const save = () => { const g = v => v.clone().applyQuaternion(E); this.djL = { t, hip: W(0, hy, 0).applyQuaternion(E).add(root), r: foot('r'), l: foot('l'), kr: g(legs.rT), kl: g(legs.lT) }; }, Z = this.djL;
+    if (on && !globalThis.__v1560 && this.feet && dv.n > 121) for (const f of ['R', 'L']) { const q = F[f === 'R' ? 'r' : 'l']; this.setFoot(f, q.x, q.z, th); } // 起身時記住腳真的踩在哪：等一下走路、回位從這裡邁步（2027-01-02 使用者：救完球起來走路腳怪怪的；以前記的是撲之前的位置，交接時兩腳一起飄過去）
     if (on !== this.djOn) { this.djOn = on; const H = Z && Z.hip.clone().sub(hip); this.dj = Z && t - Z.t < 0.1 && H.length() < 0.7 && !this.stage ? { t: Z.t, T: on ? 0.12 : 0.3, up: on ? 0 : 1, H, r: Z.r.clone().sub(F.r), l: Z.l.clone().sub(F.l), kr: Z.kr, kl: Z.kl } : null; }
     const q = this.dj; if (!q) return save(); const u = (t - q.t) / q.T; if (u >= 1 || u < 0) { this.dj = null; return save(); }
     const k = 1 - smooth(u); rootPos.x += q.H.x * k; rootPos.y += q.H.y * k; rootPos.z += q.H.z * k; root.set(rootPos.x, rootPos.y, rootPos.z);
