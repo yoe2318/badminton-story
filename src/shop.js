@@ -92,8 +92,8 @@ export const ITEMS = [
   { id: 'b1', kind: 'bg', t: '藍色球館', theme: 'blue', sw: ['#2a4a7a', '#23667a', '#3478b8'], price: 400, d: '藍色場地和看台' },
   { id: 'b2', kind: 'bg', t: '木造球館', theme: 'wood', sw: ['#8a6242', '#7a4f34', '#a8583f'], price: 400, d: '木牆、暖光、紅土色場地' },
   { id: 'b3', kind: 'bg', t: '霓虹夜場', theme: 'neon', sw: ['#271848', '#4a2f86', '#3d3478'], price: 600, d: '深紫場館、紫色燈' },
-  { id: 'b4', kind: 'bg', t: '櫻花公園', theme: 'sakura', sw: ['#a9d6f5', '#f5b3cd', '#46a077'], price: 900, d: '戶外，櫻花樹和飄落的花瓣' },
-  { id: 'b5', kind: 'bg', t: '黃昏海邊', theme: 'beach', sw: ['#f08a5a', '#d9b283', '#3f87a8'], price: 900, d: '戶外，夕陽、海面、椰子樹' },
+  { id: 'b4', kind: 'bg', t: '櫻花小鎮', theme: 'sakura', sw: ['#f2a07c', '#f5b3cd', '#46a077'], price: 900, d: '傍晚的山城，雪山、飄落的花瓣，還有電車經過' },
+  { id: 'b5', kind: 'bg', t: '黃昏海邊', theme: 'beach', sw: ['#f08a5a', '#d9b283', '#3f87a8'], price: 900, d: '夕陽下的沙灘，海浪一直打上來，有時候會飛過海鷗' },
   { id: 'b6', kind: 'bg', t: '城市星空', theme: 'city', sw: ['#101a3a', '#ffd98a', '#2f5f8f'], price: 1200, d: '戶外，大樓夜景和星星', need: '1-6' },
 ];
 export const BY = Object.fromEntries(ITEMS.map(i => [i.id, i]));

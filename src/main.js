@@ -1,28 +1,28 @@
 import * as THREE from 'three';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
-import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1570';
-import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1570';
-import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1570';
-import * as KIT from './kit.js?v=1570';
-import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1570';
-import * as DYE from './dye.js?v=1570';
-import * as ACCS from './acc.js?v=1570';
-import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1570';
-import { buildArena } from './arena.js?v=1570';
-import * as GD from './guard.js?v=1570';
-import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1570';
-import * as TN from './tourney.js?v=1570';
-import { drawBracket, matchAt } from './bracket.js?v=1570';
-import * as GR from './growth.js?v=1570';
-import { initGuide } from './uiguide.js?v=1570';
-import * as CR from './career.js?v=1570';
-import * as AC from './achieve.js?v=1570';
-import * as SH from './shop.js?v=1570';
-import * as SK from './skill.js?v=1570';
-import * as DY from './daily.js?v=1570';
-import * as N from './net.js?v=1570';
-import * as NL from './netload.js?v=1570';
-import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1570';
+import { DT, NET_H, COURT, step, simulate } from './physics.js?v=1580';
+import { SHOTS, planShot, predictContact, classify, CURVE_MIN, TOP_Y } from './shots.js?v=1580';
+import { attachGesture, chargeOf, analyze, setCal, calOk, calLen, calSpd, analyzeRaw } from './gesture.js?v=1580';
+import * as KIT from './kit.js?v=1580';
+import { loadVRM, Rig, DIVE_LEN, diveTurn, disposeVRM, hopH, wideHip, wideOf } from './character.js?v=1580';
+import * as DYE from './dye.js?v=1580';
+import * as ACCS from './acc.js?v=1580';
+import { planMove, planRecover, planJumpFollow, bodyAt, yawAt, bobAt, planWalk, walkPos, paceFw } from './footwork.js?v=1580';
+import { buildArena } from './arena.js?v=1580';
+import * as GD from './guard.js?v=1580';
+import { HIT_WAVS, SQUEAK_WAVS } from './sfx_data.js?v=1580';
+import * as TN from './tourney.js?v=1580';
+import { drawBracket, matchAt } from './bracket.js?v=1580';
+import * as GR from './growth.js?v=1580';
+import { initGuide } from './uiguide.js?v=1580';
+import * as CR from './career.js?v=1580';
+import * as AC from './achieve.js?v=1580';
+import * as SH from './shop.js?v=1580';
+import * as SK from './skill.js?v=1580';
+import * as DY from './daily.js?v=1580';
+import * as N from './net.js?v=1580';
+import * as NL from './netload.js?v=1580';
+import { initAccount, touch as acctTouch0, signIn, signOut, info as acctInfo } from './account.js?v=1580';
 
 const $ = s => document.querySelector(s);
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -103,7 +103,7 @@ const effect = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultCo
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xf1e7d6);
 scene.fog = new THREE.Fog(0xf1e7d6, 20, 45);
-const camera = new THREE.PerspectiveCamera(58, 9 / 16, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(58, 9 / 16, 0.1, 100); window.__cam = camera;
 const swipeCv = $('#swipe'), sctx = swipeCv.getContext('2d');
 
 function layout() {
@@ -172,7 +172,7 @@ scene.add(sun);
 })();
 const arena = window.__arena = buildArena(scene, toon);
 let themeT = null, courtMesh = scene.children.find(o => o.material === courtMat);
-if (globalThis.__arena2 !== 0) import('./arena2.js?v=1570').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
+if (globalThis.__arena2 !== 0) import('./arena2.js?v=1580').then(m => m.upgradeArena(arena, scene, { renderer, court: courtMesh, mood: (globalThis.__arena2 ?? 2) - 1, theme: themeT || arena.setTheme(arena.theme) })).catch(e => { console.warn('arena2', e); globalThis.__arena2err = String(e && e.stack || e); }); // 寫實的場館（2027-01-01 使用者選 B 暗場聚光）；載好才換上，失敗就用原本的
 function applyTheme(key) { if (arena.theme === key) return; const T = themeT = arena.setTheme(key); courtMat.color.set(T.court); hemi.color.set(T.hemi[0]); hemi.groundColor.set(T.hemi[1]); hemi.intensity = T.hemi[2]; sun.color.set(T.sun[0]); sun.intensity = T.sun[1]; }
 const applyBg = () => applyTheme((carNow && carNow.m.theme) || SH.equipped(shop, career, 'bg').theme); // 生涯有指定場地的那幾場照那一場的
 let crowdCheer = 0; // 觀眾歡呼的程度（0～1，慢慢退）

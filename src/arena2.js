@@ -1,7 +1,8 @@
 // 寫實一點的體育館（2027-01-01 使用者：場景太假）：看台、牆、屋頂、桁架和燈光在 Blender 做好（blender/arena/build.py），遊戲只貼「光影圖」，手機不用即時算光。
 // 先顯示原本的場館（arena.js），這裡全部載好才換上；載入失敗就一直用原本的。戶外三個場景（build_out.py）選到才下載：看台即時畫、遠景是 Cycles 算好的環景照片。
 import * as THREE from 'three';
-import { makeBoard } from './board.js?v=1570';
+import { makeBoard } from './board.js?v=1580';
+import { makeLive } from './live.js?v=1580';
 
 const noOutline = m => { m.userData.outlineParameters = { visible: false }; return m; };
 // 光影圖存的是平方根（0～1），乘回去再放大
@@ -106,19 +107,19 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
   const bgFog = [scene.fog.near, scene.fog.far]; scene.add(G); both.add(matP);
   // ---- 戶外 ----
   const OUT = { // 每個場景：地面貼圖、顏色、幾公尺一張、光影圖放大、看台亮度、座椅顏色、觀眾色調、大螢幕旁的燈
-    sakura: { tex: 'leafy_grass.jpg', rep: 3.2, ground: 0x8fdc90, sat: 1, gain: 1.15, pk: 1.0, lo: 0, stand: 0xd8dadd, sg: 1.0, seat: 0x6c93b6, seatK: 1.0, tint: [1.05, 1.03, 1.0], env: 0.35, lamp: 0x9aa4ae, glow: 0 },
-    beach: { tex: 'coast_sand_01.jpg', rep: 4, ground: 0xeec8bc, sat: 0.5, gain: 3.4, pk: 1.0, lo: 0, stand: 0xe6cdb8, sg: 1.0, seat: 0x3f7f9c, seatK: 0.72, tint: [1.06, 0.9, 0.8], env: 0.5, lamp: 0xfff3dc, glow: 0.5 },
+    sakura: { live: { all: 'sakura_all2.webp', back: 'sakura_back2.webp', front: 'sakura_front2.webp', clouds: 'sakura_clouds2.webp' }, tex: 'leafy_grass.jpg', rep: 3.2, ground: 0xa6ea9c, sat: 1, gain: 1.05, pk: 1.0, lo: 0, stand: 0xe2bfb2, sg: 0.92, seat: 0x6f86ae, seatK: 0.9, tint: [1.06, 0.92, 0.86], env: 0.35, lamp: 0x9aa4ae, glow: 0 },
+    beach: { live: { base: 'beach_base2.webp', objs: 'beach_objs2.webp' }, tex: 'coast_sand_01.jpg', rep: 4, ground: 0xeec8bc, sat: 0.5, gain: 3.4, pk: 1.0, lo: 0, stand: 0xe6cdb8, sg: 1.0, seat: 0x3f7f9c, seatK: 0.72, tint: [1.06, 0.9, 0.8], env: 0.5, lamp: 0xfff3dc, glow: 0.5 },
     city: { tex: 'concrete_pavers.jpg', rep: 2.6, ground: 0x8c93a8, sat: 0.8, gain: 2.0, pk: 1.25, lo: 0, stand: 0x8f97aa, sg: 1.0, seat: 0x3c4f86, seatK: 0.52, tint: [0.92, 0.95, 1.08], env: 0.6, lamp: 0xffffff, glow: 1 },
   }, outs = {}; let outGeo = null, want = null;
   async function loadOut(key) {
     const C = OUT[key]; outGeo ||= Promise.all([gltf('out1.glb', 'out'), json('out1.json', 'out')]);
-    const [[g0, E], sT, fT, frT, alT, grT] = await Promise.all([outGeo, tex(key + '_shell1.jpg', 0, key), tex(key + '_floor1.jpg', 0, key), tex(key + '_front1.webp', 1, key), tex(key + '_all1.webp', 1, key), tex(C.tex, 1, key)]);
+    const [[g0, E], sT, fT, frT, alT, grT] = await Promise.all([outGeo, tex(key + '_shell1.jpg', 0, key), tex(key + '_floor1.jpg', 0, key), C.live ? Promise.all(Object.entries(C.live).map(async ([k, f]) => [k, await tex(f, 1, key)])).then(Object.fromEntries) : tex(key + '_front1.webp', 1, key), tex(key === 'sakura' ? 'sakura_env2.jpg' : key + '_all1.webp', 1, key), tex(C.tex, 1, key)]);
     sT.flipY = false; const O = new THREE.Group(), sm = lit(new THREE.MeshBasicMaterial({ map: sT, color: C.stand, fog: false }), C.sg), lampM = noOutline(new THREE.MeshBasicMaterial({ color: C.lamp, fog: false })), metM = noOutline(new THREE.MeshLambertMaterial({ color: 0x5a626e, fog: false })), g = g0.scene.clone(true);
     g.traverse(o => { if (o.isMesh) o.material = o.material.name.startsWith('concrete') ? sm : o.material.name.startsWith('lamp') ? lampM : metM; }); O.add(g);
     const sky = (t, lo0, lo1, la0, la1, R, n) => { const d = Math.PI / 180, q = new THREE.SphereGeometry(R, n, n >> 1, (270 + lo0) * d, (lo1 - lo0) * d, (90 - la1) * d, (la1 - la0) * d); q.scale(-1, 1, 1); const m = new THREE.Mesh(q, noOutline(new THREE.MeshBasicMaterial({ map: t, fog: false, depthWrite: false, toneMapped: false })));
       m.renderOrder = -2; m.frustumCulled = false; m.position.set(0, 4.5, 4); m.onBeforeRender = (r, s, cam) => { m.matrixWorld.makeTranslation(0, cam.matrixWorld.elements[13], 4); m.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse, m.matrixWorld); }; O.add(m); return m; };
-    sky(alT, -180, 180, -90, 90, 68, 48); alT.wrapS = THREE.RepeatWrapping; const fs = sky(frT, -50, 50, -12, 33, 67, 32); fs.renderOrder = -1; fs.material.transparent = true; // 前面這張比較細，邊緣淡出融進整圈那張
-    fs.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec2 fe = smoothstep(vec2(0.0), vec2(0.10, 0.06), min(vMapUv, 1.0 - vMapUv)); diffuseColor.a *= fe.x * fe.y;'); }; fs.material.customProgramCacheKey = () => 'skyfade';
+    if (!C.live) sky(alT, -180, 180, -90, 90, 68, 48); alT.wrapS = THREE.RepeatWrapping; let tick = null; if (C.live) tick = makeLive(key, O, { pano: alT, ...frT }); else { const fs = sky(frT, -50, 50, -12, 33, 67, 32); fs.renderOrder = -1; fs.material.transparent = true; // 前面這張比較細，邊緣淡出融進整圈那張
+    fs.material.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nvec2 fe = smoothstep(vec2(0.0), vec2(0.10, 0.06), min(vMapUv, 1.0 - vMapUv)); diffuseColor.a *= fe.x * fe.y;'); }; fs.material.customProgramCacheKey = () => 'skyfade'; }
     const p2 = new THREE.PMREMGenerator(renderer); const t2 = alT.clone(); t2.mapping = THREE.EquirectangularReflectionMapping; t2.needsUpdate = true; const env2 = p2.fromEquirectangular(t2).texture; p2.dispose(); t2.dispose();
     grT.wrapS = grT.wrapT = THREE.RepeatWrapping; grT.repeat.set(40 / C.rep, 49 / C.rep); const gm = pool(new THREE.MeshLambertMaterial({ map: grT, color: C.ground, transparent: true, fog: false }), C.gain, C.lo, { uPool: { value: fT }, uPm: { value: new THREE.Vector4(20, 40, 22, 49) }, uPk: { value: 1 }, uSat: { value: C.sat } }), gp2 = new THREE.Mesh(new THREE.PlaneGeometry(40, 49), gm); gp2.rotation.x = -Math.PI / 2; gp2.position.set(0, -0.004, 2.5); gp2.receiveShadow = true; gp2.renderOrder = -0.5; gm.depthWrite = false; O.add(gp2);
     const S2 = stand(E, O, C.seatK, 0.02, C.tint); S2.seatM.color.set(C.seat);
@@ -127,7 +128,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
       const n = 150, P = [], K = []; for (let i = 0; i < n; i++) { P.push(rnd(-12, 12), R() * 9, rnd(-16, 9)); K.push(R(), R()); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('k', new THREE.Float32BufferAttribute(K, 2));
       const pm2 = noOutline(new THREE.ShaderMaterial({ uniforms: { uT: UT }, transparent: true, depthWrite: false, vertexShader: `attribute vec2 k; uniform float uT; varying float vA; varying float vS; void main() { vec3 p = position; float t = uT * (0.35 + 0.35 * k.x); p.y = mod(p.y - t, 9.0); p.x += sin(uT * (0.5 + k.y) + k.x * 6.3) * 0.7 - mod(uT * 0.25, 3.0) * 0.0; p.z += cos(uT * 0.4 + k.y * 6.3) * 0.5; vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v; gl_PointSize = clamp(70.0 / -v.z, 2.0, 12.0); vA = uT * (1.5 + 2.0 * k.x) + k.y * 6.3; vS = 0.35 + 0.65 * abs(sin(uT * (1.2 + k.y * 2.0) + k.x * 9.0)); }`,
         fragmentShader: `varying float vA, vS; void main() { vec2 c = gl_PointCoord - 0.5; float a = cos(vA), b = sin(vA); c = vec2(a * c.x - b * c.y, (b * c.x + a * c.y) / vS); float r = length(c * vec2(1.5, 1.0)); if (r > 0.45) discard; gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.82), vec3(1.0, 0.93, 0.96), vS), 0.9); }` })), pts = new THREE.Points(q, pm2); pts.frustumCulled = false; O.add(pts); }
-    O.visible = false; scene.add(O); return outs[key] = { O, C, E, fT, env2, people: S2.people };
+    O.visible = false; scene.add(O); return outs[key] = { O, tick, C, E, fT, env2, people: S2.people };
   }
   const set0 = arena.setTheme, upd0 = arena.update, vis0 = arena.setCrowdVisible;
   function apply(T) {
@@ -139,7 +140,7 @@ export async function upgradeArena(arena, scene, { renderer, court, theme, mood 
     if (on) { sb.g.position.set(0, 7.0, -D.ZF + 0.5); M.wall.color.set(T.wall).multiplyScalar(1.25); M.roof.color.set(T.ceil).multiplyScalar(1.3); seatM.color.set(T.seat[1]).multiplyScalar(0.8); const bg = new THREE.Color(T.bg).multiplyScalar(0.35); scene.background.copy(bg); scene.fog.color.copy(bg); if (T.floor) wood.color.set(T.floor).multiplyScalar(2.2); else wood.color.set(0xd9c0a0); M.lamp.color.set(T.lamp); }
     else if (o) sb.g.position.set(0, 6.45, -o.E.ZF + 0.62); }
   arena.setTheme = k => { const T = set0(k); apply(T); return T; };
-  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; sb.tick(t); ledM.map.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
+  arena.update = (t, cheer) => { if (both.visible) { UT.value = t % 1000; UC.value = cheer; sb.tick(t); for (const k in outs) if (outs[k].O.visible && outs[k].tick) outs[k].tick(t); ledM.map.offset.x = (t * 0.018) % 1; } else upd0(t, cheer); };
   arena.setCrowdVisible = v => { vis0(v); for (const c of crowds) c.visible = v; };
   apply(theme); arena.v2 = { G, seats: inS.seats, people: inS.people, outs }; return arena.v2;
 }
